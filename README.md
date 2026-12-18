@@ -12,6 +12,12 @@
 
 ---
 
+## Development Status
+
+**Prototype – source code not uploaded yet.** This repository currently contains only the project configuration (`package.json`, Vite, Tailwind, TypeScript and ESLint settings). The application source (`src/`) has not been uploaded, so the app cannot be installed or run from this repository yet, and the features below describe the hackathon prototype rather than code you can see here.
+
+---
+
 ## Features
 
 ### Subjects & Quizzes
@@ -67,6 +73,8 @@
 
 ### Installation
 
+These steps will work once the `src/` folder has been uploaded to this repository.
+
 ```bash
 # 1. Clone the repository
 git clone https://github.com/kethan1906/gamified-learning.git
@@ -86,6 +94,8 @@ The app will be available at `http://localhost:8080` (port set in `vite.config.t
 ---
 
 ## Project Structure
+
+Layout of the prototype's `src/` folder (not yet uploaded to this repository):
 
 ```text
 src/
