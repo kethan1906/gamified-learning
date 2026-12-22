@@ -1,0 +1,71 @@
+import { useState } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import * as Switch from '@radix-ui/react-switch'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useForm } from 'react-hook-form'
+import { toast } from 'sonner'
+import { Button, PageHeader, Panel } from '../components/ui'
+import TextField from '../components/ui/TextField'
+import { useMe } from '../hooks/useMe'
+import { useTheme } from '../hooks/useTheme'
+import { api } from '../lib/api'
+import { nameSchema, passwordSchema } from '../lib/schemas'
+
+const showError = (error: Error) => toast.error(error.message)
+
+function SwitchRow({ id, label, hint, checked, disabled, onChange }: { id: string; label: string; hint: string; checked: boolean; disabled?: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <label htmlFor={id}><strong>{label}</strong><span className="hint block">{hint}</span></label>
+      <Switch.Root id={id} className="switch" checked={checked} disabled={disabled} onCheckedChange={onChange}><Switch.Thumb className="switch-thumb" /></Switch.Root>
+    </div>
+  )
+}
+
+export default function SettingsPage() {
+  const { user } = useMe()
+  const { theme, toggle } = useTheme()
+  const client = useQueryClient()
+  const [confirming, setConfirming] = useState(false)
+
+  const update = useMutation({
+    mutationFn: api.updateMe, onError: showError,
+    onSuccess: (me) => { client.setQueryData(['me'], me); client.invalidateQueries({ queryKey: ['leaderboard'] }); toast.success('Saved') },
+  })
+  const nameForm = useForm({ resolver: zodResolver(nameSchema), defaultValues: { name: user.name } })
+  const passwordForm = useForm({ resolver: zodResolver(passwordSchema), defaultValues: { current: '', next: '', confirm: '' } })
+  const changePassword = useMutation({ mutationFn: api.changePassword, onError: showError, onSuccess: () => { passwordForm.reset(); toast.success('Password changed. Other devices were signed out.') } })
+  const reset = useMutation({ mutationFn: api.resetProgress, onError: showError, onSuccess: () => { client.invalidateQueries(); setConfirming(false); toast.success('Progress cleared') } })
+
+  return (
+    <>
+      <PageHeader title="Settings" intro={`Signed in as ${user.email}`} />
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <Panel title="Profile">
+          <form noValidate className="grid gap-4" onSubmit={nameForm.handleSubmit((values) => update.mutate(values))}>
+            <TextField label="Name" field={nameForm.register('name')} error={nameForm.formState.errors.name?.message} />
+            <Button type="submit" variant="primary" className="justify-self-start" busy={update.isPending}>Save name</Button>
+          </form>
+          <div className="rule mt-6 grid gap-5 pt-5">
+            <SwitchRow id="board" label="Show me on the leaderboard" hint="Other learners see your name, level and XP." checked={user.onLeaderboard} disabled={update.isPending} onChange={(onLeaderboard) => update.mutate({ onLeaderboard })} />
+            <SwitchRow id="dark" label="Dark theme" hint="Saved in this browser." checked={theme === 'dark'} onChange={toggle} />
+          </div>
+        </Panel>
+        <Panel title="Password">
+          <form noValidate className="grid gap-4" onSubmit={passwordForm.handleSubmit(({ current, next }) => changePassword.mutate({ current, next }))}>
+            <TextField label="Current password" type="password" autoComplete="current-password" field={passwordForm.register('current')} error={passwordForm.formState.errors.current?.message} />
+            <TextField label="New password" type="password" autoComplete="new-password" hint="At least 8 characters" field={passwordForm.register('next')} error={passwordForm.formState.errors.next?.message} />
+            <TextField label="Repeat new password" type="password" autoComplete="new-password" field={passwordForm.register('confirm')} error={passwordForm.formState.errors.confirm?.message} />
+            <Button type="submit" className="justify-self-start" busy={changePassword.isPending}>Change password</Button>
+          </form>
+        </Panel>
+        <Panel title="Start over">
+          <p className="mb-4">Clears your XP, badges, streak, quiz history and notifications. Your account and game records stay.</p>
+          {confirming ? (
+            <div className="flex flex-wrap items-center gap-3"><strong>This cannot be undone.</strong><Button variant="danger" busy={reset.isPending} onClick={() => reset.mutate()}>Clear my progress</Button><Button onClick={() => setConfirming(false)}>Keep it</Button></div>
+          ) : <Button variant="danger" onClick={() => setConfirming(true)}>Clear progress...</Button>}
+        </Panel>
+      </div>
+    </>
+  )
+}
