@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Award, Lock } from 'lucide-react'
 import { BADGES } from '../../shared/progression'
-import { PageHeader, Panel, QueryState } from '../components/ui'
+import { Element, PageHeader, Panel, QueryState, symbolOf } from '../components/ui'
 import LevelMeter from '../components/ui/LevelMeter'
 import { useMe } from '../hooks/useMe'
 import { api } from '../lib/api'
@@ -18,17 +17,17 @@ export default function ProfilePage() {
     <>
       <PageHeader title={user.name} intro={`Learning since ${date(user.createdAt)}`} />
       <section aria-label="Totals" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {figures.map(([label, value]) => <div key={label} className="panel !px-4 !py-3.5"><div className="soft text-[15px] font-bold">{label}</div><div className="font-display text-[clamp(24px,3vw,36px)] leading-tight">{value}</div></div>)}
+        {figures.map(([label, value]) => <div key={label} className="panel !px-4 !py-3.5"><div className="soft text-[15px]">{label}</div><div className="font-display text-[clamp(22px,2.6vw,30px)] font-semibold leading-snug tracking-[-0.03em]">{value}</div></div>)}
       </section>
       <Panel><LevelMeter xp={stats.xp} /></Panel>
       <Panel title="Badges">
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {BADGES.map((b) => {
+        <ul className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+          {BADGES.map((b, i) => {
             const at = earned.get(b.id)
             return (
-              <li key={b.id} className={clsx('grid content-start gap-1 rounded-lg border-2 border-ink p-3', at ? 'bg-pop text-[#16213e]' : 'border-dashed')}>
-                {at ? <Award size={26} aria-hidden /> : <Lock size={26} className="soft" aria-label="Not earned yet" />}
-                <strong>{b.name}</strong><span className="text-sm">{b.how}</span>{at && <span className="text-sm font-bold">{date(at)}</span>}
+              <li key={b.id} className={clsx('flex gap-3.5', !at && 'soft')}>
+                <Element symbol={symbolOf(b.name)} number={i + 1} className={at ? 'reward' : 'locked'} />
+                <div className="grid content-start gap-0.5"><strong className="font-semibold">{b.name}</strong><span className="text-[15px] leading-snug">{b.how}</span><span className="hint">{at ? `Earned ${date(at)}` : 'Not earned yet'}</span></div>
               </li>
             )
           })}

@@ -4,16 +4,15 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { MotionConfig } from 'framer-motion'
 import { BrowserRouter } from 'react-router-dom'
 import { Toaster } from 'sonner'
-import '@fontsource/bowlby-one/latin-400.css'
-import '@fontsource/atkinson-hyperlegible/latin-400.css'
-import '@fontsource/atkinson-hyperlegible/latin-700.css'
+import '@fontsource-variable/unbounded/index.css'
+import '@fontsource-variable/lexend/index.css'
 import './styles/index.css'
 import App from './App'
 import { queryClient } from './lib/queryClient'
 
 const toastStyle = {
-  background: 'var(--panel)', color: 'var(--ink)', border: '2px solid var(--ink)', borderRadius: 8, boxShadow: '3px 3px 0 var(--shadow-colour)',
-  fontFamily: '"Atkinson Hyperlegible", system-ui, sans-serif', fontSize: 15, fontWeight: 700,
+  background: 'var(--panel)', color: 'var(--ink)', border: '1px solid var(--hair)', borderRadius: 8,
+  fontFamily: '"Lexend Variable", system-ui, sans-serif', fontSize: 15, fontWeight: 500,
 }
 
 createRoot(document.getElementById('root')!).render(

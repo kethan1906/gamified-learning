@@ -8,7 +8,7 @@ import { toast } from 'sonner'
 import { BADGES } from '../../shared/progression'
 import type { AnswerResult, Attempt, QuizResult } from '../../shared/types'
 import { Button, Meter, Panel, QueryState } from '../components/ui'
-import Burst from '../components/ui/Burst'
+import ScoreRing from '../components/ui/ScoreRing'
 import { api } from '../lib/api'
 
 const KEYS = ['A', 'B', 'C', 'D']
@@ -23,11 +23,11 @@ function Results({ attempt, answers, result, onRetry }: { attempt: Attempt; answ
     <>
       <Panel className="grid gap-4 text-center">
         <h1 className="page-title">{share === 1 ? 'Perfect!' : share >= 0.6 ? 'Nice work!' : 'Good practice!'}</h1>
-        <Burst>
-          <span className="font-bold">You scored</span>
-          <span className="font-display text-[clamp(38px,11vw,60px)] leading-none">{result.score}/{result.total}</span>
-          <span className="font-bold">+{result.xp} XP</span>
-        </Burst>
+        <ScoreRing share={share}>
+          <span className="soft">You scored</span>
+          <span className="font-display text-[44px] font-semibold leading-none tracking-[-0.04em]">{result.score}/{result.total}</span>
+          <span className="tag justify-self-center !bg-pop !text-[#27133c]">+{result.xp} XP</span>
+        </ScoreRing>
         <div className="grid justify-items-center gap-2">
           {result.levelUp && <p className="caption"><strong>Level up!</strong> You are now a {result.levelUp}.</p>}
           {result.newBadges.map((id) => { const badge = BADGES.find((b) => b.id === id)!; return <p key={id} className="caption"><strong>New badge: {badge.name}.</strong> {badge.how}.</p> })}
@@ -99,7 +99,7 @@ function Player({ attempt, onRetry }: { attempt: Attempt; onRetry: () => void })
       <AnimatePresence mode="wait">
         <motion.section key={question.id} className="panel grid gap-4" initial={{ x: 36, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: -36, opacity: 0 }} transition={{ duration: 0.16 }}>
           <div className="flex flex-wrap gap-2"><span className={clsx('badge capitalize', question.difficulty)}>{question.difficulty}</span><span className="badge">{question.subject}</span></div>
-          <h2 className="text-xl font-bold">{question.prompt}</h2>
+          <h2 className="text-[22px] font-medium leading-snug">{question.prompt}</h2>
           <div className="grid gap-3">
             {question.options.map((option, i) => {
               const right = answer?.correctIndex === i
@@ -114,7 +114,7 @@ function Player({ attempt, onRetry }: { attempt: Attempt; onRetry: () => void })
           <div aria-live="polite">
             {answer && (
               <div className="grid gap-4">
-                <div className="bubble mt-4"><strong className="font-display text-lg font-normal">{answer.correct ? 'Correct!' : 'Not quite.'}{answer.xp > 0 && ` +${answer.xp} XP`}</strong><p className="mt-1">{answer.explanation}</p></div>
+                <div className="explain"><strong className="text-lg font-semibold">{answer.correct ? 'Correct!' : 'Not quite.'}{answer.xp > 0 && ` +${answer.xp} XP`}</strong><p className="mt-1">{answer.explanation}</p></div>
                 <button ref={nextButton} type="button" className="btn btn-primary justify-self-end" onClick={() => (isLast ? setShowResults(true) : setIndex(index + 1))}>{isLast ? 'See results' : 'Next question'}</button>
               </div>
             )}

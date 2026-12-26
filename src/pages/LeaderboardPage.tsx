@@ -10,7 +10,7 @@ import { api } from '../lib/api'
 function Row({ row }: { row: LeaderboardRow }) {
   return (
     <tr className={clsx('rule', row.isYou && 'bg-[var(--caption)] font-bold')}>
-      <td className="py-3 pl-3 pr-2"><span className={clsx('grid h-9 w-9 place-items-center rounded-full border-2 border-ink font-display text-sm font-normal', row.rank === 1 && 'bg-pop text-[#16213e]')}>{row.rank}</span></td>
+      <td className="py-3 pl-3 pr-2"><span className={clsx('grid h-9 w-9 place-items-center rounded font-semibold tabular-nums', row.rank === 1 ? 'bg-pop text-[#27133c]' : 'bg-[var(--track)]')}>{row.rank}</span></td>
       <td className="break-words px-2 py-3">{row.name}{row.isYou && ' (you)'}<div className="hint font-normal sm:hidden">{row.level}</div></td>
       <td className="px-2 py-3 max-sm:hidden">{row.level}</td>
       <td className="py-3 pl-2 pr-3 text-right font-bold tabular-nums">{row.xp}</td>

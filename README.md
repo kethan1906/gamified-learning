@@ -44,7 +44,7 @@ All screenshots show the demo data created by `npm run seed`.
 
 | Feedback after each answer | Quiz result |
 | --- | --- |
-| ![Quiz question with explanation](screenshots/quiz-feedback.png) | ![Score burst](screenshots/quiz-result.png) |
+| ![Quiz question with explanation](screenshots/quiz-feedback.png) | ![Score ring with XP earned](screenshots/quiz-result.png) |
 
 | Chapter notes | Leaderboard |
 | --- | --- |

@@ -1,8 +1,7 @@
-/** Shared building blocks of the comic-panel design system. */
+/** Shared building blocks of the BTR Bites interface. */
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Atom, Dna, FlaskConical, Sigma, Stethoscope, type LucideIcon } from 'lucide-react'
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { busy?: boolean; variant?: 'primary' | 'danger'; small?: boolean }
 export function Button({ busy, variant, small, className, disabled, type = 'button', ...props }: ButtonProps) {
@@ -46,8 +45,19 @@ export function Meter({ percent, label }: { percent: number; label: string }) {
   return <div className="meter" role="meter" aria-label={label} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>{percent > 0 && <div style={{ width: `${percent}%` }} />}</div>
 }
 
-const ICONS: Record<string, LucideIcon> = { physics: Atom, chemistry: FlaskConical, biology: Dna, mathematics: Sigma, neet: Stethoscope }
-export function SubjectBanner({ id, name }: { id: string; name: string }) {
-  const Icon = ICONS[id]
-  return <div className={clsx('banner', id)}>{Icon && <Icon size={26} aria-hidden />}{name}</div>
+/** A tile in the style of the periodic table: a symbol with an optional small number. */
+export function Element({ symbol, number, className }: { symbol: string; number?: number; className?: string }) {
+  return <span className={clsx('element', number !== undefined && 'has-number', className)} aria-hidden>{number !== undefined && <small>{number}</small>}{symbol}</span>
+}
+
+/** "First Steps" -> "Fs", the way element symbols are formed. */
+export const symbolOf = (name: string) => {
+  const [first, second] = name.split(/[\s-]+/)
+  return first[0].toUpperCase() + (second ? second[0] : first[1]).toLowerCase()
+}
+
+const SYMBOLS: Record<string, string> = { physics: 'Ph', chemistry: 'Ch', biology: 'Bi', mathematics: 'Ma', neet: 'Ne' }
+/** `count` is the number of chapters or papers, shown where an element has its atomic number. */
+export function SubjectBanner({ id, name, count }: { id: string; name: string; count?: number }) {
+  return <div className="banner"><Element symbol={SYMBOLS[id] ?? symbolOf(name)} number={count} className={id} />{name}</div>
 }

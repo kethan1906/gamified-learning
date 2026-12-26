@@ -32,7 +32,7 @@ export default function TicTacToe({ stats }: { stats?: GameStats['ticTacToe'] })
       <p className="text-lg font-bold" role="status">{result ? RESULT[result][0] : computersTurn ? 'Computer is thinking...' : 'Your turn. You are X.'}</p>
       <div className="grid w-full max-w-[320px] grid-cols-3 gap-2">
         {board.map((mark, i) => (
-          <button key={i} type="button" className={clsx('cell aspect-square rounded-lg text-5xl', line?.includes(i) && '!bg-pop !text-[#16213e]')} disabled={Boolean(mark || result || computersTurn)}
+          <button key={i} type="button" className={clsx('cell aspect-square rounded-lg text-4xl', line?.includes(i) && '!bg-pop !text-[#27133c]')} disabled={Boolean(mark || result || computersTurn)}
             aria-label={`Row ${Math.floor(i / 3) + 1}, column ${(i % 3) + 1}: ${mark ?? 'empty'}`} onClick={() => setBoard(place(board, i, 'X'))}>{mark}</button>
         ))}
       </div>

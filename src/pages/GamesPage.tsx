@@ -9,7 +9,7 @@ import { api } from '../lib/api'
 
 const GAMES: { id: GameId; name: string; how: string }[] = [
   { id: 'tic-tac-toe', name: 'Tic-tac-toe', how: 'Three in a row wins. On hard the computer never loses, so a draw is a good result.' },
-  { id: 'reaction', name: 'Reaction test', how: 'Press as soon as the panel turns yellow.' },
+  { id: 'reaction', name: 'Reaction test', how: 'Press as soon as the panel turns bright green.' },
   { id: 'sudoku', name: 'Sudoku', how: 'Fill every row, column and box with 1 to 9. Clashes turn red.' },
 ]
 
