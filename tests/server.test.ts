@@ -274,4 +274,20 @@ describe('API', () => {
       ticTacToe: { wins: 1, draws: 1, losses: 0 }, reaction: { best: 250, plays: 2 }, sudoku: { best: null, plays: 0 },
     })
   })
+
+  test('missions sync: repeats are ignored, bad data is refused, saves stay private and reset clears them', async () => {
+    const [asha, ben] = [await signUp(), await signUp('Ben')]
+    const run = { id: 'run-000001', mission: 'vr1', score: 88, time: 30.1, day: '2027-01-05', at: '2027-01-05T10:00:00.000Z' }
+    const send = (agent: Agent, body: object) => agent.post('/api/missions').send({ runs: [], solved: [], ...body })
+    await send(asha, { runs: [run], solved: [{ question: 'vr1-q1', day: '2027-01-05' }] })
+    const again = await send(asha, { runs: [{ ...run, score: 100 }] })
+    expect(again.body).toEqual({ runs: [run], solved: [{ question: 'vr1-q1', day: '2027-01-05' }] })
+    expect((await send(ben, { runs: [run] })).body.runs).toHaveLength(1)
+    expect((await send(asha, { runs: [{ ...run, id: 'run-000002', score: 101 }] })).status).toBe(400)
+    expect((await send(asha, { runs: [{ ...run, id: 'run-000002', mission: 'moon' }] })).status).toBe(400)
+    expect((await request(app).get('/api/missions')).status).toBe(401)
+    await asha.delete('/api/me/progress')
+    expect((await asha.get('/api/missions')).body).toEqual({ runs: [], solved: [] })
+    expect((await ben.get('/api/missions')).body.runs).toHaveLength(1)
+  })
 })

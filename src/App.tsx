@@ -12,6 +12,7 @@ import SubjectPage from './pages/SubjectPage'
 const LoginPage = lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.LoginPage })))
 const RegisterPage = lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.RegisterPage })))
 const ChapterPage = lazy(() => import('./pages/ChapterPage'))
+const JeeversePage = lazy(() => import('./pages/JeeversePage'))
 const GamesPage = lazy(() => import('./pages/GamesPage'))
 const LeaderboardPage = lazy(() => import('./pages/LeaderboardPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
@@ -36,7 +37,8 @@ function GuestOnly() {
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<LandingPage />} />
+      <Route path="/" element={<Suspense fallback={<Loading />}><JeeversePage /></Suspense>} />
+      <Route path="/quizzes" element={<LandingPage />} />
       <Route element={<GuestOnly />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />

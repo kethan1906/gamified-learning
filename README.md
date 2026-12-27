@@ -1,6 +1,83 @@
-# BTR Bites
+# JEEVERSE
 
 ![React](https://img.shields.io/badge/React_18-16213e?logo=react) ![TypeScript](https://img.shields.io/badge/TypeScript-16213e?logo=typescript) ![Vite](https://img.shields.io/badge/Vite-16213e?logo=vite) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-16213e?logo=tailwindcss) ![Express](https://img.shields.io/badge/Express-16213e?logo=express) ![SQLite](https://img.shields.io/badge/SQLite-16213e?logo=sqlite)
+
+JEEVERSE is a set of 3D games that teach JEE Physics and Chemistry. The mechanics are the lesson: you win a race by holding a velocity, a river crossing by adding vectors, and an experiment by getting the moles right. It is built on **BTR Bites**, the quiz app described further down, which still provides accounts, quizzes, streaks and the leaderboard.
+
+![JEEVERSE lobby](screenshots/jeeverse-lobby.jpg)
+
+| Velocity Rush | Acceleration X |
+| --- | --- |
+| ![Coast road with the hologram car](screenshots/jeeverse-velocity.jpg) | ![Night strip](screenshots/jeeverse-acceleration.jpg) |
+
+| River Rush | Reaction Lab |
+| --- | --- |
+| ![Boat with velocity arrows](screenshots/jeeverse-river.jpg) | ![Lab bench](screenshots/jeeverse-lab.jpg) |
+
+## The games
+
+| Game | Missions | What decides the score |
+| --- | --- | --- |
+| Velocity Rush | Hold the line; Two roads to B | Error from 20 m/s over 600 m; displacement, average velocity, route |
+| Acceleration X | Perfect launch; Braking point | Gate speeds and uniformity of a; distance from the stop line |
+| River Rush | Down and back; Let it drift; Fast or straight; Broken water | Leg times, drift, bow angle |
+| Reaction Lab | Neutral ground; Golden rain; Paler blue; Hot pack, cold pack | Moles matched, products made, molarity, temperature |
+
+Every mission follows one loop: lesson, calculate and commit to a number, play, then a results screen with graphs of what you did against the ideal, worked maths with your own numbers, and two JEE-style questions. Your number is used in the game: it sets the car's acceleration, is painted on the road as your braking line, or sets the boat's bow.
+
+### Controls
+
+| | Keyboard | Touch |
+| --- | --- | --- |
+| Car | W, S, A, D or arrows; Space handbrake; Esc pause | Arrows steer; pedals are analogue, higher is harder |
+| Boat | W, S, A, D or arrows | Arrows steer; pedals |
+| Lab | Drag objects; drag the background to look; wheel to zoom; WASD to walk; Space to tilt | Drag; swipe; pinch; stick to walk |
+
+### How it is built
+
+Rendering is plain Three.js rather than React Three Fiber, because the games step a fixed 120 Hz simulation and React then draws only the menus and overlay.
+
+```text
+shared/jeeverse.ts        missions, medals, XP, daily missions, achievements (used by browser and server)
+src/jeeverse/
+├── sim/                  pure physics and chemistry, no rendering: car, road, river, chemistry, scoring
+├── core/                 stage, sky, terrain, trees, particles, audio, input, settings, saves
+├── racing/  river/  lab/ the three game scenes
+├── learning/content.ts   lessons, briefings and questions
+└── ui/                   lobby scene, HUD, touch controls, charts, results
+dev/                      test bench: bots that play every mission in a headless browser
+```
+
+- **Physics.** The pedal asks for an acceleration in m/s², and velocity changes only by integrating it. The boat's ground velocity is the vector sum of its velocity through the water and the local current, at every step.
+- **Chemistry.** A closed list of 14 solutions and 4 solids. pH comes from solving the charge balance, precipitates from Ksp, and temperature from the moles that reacted. It is a teaching model: ideal solutions, 25 °C constants, volumes add, no heat lost.
+- **Performance.** Low, Medium and High tiers, chosen automatically. Resolution drops if frames run long. Distant trees are pictures of the real models in one draw call. Each game loads only when opened.
+- **VR later.** The lab takes input as rays (`grab`, `move`, `release`), so a WebXR controller can drive it without changing the chemistry.
+- **Add a chapter.** Add the game to `shared/jeeverse.ts`, its text to `learning/content.ts`, and a scene that implements `Game` in `core/game.ts`.
+
+Guests play without an account and their progress stays on the device. After signing in it moves to the account (`GET` and `POST /api/missions`).
+
+`npm run build:static` builds the game alone into `dist-static/`, which any static host can serve.
+
+### Deploying on Render
+
+A Node web service with build command `npm ci --include=dev && npm run build`, start command `npm start`, and the variables `NODE_VERSION=22.22.0`, `COOKIE_SECURE=true` and `TRUST_PROXY=1`. Render's free plan has no persistent disk, so accounts and saved progress are lost on every deploy or restart. To keep them, attach a disk and set `DATABASE_PATH` to a file on it.
+
+To replay all missions with bots: `npm run dev`, then `python3 dev/play.py vr1 medium 5 20` or `python3 dev/lab.py` (needs Python Playwright).
+
+### Limits
+
+- Mission scores are measured in the browser, so they do not count on the leaderboard.
+- Tuned in a headless browser without a GPU. Frame rates on real phones have not been measured.
+- Sound and music are synthesised. There are no recorded engine or water sounds.
+- Traffic follows its lane and does not react to you. There are no racing opponents and no nitro.
+
+### Credits
+
+Car: [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept) by Khronos Group and Darmstadt Graphics Group, CC BY 4.0, based on a CC0 model by Unity Fan; interior and logos removed, simplified, recoloured. Trees: generated with [EZ-Tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck, MIT. Everything else is generated by this code.
+
+---
+
+# BTR Bites, the quiz app
 
 ## Overview
 
@@ -168,6 +245,7 @@ Errors are JSON: `{"error": "message"}`. Every route below the first four needs 
 | `POST` | `/api/attempts/:id/answers` | Send `{questionId, choice}`; the last answer also returns the result |
 | `GET` | `/api/leaderboard?period=all\|week` | Top 20 and your own position |
 | `GET`, `POST` | `/api/notifications`, `/api/notifications/read` | List, or mark all as read |
+| `GET`, `POST` | `/api/missions` | JEEVERSE save: read, or merge new runs into it |
 | `GET`, `POST` | `/api/games` | Game records, or save `{game, value}` |
 
 ## Implementation Details
@@ -182,6 +260,7 @@ Errors are JSON: `{"error": "message"}`. Every route below the first four needs 
 | `answers` | Each answer in an attempt |
 | `mastered` | Questions a user has answered correctly at least once |
 | `badges`, `notifications`, `game_results` | Rewards, messages and game records |
+| `mission_runs`, `mission_questions` | JEEVERSE runs and solved questions |
 
 Totals such as XP and streaks are calculated from `attempts`, not stored twice.
 
@@ -196,7 +275,7 @@ Totals such as XP and streaks are calculated from `attempts`, not stored twice.
 ## Testing
 
 ```bash
-npm test          # 34 tests
+npm test          # 59 tests
 npm run lint
 npm run build     # type check and production build
 ```

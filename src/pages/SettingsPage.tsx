@@ -8,6 +8,7 @@ import { Button, PageHeader, Panel } from '../components/ui'
 import TextField from '../components/ui/TextField'
 import { useMe } from '../hooks/useMe'
 import { useTheme } from '../hooks/useTheme'
+import { clearSave } from '../jeeverse/core/save'
 import { api } from '../lib/api'
 import { nameSchema, passwordSchema } from '../lib/schemas'
 
@@ -35,7 +36,7 @@ export default function SettingsPage() {
   const nameForm = useForm({ resolver: zodResolver(nameSchema), defaultValues: { name: user.name } })
   const passwordForm = useForm({ resolver: zodResolver(passwordSchema), defaultValues: { current: '', next: '', confirm: '' } })
   const changePassword = useMutation({ mutationFn: api.changePassword, onError: showError, onSuccess: () => { passwordForm.reset(); toast.success('Password changed. Other devices were signed out.') } })
-  const reset = useMutation({ mutationFn: api.resetProgress, onError: showError, onSuccess: () => { client.invalidateQueries(); setConfirming(false); toast.success('Progress cleared') } })
+  const reset = useMutation({ mutationFn: api.resetProgress, onError: showError, onSuccess: () => { clearSave(); client.invalidateQueries(); setConfirming(false); toast.success('Progress cleared') } })
 
   return (
     <>
