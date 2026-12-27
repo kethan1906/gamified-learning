@@ -5,6 +5,7 @@ import express, { type Request } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import helmet from 'helmet'
 import { z } from 'zod'
+import { MISSION_IDS, type Run, type Save, type Solved } from '../shared/jeeverse'
 import { levelFor } from '../shared/progression'
 import type { GameStats, Leaderboard, Me, Notification } from '../shared/types'
 import { createAuth, toUser } from './auth'
@@ -28,6 +29,13 @@ const gameResult = z.discriminatedUnion('game', [
   z.object({ game: z.literal('sudoku'), value: z.int().min(20).max(86_400) }),
 ], { error: 'That is not a valid game result.' })
 
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
+/** A device sends what it has; anything already stored is ignored. */
+const missionSave = z.object({
+  runs: z.array(z.object({ id: z.string().min(8).max(40), mission: z.enum(MISSION_IDS), score: z.int().min(0).max(100), time: z.number().min(0).max(7200), day, at: z.iso.datetime() })).max(80),
+  solved: z.array(z.object({ question: z.string().regex(/^[a-z]+\d-q\d$/), day })).max(80),
+})
+
 interface AppOptions { secureCookie?: boolean; trustProxy?: number; rateLimits?: boolean; clientDir?: string; now?: () => Date }
 
 export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits = true, clientDir, now }: AppOptions = {}) => {
@@ -39,7 +47,8 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits
 
   if (trustProxy) app.set('trust proxy', trustProxy)
   // The CSP would force https for assets even on plain-http local runs without this override.
-  app.use(helmet({ contentSecurityPolicy: { directives: { 'upgrade-insecure-requests': null } }, strictTransportSecurity: secureCookie }))
+  // blob: is how the 3D loader hands model textures to the browser.
+  app.use(helmet({ contentSecurityPolicy: { directives: { 'upgrade-insecure-requests': null, 'img-src': ["'self'", 'data:', 'blob:'], 'connect-src': ["'self'", 'blob:', 'data:'] } }, strictTransportSecurity: secureCookie }))
 
   const api = express.Router()
   app.use('/api', limit(1000), express.json({ limit: '20kb' }), api)
@@ -157,6 +166,21 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits
     const { game, value } = parse(gameResult, req.body)
     db.run('INSERT INTO game_results (user_id, game, value, created_at) VALUES (?, ?, ?, ?)', res.locals.user.id, game, value, new Date().toISOString())
     res.sendStatus(201)
+  })
+
+  const missions = (userId: number): Save => ({
+    runs: db.all<Run>('SELECT id, mission, score, time, day, at FROM mission_runs WHERE user_id = ? ORDER BY at', userId),
+    solved: db.all<Solved>('SELECT question, day FROM mission_questions WHERE user_id = ?', userId),
+  })
+  api.get('/missions', (_req, res) => void res.json(missions(res.locals.user.id)))
+  api.post('/missions', (req, res) => {
+    const save = parse(missionSave, req.body)
+    const userId = res.locals.user.id
+    db.transaction(() => {
+      for (const r of save.runs) db.run('INSERT OR IGNORE INTO mission_runs (user_id, id, mission, score, time, day, at) VALUES (?, ?, ?, ?, ?, ?, ?)', userId, r.id, r.mission, r.score, r.time, r.day, r.at)
+      for (const q of save.solved) db.run('INSERT OR IGNORE INTO mission_questions (user_id, question, day) VALUES (?, ?, ?)', userId, q.question, q.day)
+    })
+    res.json(missions(userId))
   })
 
   api.use(() => { throw new HttpError(404, 'Not found.') })

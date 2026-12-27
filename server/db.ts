@@ -67,6 +67,22 @@ CREATE TABLE IF NOT EXISTS game_results (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS games_by_user ON game_results(user_id, game);
+CREATE TABLE IF NOT EXISTS mission_runs (  -- JEEVERSE: one row per finished mission; the id is made on the device
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  id TEXT NOT NULL,
+  mission TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  time REAL NOT NULL,     -- seconds of play that counted
+  day TEXT NOT NULL,      -- the player's local date
+  at TEXT NOT NULL,
+  PRIMARY KEY (user_id, id)
+);
+CREATE TABLE IF NOT EXISTS mission_questions (  -- JEEVERSE: concept questions solved at least once
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  question TEXT NOT NULL,
+  day TEXT NOT NULL,
+  PRIMARY KEY (user_id, question)
+);
 `
 
 export class Db {

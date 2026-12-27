@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Flame, Gamepad2, House, LogOut, Menu, Settings, Trophy, UserRound, X } from 'lucide-react'
+import { Flame, Gamepad2, House, LogOut, Menu, Rocket, Settings, Trophy, UserRound, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useMe, useSignOut } from '../../hooks/useMe'
 import { Loading } from '../ui'
@@ -8,8 +8,9 @@ import NotificationBell from './NotificationBell'
 import ThemeButton from './ThemeButton'
 
 const NAV = [
+  { to: '/', icon: Rocket, label: 'JEEVERSE' },
   { to: '/home', icon: House, label: 'Learn' },
-  { to: '/games', icon: Gamepad2, label: 'Games' },
+  { to: '/games', icon: Gamepad2, label: 'Break games' },
   { to: '/leaderboard', icon: Trophy, label: 'Leaderboard' },
   { to: '/profile', icon: UserRound, label: 'Profile' },
   { to: '/settings', icon: Settings, label: 'Settings' },

@@ -1,0 +1,16 @@
+import { Store } from './store'
+
+export type Tier = 'low' | 'medium' | 'high'
+export interface Settings { quality: 'auto' | Tier; music: number; sfx: number; steering: number; paint: string }
+export const settings = new Store<Settings>({ quality: 'auto', music: 0.35, sfx: 0.8, steering: 1, paint: 'carmine' }, 'jeeverse-settings')
+
+export const isTouch = () => matchMedia('(pointer: coarse)').matches
+
+/** A first guess at what the device can draw. The stage lowers its resolution afterwards if frames run long. */
+export const detectTier = (): Tier => {
+  const { hardwareConcurrency: cores = 4 } = navigator
+  const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 4
+  if (isTouch()) return cores >= 8 && memory >= 6 ? 'medium' : 'low'
+  return cores >= 8 && memory >= 8 ? 'high' : 'medium'
+}
+export const activeTier = (): Tier => { const q = settings.get().quality; return q === 'auto' ? detectTier() : q }
