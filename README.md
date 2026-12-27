@@ -186,7 +186,7 @@ SQLite comes with Node, so there is no database server to install.
 ### Installation
 
 ```bash
-git clone https://github.com/kethan1906/jeeverse.git
+git clone https://github.com/kethan1906/gamified-learning.git jeeverse
 cd jeeverse
 npm install
 ```
