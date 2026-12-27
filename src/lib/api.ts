@@ -1,4 +1,4 @@
-/** Typed client for the BTR Bites API. The session travels in an HttpOnly cookie. */
+/** Typed client for the JEEVERSE API. The session travels in an HttpOnly cookie. */
 import type {
   AnswerResult, Attempt, ChapterDetail, GameId, GameStats, Leaderboard, Me, Notification, Progress, QuizResult, SubjectSummary,
 } from '../../shared/types'

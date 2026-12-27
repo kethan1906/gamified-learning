@@ -2,7 +2,9 @@
 
 ![React](https://img.shields.io/badge/React_18-16213e?logo=react) ![TypeScript](https://img.shields.io/badge/TypeScript-16213e?logo=typescript) ![Vite](https://img.shields.io/badge/Vite-16213e?logo=vite) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-16213e?logo=tailwindcss) ![Express](https://img.shields.io/badge/Express-16213e?logo=express) ![SQLite](https://img.shields.io/badge/SQLite-16213e?logo=sqlite)
 
-JEEVERSE is a set of 3D games that teach JEE Physics and Chemistry. The mechanics are the lesson: you win a race by holding a velocity, a river crossing by adding vectors, and an experiment by getting the moles right. It is built on **BTR Bites**, the quiz app described further down, which still provides accounts, quizzes, streaks and the leaderboard.
+JEEVERSE is a set of 3D games that teach JEE Physics and Chemistry. The mechanics are the lesson: you win a race by holding a velocity, a river crossing by adding vectors, and an experiment by getting the moles right. Chapter quizzes, notes and NEET papers sit beside the games, with one account for both.
+
+Play it at <https://jeeverse-kethan.onrender.com> (free hosting: the first visit can take about a minute).
 
 ![JEEVERSE lobby](screenshots/jeeverse-lobby.jpg)
 
@@ -24,6 +26,8 @@ JEEVERSE is a set of 3D games that teach JEE Physics and Chemistry. The mechanic
 | Reaction Lab | Neutral ground; Golden rain; Paler blue; Hot pack, cold pack | Moles matched, products made, molarity, temperature |
 
 Every mission follows one loop: lesson, calculate and commit to a number, play, then a results screen with graphs of what you did against the ideal, worked maths with your own numbers, and two JEE-style questions. Your number is used in the game: it sets the car's acceleration, is painted on the road as your braking line, or sets the boat's bow.
+
+![Results of a run: velocity, displacement and acceleration against the ideal](screenshots/jeeverse-graphs.jpg)
 
 ### Controls
 
@@ -77,17 +81,17 @@ Car: [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/
 
 ---
 
-# BTR Bites, the quiz app
+# The quizzes and the server
 
 ## Overview
 
-BTR Bites (Quiz Quest) is a gamified learning app for students preparing for NEET, JEE and similar exams. Read a chapter's key ideas, take a short quiz with an explanation after every answer, and earn XP, levels and badges.
+The quiz side is for students preparing for NEET, JEE and similar exams. Read a chapter's key ideas, take a short quiz with an explanation after every answer, and earn XP, levels and badges.
 
-It started as a hackathon prototype with a frontend only. This version adds the backend and database that were on the prototype's roadmap.
+It started as a hackathon prototype called BTR Bites, with a frontend only. The backend, the database and the 3D games came later.
 
 ## Problem Statement
 
-Exam preparation is long and repetitive, and most of its feedback arrives late, after a full test. BTR Bites splits it into six-question quizzes, explains each answer at once, and uses streaks, levels and a leaderboard to make coming back every day easier.
+Exam preparation is long and repetitive, and most of its feedback arrives late, after a full test. JEEVERSE splits it into six-question quizzes, explains each answer at once, and uses streaks, levels and a leaderboard to make coming back every day easier.
 
 ## Key Features
 
@@ -99,7 +103,7 @@ Exam preparation is long and repetitive, and most of its feedback arrives late, 
 - Leaderboard for all time or the last seven days, with an option to stay hidden.
 - Accuracy by subject and quiz history on the profile page, and notifications for badges and level-ups.
 - Three break games with saved records: tic-tac-toe, a reaction test and sudoku.
-- Light and dark theme, keyboard shortcuts in quizzes, and layouts for phone, tablet and desktop.
+- Keyboard shortcuts in quizzes, and layouts for phone, tablet and desktop.
 
 ## Technology Stack
 
@@ -117,19 +121,19 @@ Exam preparation is long and repetitive, and most of its feedback arrives late, 
 
 All screenshots show the demo data created by `npm run seed`.
 
-![Home page with level, daily mission and subjects](screenshots/home.png)
+![Home page with level, daily mission and subjects](screenshots/home.jpg)
 
 | Feedback after each answer | Quiz result |
 | --- | --- |
-| ![Quiz question with explanation](screenshots/quiz-feedback.png) | ![Score ring with XP earned](screenshots/quiz-result.png) |
+| ![Quiz question with explanation](screenshots/quiz-feedback.jpg) | ![Score ring with XP earned](screenshots/quiz-result.jpg) |
 
 | Chapter notes | Leaderboard |
 | --- | --- |
-| ![Trigonometry notes with unit circle](screenshots/chapter-notes.png) | ![Leaderboard](screenshots/leaderboard.png) |
+| ![Trigonometry notes with unit circle](screenshots/chapter-notes.jpg) | ![Leaderboard](screenshots/leaderboard.jpg) |
 
-| Profile in the dark theme | Landing page |
+| Profile | Landing page |
 | --- | --- |
-| ![Profile with badges and accuracy](screenshots/profile-dark.png) | ![Landing page](screenshots/landing.png) |
+| ![Profile with badges and accuracy](screenshots/profile.jpg) | ![Landing page](screenshots/landing.jpg) |
 
 ## System Architecture
 
@@ -164,10 +168,10 @@ gamified-learning/
 ├── src/
 │   ├── pages/              one file per screen
 │   ├── components/         layout, games and UI building blocks
-│   ├── hooks/              session, theme, saving game results
+│   ├── hooks/              session, saving game results
 │   └── lib/                API client, form schemas, game logic
 ├── tests/                  Vitest suites
-├── public/                 icon and theme script
+├── public/                 icon
 └── screenshots/            images used in this README
 ```
 
@@ -194,7 +198,7 @@ Every setting is optional. To change one, copy `.env.example` to `.env`.
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `PORT` | `3001` | Port of the API (and of the whole app in production) |
-| `DATABASE_PATH` | `data/btr-bites.db` | SQLite file, created on first start |
+| `DATABASE_PATH` | `data/jeeverse.db` | SQLite file, created on first start |
 | `COOKIE_SECURE` | `false` | Set to `true` when serving over HTTPS |
 | `TRUST_PROXY` | empty | Set to `1` behind one reverse proxy |
 
@@ -203,7 +207,7 @@ Every setting is optional. To change one, copy `.env.example` to `.env`.
 The tables are created automatically. For demo accounts with some history, run:
 
 ```bash
-npm run seed      # sign in with demo@btrbites.dev / demo12345
+npm run seed      # sign in with demo@jeeverse.dev / demo12345
 ```
 
 Running it again recreates only the demo accounts.
@@ -224,7 +228,7 @@ Node prints a warning that its SQLite module is experimental. It is harmless.
 2. **Daily mission:** five mixed questions, once a day.
 3. **NEET:** 12-question papers across physics, chemistry and biology.
 4. **Profile:** level, badges, accuracy by subject and recent quizzes.
-5. **Settings:** name, password, theme, leaderboard visibility, and clearing your progress.
+5. **Settings:** name, password, leaderboard visibility, and clearing your progress.
 
 ## API Reference
 
@@ -266,7 +270,7 @@ Totals such as XP and streaks are calculated from `attempts`, not stored twice.
 
 ### Rules worth knowing
 
-- **XP:** 10, 20 or 30 for an easy, medium or hard question, paid only the first time it is answered correctly. Repeating a quiz is practice, not a way to climb the leaderboard.
+- **Quiz XP** is separate from the XP won in the games. It is 10, 20 or 30 for an easy, medium or hard question, paid only the first time it is answered correctly. Repeating a quiz is practice, not a way to climb the leaderboard.
 - **Levels:** Novice Explorer (0), Curious Learner (150), Sharp Scholar (500), Master Mentor (1,000), Grand Master (1,600).
 - **Streaks** follow the calendar in the user's own time zone.
 - **Passwords** are hashed with scrypt. The session token is in an `HttpOnly`, `SameSite=Strict` cookie and only its hash is stored. Sign-in and registration are rate limited.

@@ -7,7 +7,6 @@ import { toast } from 'sonner'
 import { Button, PageHeader, Panel } from '../components/ui'
 import TextField from '../components/ui/TextField'
 import { useMe } from '../hooks/useMe'
-import { useTheme } from '../hooks/useTheme'
 import { clearSave } from '../jeeverse/core/save'
 import { api } from '../lib/api'
 import { nameSchema, passwordSchema } from '../lib/schemas'
@@ -25,7 +24,6 @@ function SwitchRow({ id, label, hint, checked, disabled, onChange }: { id: strin
 
 export default function SettingsPage() {
   const { user } = useMe()
-  const { theme, toggle } = useTheme()
   const client = useQueryClient()
   const [confirming, setConfirming] = useState(false)
 
@@ -49,7 +47,6 @@ export default function SettingsPage() {
           </form>
           <div className="rule mt-6 grid gap-5 pt-5">
             <SwitchRow id="board" label="Show me on the leaderboard" hint="Other learners see your name, level and XP." checked={user.onLeaderboard} disabled={update.isPending} onChange={(onLeaderboard) => update.mutate({ onLeaderboard })} />
-            <SwitchRow id="dark" label="Dark theme" hint="Saved in this browser." checked={theme === 'dark'} onChange={toggle} />
           </div>
         </Panel>
         <Panel title="Password">
@@ -61,7 +58,7 @@ export default function SettingsPage() {
           </form>
         </Panel>
         <Panel title="Start over">
-          <p className="mb-4">Clears your XP, badges, streak, quiz history and notifications. Your account and game records stay.</p>
+          <p className="mb-4">Clears your quiz XP, badges, streak, quiz history and notifications, and every mission score and medal. Your account and game records stay.</p>
           {confirming ? (
             <div className="flex flex-wrap items-center gap-3"><strong>This cannot be undone.</strong><Button variant="danger" busy={reset.isPending} onClick={() => reset.mutate()}>Clear my progress</Button><Button onClick={() => setConfirming(false)}>Keep it</Button></div>
           ) : <Button variant="danger" onClick={() => setConfirming(true)}>Clear progress...</Button>}

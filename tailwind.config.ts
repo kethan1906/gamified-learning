@@ -1,7 +1,6 @@
 import type { Config } from 'tailwindcss'
 
 export default {
-  darkMode: ['selector', '[data-theme="dark"]'],
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   // Built from props, so Tailwind cannot see these names in the source.
   safelist: ['btn-danger', 'physics', 'chemistry', 'biology', 'mathematics', 'neet', 'daily', 'easy', 'medium', 'hard'],
@@ -9,8 +8,8 @@ export default {
     extend: {
       colors: { ink: 'var(--ink)', paper: 'var(--paper)', panel: 'var(--panel)', pop: 'var(--pop)' },
       fontFamily: {
-        display: ['"Unbounded Variable"', 'system-ui', 'sans-serif'],
-        body: ['"Lexend Variable"', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'sans-serif'],
+        display: ['"Saira Variable"', '"Arial Narrow"', 'system-ui', 'sans-serif'],
+        body: ['"Saira Variable"', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'sans-serif'],
       },
     },
   },

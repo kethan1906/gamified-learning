@@ -1,4 +1,4 @@
-/** Shared building blocks of the BTR Bites interface. */
+/** Shared building blocks of the quiz side of JEEVERSE. */
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import clsx from 'clsx'

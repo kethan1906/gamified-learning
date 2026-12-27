@@ -6,16 +6,16 @@ import { Db } from './db'
 import { createQuizService } from './quizService'
 
 const DAY = 86_400_000
-const DEMO = { name: 'Asha Demo', email: 'demo@btrbites.dev', password: 'demo12345' }
+const DEMO = { name: 'Asha Demo', email: 'demo@jeeverse.dev', password: 'demo12345' }
 
 /** email, name, and per day (days ago): quizzes taken and how many of each quiz's questions to get wrong */
 const PLAYERS: [string, string, [number, [string, number][]][]][] = [
   [DEMO.email, DEMO.name, [
     [2, [['motion', 1], ['cell-biology', 0]]], [1, [['atomic-structure', 2], ['quadratics', 1]]], [0, [['neet-1', 3]]],
   ]],
-  ['ravi@btrbites.dev', 'Ravi (demo)', [[3, [['calculus', 0], ['probability', 1], ['trigonometry', 0]]], [1, [['ray-optics', 1], ['motion', 0]]]]],
-  ['meera@btrbites.dev', 'Meera (demo)', [[9, [['genetics', 0], ['human-physiology', 0], ['plant-physiology', 1]]], [2, [['cell-biology', 2]]]]],
-  ['john@btrbites.dev', 'John (demo)', [[1, [['chemical-bonding', 3]]]]],
+  ['ravi@jeeverse.dev', 'Ravi (demo)', [[3, [['calculus', 0], ['probability', 1], ['trigonometry', 0]]], [1, [['ray-optics', 1], ['motion', 0]]]]],
+  ['meera@jeeverse.dev', 'Meera (demo)', [[9, [['genetics', 0], ['human-physiology', 0], ['plant-physiology', 1]]], [2, [['cell-biology', 2]]]]],
+  ['john@jeeverse.dev', 'John (demo)', [[1, [['chemical-bonding', 3]]]]],
 ]
 
 const db = new Db(config.databasePath)

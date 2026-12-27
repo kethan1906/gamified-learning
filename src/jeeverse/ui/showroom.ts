@@ -34,7 +34,7 @@ export class Showroom {
 
   constructor(canvas: HTMLCanvasElement, tier: Tier, game: GameKey) {
     this.game = game
-    this.stage = new Stage(canvas, tier, 0.4)
+    this.stage = new Stage(canvas, tier, 0.16)
     const { scene, renderer, camera } = this.stage
     scene.background = new THREE.Color('#0d1719')
     scene.fog = new THREE.Fog('#0d1719', 13, 30)
@@ -55,7 +55,7 @@ export class Showroom {
     floor.receiveShadow = true
     const drum = new THREE.Mesh(new THREE.CylinderGeometry(4.3, 4.45, 0.24, 72).translate(0, 0.12, 0), new THREE.MeshStandardMaterial({ color: '#25383a', roughness: 0.35, metalness: 0.55 }))
     drum.receiveShadow = true
-    this.glow = new THREE.MeshStandardMaterial({ color: '#000', emissive: this.tint, emissiveIntensity: 4 })
+    this.glow = new THREE.MeshStandardMaterial({ color: '#000', emissive: this.tint, emissiveIntensity: 2.2 })
     const ring = new THREE.Mesh(new THREE.TorusGeometry(4.38, 0.035, 8, 96).rotateX(Math.PI / 2).translate(0, 0.19, 0), this.glow)
     scene.add(floor, drum, ring)
     // Hangar ribs and a back wall with the name.
@@ -72,8 +72,8 @@ export class Showroom {
     const key = new THREE.SpotLight('#fff0dc', 420, 26, 0.62, 0.6, 1.8)
     key.position.set(5, 9, 6)
     if (tier !== 'low') { key.castShadow = true; key.shadow.mapSize.setScalar(1024); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03 }
-    this.wash = new THREE.PointLight(this.tint, 40, 18, 1.8)
-    this.wash.position.set(4, 3.4, -6)
+    this.wash = new THREE.PointLight(this.tint, 12, 18, 1.8)
+    this.wash.position.set(5, 2.2, -8.5)
     scene.add(key, this.wash, this.plate)
     this.plate.position.y = 0.24
 

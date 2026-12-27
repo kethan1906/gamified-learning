@@ -31,7 +31,7 @@ function GuestOnly() {
   const session = useSession()
   const { state } = useLocation()
   if (session.isPending) return <Loading />
-  return session.data ? <Navigate to={state?.from ?? '/home'} replace /> : <Suspense fallback={<Loading />}><Outlet /></Suspense>
+  return session.data ? <Navigate to={state?.from ?? '/'} replace /> : <Suspense fallback={<Loading />}><Outlet /></Suspense>
 }
 
 export default function App() {

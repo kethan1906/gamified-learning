@@ -12,9 +12,9 @@ export default function HomePage() {
   const subjects = useQuery({ queryKey: ['subjects'], queryFn: api.subjects })
   return (
     <>
-      <PageHeader title={`Hello, ${user.name}`} />
+      <PageHeader title={`Hello, ${user.name}`} intro="Quizzes, notes and exam papers. The games are one tap away."><Link to="/" className="btn btn-primary">Play the games</Link></PageHeader>
       <div className="grid gap-6 md:grid-cols-2">
-        <Panel title="Your level">
+        <Panel title="Your quiz level">
           <LevelMeter xp={stats.xp} />
           <p className="mt-3 flex items-center gap-2"><Flame size={18} aria-hidden /><span>{stats.streak > 0 ? <><strong>{stats.streak}-day streak.</strong> Finish a quiz every day to keep it.</> : 'Finish a quiz today to start a streak.'}</span></p>
         </Panel>

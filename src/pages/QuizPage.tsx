@@ -26,7 +26,7 @@ function Results({ attempt, answers, result, onRetry }: { attempt: Attempt; answ
         <ScoreRing share={share}>
           <span className="soft">You scored</span>
           <span className="font-display text-[44px] font-semibold leading-none tracking-[-0.04em]">{result.score}/{result.total}</span>
-          <span className="tag justify-self-center !bg-pop !text-[#27133c]">+{result.xp} XP</span>
+          <span className="tag justify-self-center !bg-pop !text-[#14100a]">+{result.xp} XP</span>
         </ScoreRing>
         <div className="grid justify-items-center gap-2">
           {result.levelUp && <p className="caption"><strong>Level up!</strong> You are now a {result.levelUp}.</p>}

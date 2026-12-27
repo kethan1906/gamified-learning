@@ -19,7 +19,7 @@ export default function GamesPage() {
   const game = GAMES.find((g) => g.id === active)!
   return (
     <>
-      <PageHeader title="Games" intro="A short break between quizzes. Games save your records but do not give XP." />
+      <PageHeader title="Break games" intro="A short break between quizzes. Games save your records but do not give XP." />
       <div className="flex flex-wrap gap-2">{GAMES.map((g) => <button key={g.id} type="button" className="toggle" aria-pressed={active === g.id} onClick={() => setActive(g.id)}>{g.name}</button>)}</div>
       <Panel title={game.name} className="mx-auto w-full max-w-2xl">
         <p className="mb-5">{game.how}</p>

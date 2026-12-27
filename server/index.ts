@@ -5,7 +5,7 @@ import { Db } from './db'
 const db = new Db(config.databasePath)
 const server = createApp(db, config).listen(config.port, (error) => {
   if (error) throw error
-  console.log(`BTR Bites is running on http://localhost:${config.port}`)
+  console.log(`JEEVERSE is running on http://localhost:${config.port}`)
 })
 
 const stop = () => server.close(() => {

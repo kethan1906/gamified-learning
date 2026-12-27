@@ -5,11 +5,10 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useMe, useSignOut } from '../../hooks/useMe'
 import { Loading } from '../ui'
 import NotificationBell from './NotificationBell'
-import ThemeButton from './ThemeButton'
 
 const NAV = [
-  { to: '/', icon: Rocket, label: 'JEEVERSE' },
-  { to: '/home', icon: House, label: 'Learn' },
+  { to: '/', icon: Rocket, label: 'Play' },
+  { to: '/home', icon: House, label: 'Quizzes' },
   { to: '/games', icon: Gamepad2, label: 'Break games' },
   { to: '/leaderboard', icon: Trophy, label: 'Leaderboard' },
   { to: '/profile', icon: UserRound, label: 'Profile' },
@@ -33,12 +32,11 @@ export default function AppLayout() {
       <header className="masthead">
         <div className="shell pt-4">
           <div className="flex items-center justify-between gap-3 pb-3">
-            <Link to="/home" className="wordmark">BTR Bites</Link>
+            <Link to="/" className="wordmark" aria-label="JEEVERSE lobby">JEEVERSE</Link>
             <div className="flex items-center gap-2 sm:gap-3">
               <span className="chip !cursor-default max-sm:hidden" title="Days in a row with a finished quiz"><Flame size={15} aria-hidden />{stats.streak} day{stats.streak === 1 ? '' : 's'}</span>
-              <span className="chip !cursor-default tabular-nums">{stats.xp} XP</span>
+              <span className="chip !cursor-default tabular-nums">{stats.xp} quiz XP</span>
               <NotificationBell />
-              <ThemeButton />
               <button type="button" className="chip md:hidden" aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X size={17} /> : <Menu size={17} />}</button>
             </div>
           </div>

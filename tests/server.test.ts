@@ -128,7 +128,7 @@ describe('API', () => {
     const cookie = res.get('Set-Cookie')![0]
     expect(cookie).toMatch(/HttpOnly/)
     expect(cookie).toMatch(/SameSite=Strict/)
-    const token = cookie.match(/btr_session=(\w+)/)![1]
+    const token = cookie.match(/jeeverse_session=(\w+)/)![1]
     expect(db.get<{ token_hash: string }>('SELECT token_hash FROM sessions')!.token_hash).not.toBe(token)
   })
 

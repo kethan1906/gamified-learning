@@ -16,5 +16,7 @@ export const thin = (points: [number, number][], max = 160) => {
   const step = Math.max(1, Math.ceil(points.length / max))
   return points.filter((_, i) => i % step === 0 || i === points.length - 1)
 }
-export const f1 = (x: number) => x.toFixed(1)
-export const f2 = (x: number) => x.toFixed(2)
+/** Fixed decimals, without the "-0.0" that rounding a tiny negative number gives. */
+const fixed = (x: number, digits: number) => { const s = x.toFixed(digits); return Number(s) === 0 ? s.replace('-', '') : s }
+export const f1 = (x: number) => fixed(x, 1)
+export const f2 = (x: number) => fixed(x, 2)

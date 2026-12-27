@@ -1,65 +1,39 @@
-/* BTR Bites - a periodic table you play through.
-   Subjects, badges and levels are element tiles: a symbol, a small number and a
-   flat colour. Plum is the ground, citron is reserved for XP and rewards, and
-   the score ring is the only large animated element. Works in both themes. */
+/* The quiz side of JEEVERSE: the same warm ink on deep teal-black as the games, with one hot accent.
+   Subjects and badges are element tiles in flat colours. There is one theme, as in the games. */
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
-  color-scheme: light;
-  --ink: #27133c;
-  --ink-soft: #665a75;
-  --paper: #f3f0f7;
-  --panel: #ffffff;
-  --field: #ffffff;
-  --hair: #dcd4e6;
-  --field-line: #8f80a3;
-  --pop: #d3ec4f;          /* citron: XP, rewards, the answer to press */
-  --on-tone: #27133c;      /* text on citron and on subject colours */
-  --primary: #6a2cc4;
-  --primary-hover: #55209f;
-  --on-primary: #ffffff;
-  --caption: #efe8fa;
-  --zap: #6a2cc4;
-  --link: #5b23ac;
-  --good: #14694a;
-  --good-tint: #dbf3e7;
-  --bad: #a82438;
-  --bad-tint: #fce4e7;
-  --warn: #7a4b00;
-  --warn-tint: #fdeccb;
-  --track: #e5ddf0;
-}
-
-[data-theme="dark"] {
   color-scheme: dark;
-  --ink: #f4eefb;
-  --ink-soft: #bcadd0;
-  --paper: #190c28;
-  --panel: #251438;
-  --field: #1d0f2d;
-  --hair: #423056;
-  --field-line: #8d7ba6;
-  --primary: #d3ec4f;
-  --primary-hover: #e2f58a;
-  --on-primary: #27133c;
-  --caption: #35204d;
-  --zap: #b993ff;
-  --link: #cdb0ff;
-  --good: #7fe0b2;
-  --good-tint: #173d38;
-  --bad: #ffa5b0;
-  --bad-tint: #4b1d33;
-  --warn: #ffcf7a;
-  --warn-tint: #46321c;
-  --track: #3b2852;
+  --ink: #f7f1e3;
+  --ink-soft: #b8c2bd;
+  --paper: #0d1719;
+  --panel: #16252a;
+  --field: #101d21;
+  --hair: #2b3d42;
+  --field-line: #6d8082;
+  --pop: #f2b632;          /* gold: XP and rewards */
+  --on-tone: #14100a;      /* text on gold and on subject colours */
+  --primary: #ff6a2b;
+  --primary-hover: #ff8450;
+  --on-primary: #1c0b02;
+  --caption: #22363b;
+  --zap: #ff8a55;
+  --link: #ffa883;
+  --good: #5fe09b;
+  --good-tint: #143b2b;
+  --bad: #ff9587;
+  --bad-tint: #47201c;
+  --warn: #f6c863;
+  --warn-tint: #40331a;
+  --track: #2b3d42;
 }
 
 @layer base {
-  body { @apply font-body text-ink antialiased; font-size: 16px; line-height: 1.55; background: var(--paper); }
-  h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
+  body { @apply font-body text-ink antialiased; font-size: 16px; line-height: 1.55; background: radial-gradient(1100px 520px at 82% -8%, #1d3a3c, transparent 70%) no-repeat, var(--paper); min-height: 100dvh; }
+  h1, h2, h3 { line-height: 1.15; text-wrap: balance; }
   a { color: inherit; }
   :focus-visible { outline: 3px solid var(--zap); outline-offset: 2px; }
 }
@@ -67,23 +41,23 @@
 @layer components {
   .shell { @apply mx-auto w-full max-w-[1180px] px-4 sm:px-7; }
 
-  /* ---------- masthead: the same plum in both themes ---------- */
-  .masthead { background: #2c1346; color: #fff; }
-  .wordmark { @apply font-display font-semibold no-underline; color: #fff; font-size: clamp(18px, 2.4vw, 22px); line-height: 1.2; letter-spacing: -.02em; }
+  /* ---------- masthead ---------- */
+  .masthead { background: rgb(13 23 25 / .82); color: var(--ink); border-bottom: 1px solid var(--hair); }
+  .wordmark { @apply no-underline; font-family: "Saira Variable", system-ui, sans-serif; font-weight: 900; font-style: italic; font-stretch: 125%; color: var(--primary); font-size: clamp(20px, 2.6vw, 25px); line-height: 1.2; letter-spacing: -.02em; }
   .chip {
     @apply inline-flex items-center gap-1.5 whitespace-nowrap text-sm font-medium no-underline; cursor: pointer;
-    color: #fff; border: 1px solid rgba(255, 255, 255, .35); border-radius: 6px; padding: 6px 12px;
+    color: var(--ink); background: var(--panel); border-radius: 10px; min-height: 40px; padding: 6px 13px;
   }
-  .chip-pop { background: var(--pop); border-color: var(--pop); color: var(--on-tone); }
-  .nav-tab { @apply inline-flex items-center gap-2 whitespace-nowrap px-3 py-2.5 text-[15px] no-underline; color: #d2c3e3; border-bottom: 3px solid transparent; }
-  .nav-tab:hover { color: #fff; }
-  .nav-tab.active { color: #fff; border-color: var(--pop); }
+  .chip-pop { background: var(--pop); color: var(--on-tone); }
+  .nav-tab { @apply inline-flex items-center gap-2 whitespace-nowrap px-3 py-2.5 text-[15px] no-underline; color: var(--ink-soft); font-weight: 600; border-bottom: 3px solid transparent; }
+  .nav-tab:hover { color: var(--ink); }
+  .nav-tab.active { color: var(--ink); border-color: var(--primary); }
   .masthead :focus-visible { outline-color: var(--pop); }
 
   /* ---------- panels ---------- */
-  .panel { @apply min-w-0; background: var(--panel); border: 1px solid var(--hair); border-radius: 8px; padding: 24px; }
-  .page-title { @apply font-display font-semibold; font-size: clamp(23px, 2.9vw, 32px); letter-spacing: -.03em; }
-  .panel-title { @apply text-xl font-semibold; }
+  .panel { @apply min-w-0; background: var(--panel); border-radius: 12px; padding: 24px; }
+  .page-title { @apply font-display; font-weight: 900; font-style: italic; font-stretch: 125%; font-size: clamp(28px, 4vw, 44px); letter-spacing: -.015em; line-height: 1.05; }
+  .panel-title { @apply text-xl; font-weight: 800; font-stretch: 112%; }
   .soft { color: var(--ink-soft); }
   .hint { @apply text-[15px]; color: var(--ink-soft); }
   .rule { border-top: 1px solid var(--hair); }
@@ -94,49 +68,51 @@
   /* ---------- element tile ---------- */
   .element {
     @apply relative grid shrink-0 place-items-center font-display font-semibold; width: 64px; height: 64px;
-    border-radius: 5px; background: var(--tone, var(--caption)); color: var(--on-tone); font-size: 23px; letter-spacing: -.04em; line-height: 1;
+    border-radius: 5px; background: var(--tone, var(--caption)); color: var(--on-tone); font-size: 25px; font-weight: 800; font-stretch: 115%; letter-spacing: -.02em; line-height: 1;
   }
-  .element small { position: absolute; left: 7px; top: 6px; font: 500 12px/1 "Lexend Variable", sans-serif; letter-spacing: 0; }
+  .element small { position: absolute; left: 7px; top: 6px; font: 600 12px/1 "Saira Variable", sans-serif; letter-spacing: 0; }
   .element.has-number { padding-top: 11px; }
   .element.plain { background: var(--caption); color: var(--ink); }
   .element.locked { background: none; color: var(--ink-soft); border: 1.5px dashed var(--field-line); }
   .element.mini { width: 42px; height: 42px; font-size: 15px; }
   .banner { @apply flex items-center gap-4 text-[21px] font-semibold; padding: 20px 20px 8px; }
-  .physics { --tone: #92b8ff; }
-  .chemistry { --tone: #7dd8b5; }
-  .biology { --tone: #ffa197; }
-  .mathematics { --tone: #ffcf66; }
-  .neet { --tone: #cbaaff; }
+  .physics { --tone: #ff8a55; }
+  .chemistry { --tone: #3cc7b8; }
+  .biology { --tone: #8fce63; }
+  .mathematics { --tone: #f3c14b; }
+  .neet { --tone: #d9d2c2; }
   .daily, .reward { --tone: var(--pop); }
 
   /* The landing-page wall of tiles. */
   .wall { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
   .wall .element { width: auto; height: auto; aspect-ratio: 1; font-size: clamp(15px, 2.1vw, 26px); }
-  .wall .element span { position: absolute; left: 7px; right: 4px; bottom: 7px; font: 400 12px/1 "Lexend Variable", sans-serif; letter-spacing: 0; }
+  .wall .element span { position: absolute; left: 7px; right: 4px; bottom: 7px; font: 500 12px/1 "Saira Variable", sans-serif; letter-spacing: 0; }
 
   /* ---------- buttons and fields ---------- */
   .btn {
-    @apply inline-flex items-center justify-center gap-2 text-center text-[15px] font-medium leading-tight no-underline;
-    color: var(--ink); padding: 11px 18px; border: 1px solid var(--field-line); border-radius: 6px; background: var(--panel); cursor: pointer;
+    @apply inline-flex items-center justify-center gap-2 text-center text-[16px] leading-tight no-underline;
+    font-weight: 800; font-stretch: 112%; color: var(--ink); min-height: 44px; padding: 10px 24px; background: rgb(247 241 227 / .14); cursor: pointer;
+    clip-path: polygon(11px 0, 100% 0, calc(100% - 11px) 100%, 0 100%); transition: filter .15s, transform .15s;
   }
-  .btn:hover { background: var(--caption); }
-  .btn:active { transform: translateY(1px); }
+  .btn:hover { background: rgb(247 241 227 / .22); }
+  /* The slanted cut hides an outline, so focus shows as a bright inner edge. */
+  .btn:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--ink); }
+  .btn:active { transform: scale(.97); }
   .btn:disabled { cursor: not-allowed; opacity: .55; transform: none; }
-  .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
-  .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
-  .btn-danger { color: var(--bad); border-color: var(--bad); }
-  .btn-danger:hover { background: var(--bad-tint); }
-  .btn-small { padding: 8px 13px; }
+  .btn-primary { background: var(--primary); color: var(--on-primary); }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-danger { color: var(--bad); background: var(--bad-tint); }
+  .btn-danger:hover { background: var(--bad-tint); filter: brightness(1.25); }
+  .btn-small { min-height: 42px; padding: 8px 20px; font-size: 15px; }
   .link { @apply font-medium underline underline-offset-4; color: var(--link); }
   .input { @apply w-full; font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--field-line); border-radius: 6px; padding: 10px 13px; }
   .input[aria-invalid="true"] { border-color: var(--bad); }
   .toggle { @apply inline-flex items-center gap-1.5 text-[15px]; padding: 7px 14px; border: 1px solid var(--field-line); border-radius: 6px; background: var(--panel); cursor: pointer; }
-  .toggle[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); font-weight: 500; }
+  .toggle[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); font-weight: 700; }
   .switch { position: relative; width: 48px; height: 28px; flex: none; border-radius: 999px; background: var(--field-line); cursor: pointer; }
   .switch[data-state="checked"] { background: var(--primary); }
   .switch-thumb { display: block; width: 22px; height: 22px; border-radius: 50%; background: #fff; transform: translateX(3px); transition: transform .12s; }
   .switch-thumb[data-state="checked"] { transform: translateX(23px); }
-  [data-theme="dark"] .switch-thumb[data-state="checked"] { background: var(--on-tone); }
 
   /* ---------- badges, meters ---------- */
   .badge { @apply inline-flex items-center gap-1 whitespace-nowrap text-sm font-medium leading-none; padding: 6px 10px; border-radius: 5px; background: var(--caption); }
@@ -144,8 +120,8 @@
   .badge.medium { color: var(--warn); background: var(--warn-tint); }
   .badge.hard { color: var(--bad); background: var(--bad-tint); }
   .tag { @apply whitespace-nowrap font-medium; font-size: 14px; padding: 3px 9px; border-radius: 5px; background: var(--caption); }
-  .meter { height: 10px; border-radius: 5px; background: var(--track); overflow: hidden; }
-  .meter > div { height: 100%; border-radius: 5px; background: var(--primary); transition: width .4s ease; }
+  .meter { height: 9px; background: var(--track); overflow: hidden; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+  .meter > div { height: 100%; background: var(--primary); transition: width .4s ease; }
   .bar-track { height: 8px; border-radius: 0 4px 4px 0; background: var(--track); }
   .bar-fill { height: 100%; border-radius: 0 4px 4px 0; background: var(--zap); }
 

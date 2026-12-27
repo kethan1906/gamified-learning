@@ -25,9 +25,9 @@ export default function LandingPage() {
       <main className="shell grid gap-14 pb-16 pt-12">
         <section className="grid items-center gap-12 lg:grid-cols-[1fr_1fr]">
           <div className="grid justify-items-start gap-5">
-            <h1 className="font-display text-[clamp(30px,4.3vw,50px)] font-semibold leading-[1.12] tracking-[-0.04em]">Exam prep in bites, not in chunks</h1>
-            <p className="max-w-[46ch] text-lg">Short chapter quizzes for NEET and JEE topics. Every answer is explained on the spot, and every right one earns XP.</p>
-            <div className="flex flex-wrap gap-3"><Link to="/register" className="btn btn-primary">Start learning</Link><Link to="/login" className="btn">Sign in</Link></div>
+            <h1 className="page-title !text-[clamp(34px,5vw,60px)]">Chapter quizzes for JEE and NEET</h1>
+            <p className="max-w-[46ch] text-lg">Play the physics and chemistry in the games, then check it here. Every answer is explained on the spot, and every right one earns quiz XP.</p>
+            <div className="flex flex-wrap gap-3"><Link to="/register" state={{ from: '/home' }} className="btn btn-primary">Create an account</Link><Link to="/login" state={{ from: '/home' }} className="btn">Sign in</Link></div>
           </div>
           <TileWall />
         </section>
@@ -37,7 +37,7 @@ export default function LandingPage() {
           <div><h2 className="panel-title">Take a break</h2><p className="mt-2">Tic-tac-toe, a reaction test and sudoku, with your records saved.</p></div>
         </section>
         <section className="grid items-start gap-6 md:grid-cols-2">
-          <div className="panel"><h2 className="panel-title mb-3">Five levels</h2>
+          <div className="panel"><h2 className="panel-title mb-3">Five quiz levels</h2>
             <ol className="grid gap-1.5">{LEVELS.map((l) => <li key={l.level} className="flex justify-between gap-3"><span><span className="tag mr-2">{l.level}</span>{l.name}</span><span className="soft tabular-nums">{l.xp} XP</span></li>)}</ol>
           </div>
           <div className="panel"><h2 className="panel-title mb-3">{BADGES.length} badges to earn</h2>

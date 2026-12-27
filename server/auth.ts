@@ -6,7 +6,7 @@ import type { User } from '../shared/types'
 import type { Db } from './db'
 import { HttpError } from './http'
 
-const COOKIE = 'btr_session'
+const COOKIE = 'jeeverse_session'
 const SESSION_DAYS = 30
 const scryptAsync = promisify(scrypt) as (password: string, salt: Buffer, length: number) => Promise<Buffer>
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex')
