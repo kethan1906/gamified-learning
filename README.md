@@ -87,7 +87,7 @@ Car: [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/
 
 The quiz side is for students preparing for NEET, JEE and similar exams. Read a chapter's key ideas, take a short quiz with an explanation after every answer, and earn XP, levels and badges.
 
-It started as a hackathon prototype called BTR Bites, with a frontend only. The backend, the database and the 3D games came later.
+It started as a hackathon prototype with a frontend only. The backend, the database and the 3D games came later.
 
 ## Problem Statement
 
@@ -155,7 +155,7 @@ In production one Node process serves both the API and the built frontend. In de
 ## Project Structure
 
 ```text
-gamified-learning/
+jeeverse/
 ├── server/
 │   ├── app.ts              routes and input validation
 │   ├── quizService.ts      attempts, scoring, XP, streaks, badges
@@ -186,8 +186,8 @@ SQLite comes with Node, so there is no database server to install.
 ### Installation
 
 ```bash
-git clone https://github.com/kethan1906/gamified-learning.git
-cd gamified-learning
+git clone https://github.com/kethan1906/jeeverse.git
+cd jeeverse
 npm install
 ```
 
