@@ -20,15 +20,16 @@ function Row({ row }: { row: LeaderboardRow }) {
 
 export default function LeaderboardPage() {
   const { user } = useMe()
-  const [period, setPeriod] = useState<'all' | 'week'>('all')
-  const board = useQuery({ queryKey: ['leaderboard', period], queryFn: () => api.leaderboard(period), refetchInterval: 30_000 })
+  const [period, setPeriod] = useState<'all' | 'week'>('all'), [among, setAmong] = useState<'everyone' | 'friends'>('everyone')
+  const board = useQuery({ queryKey: ['leaderboard', period, among], queryFn: () => api.leaderboard(period, among), refetchInterval: 30_000 })
   return (
     <>
-      <PageHeader title="Leaderboard" intro={user.onLeaderboard ? 'Ranked by XP from quizzes.' : 'You are hidden from the leaderboard. You can change that in Settings.'}>
+      <PageHeader title="Leaderboard" intro={user.onLeaderboard ? 'Ranked by XP from quizzes, games, tests and matches.' : 'You are hidden from the leaderboard. You can change that in Settings.'}>
         {([['all', 'All time'], ['week', 'Last 7 days']] as const).map(([id, label]) => <button key={id} type="button" className="toggle" aria-pressed={period === id} onClick={() => setPeriod(id)}>{label}</button>)}
+        <span className="w-2" />{([['everyone', 'Everyone'], ['friends', 'Friends']] as const).map(([id, label]) => <button key={id} type="button" className="toggle" aria-pressed={among === id} onClick={() => setAmong(id)}>{label}</button>)}
       </PageHeader>
       <QueryState query={board}>
-        {({ rows, you }) => (rows.length === 0 ? <div className="empty"><Trophy size={34} aria-hidden /><p className="text-lg font-bold text-ink">Nobody is here yet</p><p>Finish a quiz to take first place.</p></div> : (
+        {({ rows, you }) => (rows.length === 0 ? <div className="empty"><Trophy size={34} aria-hidden /><p className="text-lg font-bold text-ink">Nobody is here yet</p><p>{among === 'friends' ? 'Add friends on the multiplayer page.' : 'Finish a quiz to take first place.'}</p></div> : (
           <div className="panel !p-2 sm:!p-4">
             <table className="w-full border-collapse text-left">
               <thead><tr className="soft text-sm"><th className="py-2 pl-3">Rank</th><th className="px-2">Name</th><th className="px-2 max-sm:hidden">Level</th><th className="pr-3 text-right">XP</th></tr></thead>

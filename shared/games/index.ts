@@ -13,14 +13,14 @@ export const gameById = new Map(TOPIC_GAMES.map((g) => [g.id, g]))
 export const levelOf = (gameId: string, levelId: string) => gameById.get(gameId)?.levels.find((l) => l.id === levelId)
 
 /** Topics taught by the four original games, which run in the JEEVERSE lobby. */
-const ORIGINAL: Record<string, { game: (typeof DRIVEN)[number]['id'] }> = {
-  'kinematics.motion-in-a-straight-line': { game: 'velocity' }, 'kinematics.uniform-acceleration': { game: 'acceleration' }, 'kinematics.relative-velocity': { game: 'river' },
-  'equilibrium.acids-bases-and-neutralisation': { game: 'lab' }, 'equilibrium.solubility-product': { game: 'lab' }, 'solutions.concentration-and-dilution': { game: 'lab' }, 'chem-thermo.enthalpy-and-calorimetry': { game: 'lab' },
+const ORIGINAL: Record<string, { game: (typeof DRIVEN)[number]['id']; tagline: string }> = {
+  'kinematics.motion-in-a-straight-line': { game: 'velocity', tagline: 'Hold a velocity on the road and read your own graphs.' }, 'kinematics.uniform-acceleration': { game: 'acceleration', tagline: 'Launch through the gates and brake to a painted line.' }, 'kinematics.relative-velocity': { game: 'river', tagline: 'Cross a river that pushes back.' },
+  'equilibrium.acids-bases-and-neutralisation': { game: 'lab', tagline: 'Neutralise a beaker mole for mole.' }, 'equilibrium.solubility-product': { game: 'lab', tagline: 'Make golden rain from two clear solutions.' }, 'solutions.concentration-and-dilution': { game: 'lab', tagline: 'Dilute a blue solution to a target.' }, 'chem-thermo.enthalpy-and-calorimetry': { game: 'lab', tagline: 'Build a hot pack and a cold pack.' },
 }
 export interface LiveGame { id: string; name: string; to: string; tagline: string; topicGame: boolean }
 /** Every topic that can be played today. A topic that is not here has a design and no game yet, and the site says so. */
 export const LIVE: Record<string, LiveGame> = {
-  ...Object.fromEntries(Object.entries(ORIGINAL).map(([topic, { game }]) => { const g = DRIVEN.find((x) => x.id === game)!; return [topic, { id: g.id, name: g.name, to: `/?game=${g.id}`, tagline: g.chapter, topicGame: false }] })),
+  ...Object.fromEntries(Object.entries(ORIGINAL).map(([topic, { game, tagline }]) => { const g = DRIVEN.find((x) => x.id === game)!; return [topic, { id: g.id, name: g.name, to: `/?game=${g.id}`, tagline, topicGame: false }] })),
   ...Object.fromEntries(TOPIC_GAMES.map((g) => [g.topic, { id: g.id, name: g.name, to: `/play/${g.id}`, tagline: g.tagline, topicGame: true }])),
 }
 

@@ -59,7 +59,7 @@ export const createQuizService = (db: Db, now: () => Date = () => new Date()) =>
       'daily-hero': async () => await finished("AND kind = 'daily'") >= 5,
       'player-one': async () => await count('SELECT COUNT(DISTINCT level) AS n FROM plays WHERE user_id = ? AND solved = 1', userId) >= 1,
       'map-maker': async () => await count('SELECT COUNT(DISTINCT game) AS n FROM plays WHERE user_id = ? AND solved = 1', userId) >= 6,
-      rival: async () => await count('SELECT COUNT(*) AS n FROM match_players p JOIN matches m ON m.id = p.match_id WHERE p.user_id = ? AND p.place = 1 AND (SELECT COUNT(*) FROM match_players x WHERE x.match_id = p.match_id) > 1', userId) >= 1,
+      rival: async () => await count('SELECT COUNT(*) AS n FROM match_players p JOIN matches m ON m.id = p.match_id WHERE p.user_id = ? AND p.place = 1 AND p.score > 0 AND (SELECT COUNT(*) FROM match_players x WHERE x.match_id = p.match_id) > 1', userId) >= 1,
       'cup-runner': async () => await count('SELECT COUNT(*) AS n FROM cup_entries WHERE user_id = ? AND score >= 80', userId) >= 5,
     }
   }

@@ -75,8 +75,9 @@ export const createRealtime = ({ db, quizzes, rewards, findUser, areFriends, now
       const today = (await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM xp_events WHERE user_id = ? AND source = 'match' AND day = ?", p.id, day))!.n
       const xp = today < 6 ? await rewards.pay(p.id, `match:${id}`, 'match', p.right * (result.mode === 'arena' ? 5 : 12) + (p.right && p.place === 1 && table.length > 1 ? 10 : 0), day) : 0
       paid.set(p.id, { xp, ratingChange: change })
-      await quizzes.awardBadges(p.id, await quizzes.streakOf(p.id, day))
     }
+    // Only now is the whole match on record, so a win can be told from playing alone.
+    for (const p of table) await quizzes.awardBadges(p.id, await quizzes.streakOf(p.id, day))
     return paid
   })
 

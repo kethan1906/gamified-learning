@@ -31,9 +31,11 @@ export const slope = game<Hill>({
     hillLevel('slope-5', 'Steepest way down', 3, { c: [0, -1, -0.75, 0.25], ask: 'steepest' }, 'Find the point where the hill goes down most steeply, and its slope there.', 'The slope is least where f″(x) = 0.', [1, -1.75]),
   ],
   make: (r, difficulty) => {
-    if (difficulty === 1) { const a = r.pick([0.25, 0.5, -0.25, -0.5]), b = r.int(-2, 2) / 2, x = r.int(-2, 2) || 1; return hillLevel('slope-x', 'Tangent test', 1, { c: [0, b, a, 0], ask: 'slope', x }, `Touch the hill at x = ${f(x)}.`, 'Differentiate, then put in x.', [x, step(b + 2 * a * x, 0.05)]) }
-    if (difficulty === 2) { const a = r.pick([0.25, 0.5]), b = r.int(-2, 2) / 2, x = r.int(-4, 4) / 2 || 1, m = b + 2 * a * x; return hillLevel('slope-x', 'Slope search', 2, { c: [1, b, a, 0], ask: 'where', m }, `Find where the slope is ${f(m)}.`, 'Solve f′(x) = m.', [x, m]) }
-    const p = r.pick([1, 1.5, 2]), k = r.pick([0.25, 0.2]); return hillLevel('slope-x', 'Summit test', 3, { c: [0, -3 * k * p * p, 0, k], ask: 'top' }, 'Rest the board level on the summit.', 'f′ = 0, then check f″ < 0.', [-p, 0])
+    // The point must lie on the part of the hill that is drawn.
+    const seen = (c: Hill['c'], x: number) => Math.abs(hillAt(c, x)) <= 3.6
+    if (difficulty === 1) { let a = 0.5, b = 0, x = 1; do { a = r.pick([0.25, 0.5, -0.25, -0.5]); b = r.int(-2, 2) / 2; x = r.int(-2, 2) || 1 } while (!seen([0, b, a, 0], x)); return hillLevel('slope-x', 'Tangent test', 1, { c: [0, b, a, 0], ask: 'slope', x }, `Touch the hill at x = ${f(x)}.`, 'Differentiate, then put in x.', [x, step(b + 2 * a * x, 0.05)]) }
+    if (difficulty === 2) { let a = 0.5, b = 0, x = 1; do { a = r.pick([0.25, 0.5]); b = r.int(-2, 2) / 2; x = r.int(-4, 4) / 2 || 1 } while (!seen([1, b, a, 0], x)); const m = b + 2 * a * x; return hillLevel('slope-x', 'Slope search', 2, { c: [1, b, a, 0], ask: 'where', m }, `Find where the slope is ${f(m)}.`, 'Solve f′(x) = m.', [x, m]) }
+    const p = r.pick([1, 1.5]), k = r.pick([0.25, 0.3, 0.4]); return hillLevel('slope-x', 'Summit test', 3, { c: [0, -3 * k * p * p, 0, k], ask: 'top' }, 'Rest the board level on the summit.', 'f′ = 0, then check f″ < 0.', [-p, 0])
   },
   controls: (d) => [
     d.ask === 'slope' ? fixed('Place x', '', d.x!) : { kind: 'dial', label: 'Place x', unit: '', min: HILL.from, max: HILL.to, step: 0.05, start: 0 },

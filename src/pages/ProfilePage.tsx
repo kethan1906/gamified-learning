@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { BADGES } from '../../shared/progression'
 import { Element, PageHeader, Panel, QueryState, symbolOf } from '../components/ui'
+import AvatarShop from '../components/AvatarShop'
 import LevelMeter from '../components/ui/LevelMeter'
 import { useMe } from '../hooks/useMe'
 import { api } from '../lib/api'
@@ -20,6 +21,7 @@ export default function ProfilePage() {
         {figures.map(([label, value]) => <div key={label} className="panel !px-4 !py-3.5"><div className="soft text-[15px]">{label}</div><div className="font-display text-[clamp(22px,2.6vw,30px)] font-semibold leading-snug tracking-[-0.03em]">{value}</div></div>)}
       </section>
       <Panel><LevelMeter xp={stats.xp} /></Panel>
+      <AvatarShop />
       <Panel title="Badges">
         <ul className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
           {BADGES.map((b, i) => {
@@ -36,7 +38,7 @@ export default function ProfilePage() {
       <QueryState query={progress}>
         {({ history, accuracy }) => (
           <div className="grid items-start gap-6 lg:grid-cols-[5fr_7fr]">
-            <Panel title="Accuracy by subject">
+            <Panel title="Quiz accuracy by subject">
               <ul className="grid gap-3">
                 {accuracy.map(({ subject, answered, correct }) => {
                   const percent = answered ? Math.round((correct / answered) * 100) : 0

@@ -4,6 +4,7 @@ import * as Switch from '@radix-ui/react-switch'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
+import { DAILY_GOALS } from '../../shared/progression'
 import { Button, PageHeader, Panel } from '../components/ui'
 import TextField from '../components/ui/TextField'
 import { useMe } from '../hooks/useMe'
@@ -29,7 +30,7 @@ export default function SettingsPage() {
 
   const update = useMutation({
     mutationFn: api.updateMe, onError: showError,
-    onSuccess: (me) => { client.setQueryData(['me'], me); client.invalidateQueries({ queryKey: ['leaderboard'] }); toast.success('Saved') },
+    onSuccess: (me) => { client.setQueryData(['me'], me); client.invalidateQueries({ queryKey: ['leaderboard'] }); client.invalidateQueries({ queryKey: ['dashboard'] }); toast.success('Saved') },
   })
   const nameForm = useForm({ resolver: zodResolver(nameSchema), defaultValues: { name: user.name } })
   const passwordForm = useForm({ resolver: zodResolver(passwordSchema), defaultValues: { current: '', next: '', confirm: '' } })
@@ -46,6 +47,8 @@ export default function SettingsPage() {
             <Button type="submit" variant="primary" className="justify-self-start" busy={update.isPending}>Save name</Button>
           </form>
           <div className="rule mt-6 grid gap-5 pt-5">
+            <div className="grid gap-2"><strong>Exam</strong><div className="flex gap-2" role="group" aria-label="Exam">{(['jee', 'neet'] as const).map((e) => <button key={e} type="button" className="toggle" aria-pressed={user.exam === e} onClick={() => update.mutate({ exam: e })}>{e.toUpperCase()}</button>)}</div></div>
+            <div className="grid gap-2"><strong>Daily goal</strong><div className="flex flex-wrap gap-2" role="group" aria-label="Daily goal">{DAILY_GOALS.map((g) => <button key={g} type="button" className="toggle" aria-pressed={user.dailyGoal === g} onClick={() => update.mutate({ dailyGoal: g })}>{g} XP</button>)}</div></div>
             <SwitchRow id="board" label="Show me on the leaderboard" hint="Other learners see your name, level and XP." checked={user.onLeaderboard} disabled={update.isPending} onChange={(onLeaderboard) => update.mutate({ onLeaderboard })} />
           </div>
         </Panel>
@@ -58,7 +61,7 @@ export default function SettingsPage() {
           </form>
         </Panel>
         <Panel title="Start over">
-          <p className="mb-4">Clears your quiz XP, badges, streak, quiz history and notifications, and every mission score and medal. Your account and game records stay.</p>
+          <p className="mb-4">Clears your XP, coins, badges, streak, mastery, tests, revision list, notifications, and every game score and medal. Your account, friends, match history and break game records stay.</p>
           {confirming ? (
             <div className="flex flex-wrap items-center gap-3"><strong>This cannot be undone.</strong><Button variant="danger" busy={reset.isPending} onClick={() => reset.mutate()}>Clear my progress</Button><Button onClick={() => setConfirming(false)}>Keep it</Button></div>
           ) : <Button variant="danger" onClick={() => setConfirming(true)}>Clear progress...</Button>}
