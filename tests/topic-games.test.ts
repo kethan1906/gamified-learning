@@ -2,6 +2,10 @@ import { describe, expect, test } from 'vitest'
 import { finalScore, gameById, legalMove, LIVE, seededLevel, TOPIC_GAMES } from '../shared/games'
 import { arcAt, EARTH, fieldPath, GM, imageAt, orbitOf, solveCircuit } from '../shared/games/physics'
 import { offspring } from '../shared/games/biology'
+import { transcribe, translate } from '../shared/games/life'
+import { beamRadius, loopHeight, loopSpeed2, swingTime } from '../shared/games/motion'
+import { cellVolts, doseLeft } from '../shared/games/reactions'
+import { areaOf, curveName, eccentricity, LANDS } from '../shared/games/space'
 import { rng } from '../shared/random'
 import { topicById, UNITS, unitsFor } from '../shared/syllabus'
 
@@ -83,5 +87,23 @@ describe('the physics behind the games', () => {
     const r = rng('fair'), n = [0, 0, 0, 0]
     for (let i = 0; i < 4000; i++) n[r.int(0, 3)]++
     n.forEach((x) => expect(Math.abs(x - 1000)).toBeLessThan(120))
+  })
+})
+
+describe('the science behind the newer games', () => {
+  test('loop: without friction the least height is 2.5 R', () => { expect(loopHeight({ R: 10, v0: 0, loss: 0, press: 0 })).toBeCloseTo(25, 9); expect(loopSpeed2({ R: 10, v0: 0, loss: 0, press: 0 }, 25, 20)).toBeCloseTo(98, 9) })
+  test('pendulum: a seconds pendulum on Earth is 0.993 m long', () => expect(swingTime(0.99295, 9.8)).toBeCloseTo(2, 3))
+  test('beam: a proton at 10⁵ m/s in 1 T turns with 1.04 mm', () => expect(beamRadius(1.00728, 1, 1, 1) * 10).toBeCloseTo(1.044, 2))
+  test('battery: standard cells', () => { expect(cellVolts(2, 5)).toBeCloseTo(1.1, 9); expect(cellVolts(5, 6)).toBeCloseTo(0.46, 9) })
+  test('dose: three half-lives leave an eighth', () => expect(doseLeft({ ask: 'time', half: 4, start: 400, target: 0, twice: false, k: false, after: 0 }, 12)).toBeCloseTo(50, 9))
+  test('conic: a cut parallel to the side is a parabola', () => { expect(eccentricity(30, 60)).toBeCloseTo(1, 9); expect([0, 0.5, 1, 1.2].map(curveName)).toEqual(['circle', 'ellipse', 'parabola', 'hyperbola']) })
+  test('area: the shortcut agrees with adding strips', () => {
+    for (const land of Object.keys(LANDS) as (keyof typeof LANDS)[]) { const b = LANDS[land].max * 0.8, n = 20_000; let sum = 0; for (let i = 0; i < n; i++) sum += LANDS[land].y((i + 0.5) * b / n) * b / n; expect(areaOf({ land, from: 0 }, b), land).toBeCloseTo(sum, 3) }
+  })
+  test('genes: the code table has 61 codons for amino acids and 3 stops', () => {
+    const all = ['U', 'C', 'A', 'G'].flatMap((a) => ['U', 'C', 'A', 'G'].flatMap((b) => ['U', 'C', 'A', 'G'].map((c) => a + b + c)))
+    expect(all.filter((c) => translate(c) === 'Stop').sort()).toEqual(['UAA', 'UAG', 'UGA'])
+    expect(['AUG', 'UGG', 'GAG', 'GUG', 'AAA', 'CAC', 'AUA'].map(translate)).toEqual(['Met', 'Trp', 'Glu', 'Val', 'Lys', 'His', 'Ile'])
+    expect(new Set(all.map(translate)).size).toBe(21); expect(transcribe('TAC')).toBe('AUG')
   })
 })

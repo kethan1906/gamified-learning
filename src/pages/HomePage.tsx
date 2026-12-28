@@ -29,6 +29,18 @@ function Goal({ d }: { d: Dashboard }) {
 }
 const Missions = ({ list }: { list: Mission[] }) => <ul className="grid gap-3">{list.map((m) => <li key={m.id} className="grid gap-1.5"><span className="flex justify-between gap-3"><span className={clsx(m.have >= m.goal && 'font-bold')}>{m.text}</span><span className="flex items-center gap-1 tabular-nums">{m.have >= m.goal && <Check size={16} aria-label="Done" />}{m.have}/{m.goal}</span></span><Meter percent={Math.round((m.have / m.goal) * 100)} label={m.text} /></li>)}</ul>
 
+/** Work set by a teacher comes before everything the page would suggest by itself. */
+function Work() {
+  const { user } = useMe(), work = useQuery({ queryKey: ['assignments'], queryFn: api.assignments }), rooms = useQuery({ queryKey: ['classrooms'], queryFn: api.classrooms })
+  const teaching = rooms.data?.teaching.filter((c) => !c.archived) ?? []
+  return (
+    <>
+      {user.role !== 'student' && <Panel title="Your classrooms" actions={<Link to="/classrooms" className="link">All</Link>}>{teaching.length ? <ul className="grid gap-3 sm:grid-cols-2">{teaching.slice(0, 4).map((c) => <li key={c.id}><Link to={`/classrooms/${c.id}`} className={`class-card ${c.exam}`}><strong>{c.name}</strong><span>{c.students} student{c.students === 1 ? '' : 's'}, {c.assignments} assignment{c.assignments === 1 ? '' : 's'}</span></Link></li>)}</ul> : <p className="soft"><Link className="link" to="/classrooms">Make a classroom</Link> to set work and run live matches.</p>}</Panel>}
+      {Boolean(work.data?.length) && <Panel title="Set by your teacher" actions={<Link to="/classrooms" className="link">Classrooms</Link>}><ul className="grid gap-3">{work.data!.slice(0, 5).map((a) => <li key={a.id} className="caption flex flex-wrap items-center justify-between gap-3 !p-4"><span><strong>{a.title}</strong><span className="hint block">{a.classroom}{a.dueAt && `, due ${new Date(a.dueAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`}. {a.have} of {a.goal} done.</span></span><Link to={a.to} className="btn btn-small btn-primary">{a.have ? 'Go on' : 'Start'}</Link></li>)}</ul></Panel>}
+    </>
+  )
+}
+
 export default function HomePage() {
   const { user, stats } = useMe(), { exam, setExam } = useStudy(), start = useStartPaper()
   const board = useQuery({ queryKey: ['dashboard'], queryFn: api.dashboard }), friends = useQuery({ queryKey: ['friends'], queryFn: api.friends }), cup = useQuery({ queryKey: ['cup'], queryFn: api.cup })
@@ -43,6 +55,7 @@ export default function HomePage() {
           return (
             <div className="grid items-start gap-6 lg:grid-cols-[8fr_4fr]">
               <div className="grid gap-6">
+                <Work />
                 {first && <Link to={first.to} className={`next-up ${unit.subject}`}>{game && <img src={cover(game.id)} alt="" />}<span><span>{first.reason}</span><strong>{first.title}</strong><span className="btn btn-pop">{first.kind === 'game' ? 'Play' : 'Study'}</span></span></Link>}
                 <ul className="grid gap-3 sm:grid-cols-3">{rest.map((n) => <li key={n.to}><Link to={n.to} className={`mini-next ${unitById.get(n.unit)!.subject}`}><strong>{n.title}</strong><span>{n.reason}</span></Link></li>)}</ul>
                 <Panel title="Today"><Goal d={d} /></Panel>

@@ -219,4 +219,55 @@ CREATE TABLE reports (
   created_at TEXT NOT NULL
 )
 `,
+  // 3: lasting classrooms, topics, and account management. It only adds, so the version before it still runs on this schema.
+  `
+ALTER TABLE users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE users ADD COLUMN class_level INTEGER;
+ALTER TABLE matches ADD COLUMN classroom_id INTEGER;
+CREATE TABLE classrooms (
+  id INTEGER PRIMARY KEY,
+  teacher_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  exam TEXT NOT NULL,
+  code TEXT NOT NULL UNIQUE,
+  archived INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX classrooms_by_teacher ON classrooms(teacher_id);
+CREATE INDEX matches_by_classroom ON matches(classroom_id);
+CREATE TABLE classroom_members (
+  classroom_id INTEGER NOT NULL REFERENCES classrooms(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  team INTEGER,             -- 0, 1, or null for none
+  joined_at TEXT NOT NULL,
+  PRIMARY KEY (classroom_id, user_id)
+);
+CREATE INDEX members_by_user ON classroom_members(user_id);
+CREATE TABLE assignments (
+  id INTEGER PRIMARY KEY,
+  classroom_id INTEGER NOT NULL REFERENCES classrooms(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL,       -- game, topic or practice
+  target TEXT NOT NULL,     -- the id of the game, topic or unit
+  goal INTEGER NOT NULL,
+  note TEXT NOT NULL,
+  due_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX assignments_by_classroom ON assignments(classroom_id);
+CREATE TABLE topic_progress (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  topic TEXT NOT NULL,
+  tries INTEGER NOT NULL DEFAULT 0,
+  right_at TEXT,
+  PRIMARY KEY (user_id, topic)
+);
+CREATE TABLE topic_edits (topic TEXT PRIMARY KEY, goals TEXT NOT NULL, body TEXT NOT NULL, edited_at TEXT NOT NULL);
+CREATE TABLE audit_log (   -- what admins changed about accounts and content
+  id INTEGER PRIMARY KEY,
+  admin_id INTEGER NOT NULL,
+  action TEXT NOT NULL,
+  about TEXT NOT NULL,
+  at TEXT NOT NULL
+)
+`,
 ]

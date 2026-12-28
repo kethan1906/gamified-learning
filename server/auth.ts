@@ -26,10 +26,10 @@ export const verifyPassword = async (password: string, stored: string) => {
 /** Checked when an email is unknown, so that the response takes as long as for a wrong password. */
 const DUMMY_HASH = `${'00'.repeat(16)}:${'00'.repeat(64)}`
 
-export interface UserRow { id: number; name: string; email: string; password_hash: string; on_leaderboard: number; created_at: string; role: Role; exam: Exam; daily_goal: number; avatar: string; rating: number; friend_code: string | null }
+export interface UserRow { id: number; name: string; email: string; password_hash: string; on_leaderboard: number; created_at: string; role: Role; exam: Exam; daily_goal: number; avatar: string; rating: number; friend_code: string | null; disabled: number; class_level: 11 | 12 | null }
 export const toUser = (row: UserRow): User => ({
   id: row.id, name: row.name, email: row.email, onLeaderboard: row.on_leaderboard === 1, createdAt: row.created_at,
-  role: row.role, exam: row.exam, dailyGoal: row.daily_goal, avatar: row.avatar, rating: row.rating,
+  role: row.role, exam: row.exam, dailyGoal: row.daily_goal, avatar: row.avatar, rating: row.rating, classLevel: row.class_level,
 })
 
 /** Short, easy to read aloud: no 0, O, 1, I or L. */
@@ -55,7 +55,7 @@ export const createAuth = (db: Db, secureCookie: boolean) => {
   const findUser = async (req: { headers: IncomingHttpHeaders }) => {
     const token = tokenOf(req)
     return token ? db.get<UserRow>(
-      'SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?', sha256(token), new Date().toISOString(),
+      'SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND u.disabled = 0', sha256(token), new Date().toISOString(),
     ) : undefined
   }
 
@@ -79,6 +79,7 @@ export const createAuth = (db: Db, secureCookie: boolean) => {
       const user = await db.get<UserRow>('SELECT * FROM users WHERE email = ?', email)
       const valid = await verifyPassword(password, user?.password_hash ?? DUMMY_HASH)
       if (!user || !valid) throw new HttpError(401, 'Wrong email or password.')
+      if (user.disabled) throw new HttpError(403, 'This account has been suspended. Ask the person who runs JEEVERSE.')
       return user.id
     },
 
@@ -87,6 +88,14 @@ export const createAuth = (db: Db, secureCookie: boolean) => {
       if (!(await verifyPassword(current, user.password_hash))) throw new HttpError(400, 'Current password is wrong.')
       await db.run('UPDATE users SET password_hash = ? WHERE id = ?', await hashPassword(next), user.id)
       await db.run('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', user.id, sha256(tokenOf(req)!))
+    },
+
+    /** Twelve easily read characters. Every device is signed out, so the old password is of no use to anybody. */
+    async temporaryPassword(userId: number) {
+      const password = friendCode(12)
+      await db.run('UPDATE users SET password_hash = ? WHERE id = ?', await hashPassword(password), userId)
+      await db.run('DELETE FROM sessions WHERE user_id = ?', userId)
+      return password
     },
 
     async endSession(req: Request, res: Response) {
@@ -103,3 +112,4 @@ export const createAuth = (db: Db, secureCookie: boolean) => {
     },
   }
 }
+export type Auth = ReturnType<typeof createAuth>

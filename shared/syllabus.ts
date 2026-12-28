@@ -118,6 +118,13 @@ export const unitById = new Map(UNITS.map((u) => [u.id, u]))
 export const topicById = new Map(UNITS.flatMap((unit) => unit.topics.map((topic) => [topic.id, { unit, topic }] as const)))
 export const unitsFor = (exam: Exam, subject?: SubjectId) => UNITS.filter((u) => u.exams.includes(exam) && (!subject || u.subject === subject))
 
+export type ClassLevel = 11 | 12
+const CLASS_12 = new Set(['electrostatics', 'current', 'magnetism', 'emi', 'em-waves', 'optics', 'dual', 'atoms', 'devices', 'solutions', 'redox', 'kinetics', 'p-block', 'd-f-block', 'coordination', 'halides', 'oxygen', 'nitrogen', 'biomolecules', 'practical', 'matrices', 'limits', 'integrals', 'diff-eq', 'space', 'vectors', 'chance', 'reproduction', 'genetics', 'welfare', 'biotech', 'ecology'])
+/** Topics that sit in the other class than the rest of their unit. */
+const EXCEPT: Record<string, ClassLevel> = { 'redox.oxidation-numbers-and-balancing': 11, 'limits.limits-and-continuity': 11, 'chance.mean-variance-and-deviation': 11 }
+/** The school class in which NCERT books teach a topic. */
+export const classOf = (topic: string): ClassLevel => EXCEPT[topic] ?? (CLASS_12.has(topic.split('.')[0]) ? 12 : 11)
+
 /** Which unit each of the original 16 quiz chapters belongs to. */
 export const CHAPTER_UNIT: Record<string, string> = {
   motion: 'kinematics', 'laws-of-motion': 'laws', 'current-electricity': 'current', 'ray-optics': 'optics',

@@ -2,7 +2,7 @@
 import { COIN_RATE } from '../shared/progression'
 import type { Db } from './db'
 
-export type Source = 'game' | 'paper' | 'revision' | 'match' | 'cup'
+export type Source = 'game' | 'paper' | 'revision' | 'match' | 'cup' | 'topic'
 export const createRewards = (db: Db, now: () => Date) => ({
   /**
    * Pay a reward once. A key that has been paid before is only topped up to a higher amount, so replaying a level for a

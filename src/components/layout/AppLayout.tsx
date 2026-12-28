@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { BookOpen, ClipboardList, Flame, Gamepad2, House, LogOut, Menu, RotateCcw, Settings, Shield, Trophy, UserRound, Users, X } from 'lucide-react'
+import { BookOpen, ClipboardList, Flame, Gamepad2, House, LogOut, Menu, RotateCcw, School, Settings, Shield, Trophy, UserRound, Users, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useMe, useSignOut } from '../../hooks/useMe'
 import { Loading } from '../ui'
@@ -11,6 +11,7 @@ const NAV = [
   { to: '/games', icon: Gamepad2, label: 'Games' },
   { to: '/multiplayer', icon: Users, label: 'Multiplayer' },
   { to: '/learn', icon: BookOpen, label: 'Syllabus' },
+  { to: '/classrooms', icon: School, label: 'Classrooms' },
   { to: '/tests', icon: ClipboardList, label: 'Tests' },
   { to: '/revise', icon: RotateCcw, label: 'Revise' },
   { to: '/leaderboard', icon: Trophy, label: 'Leaderboard' },

@@ -164,6 +164,16 @@
   .tile.mathematics, .next-up.mathematics, .unit-head.mathematics, .mini-next.mathematics, .cup.mathematics, .subject-pill.mathematics { --deep: #4b2d6e; }
   .tile.biology, .next-up.biology, .unit-head.biology, .mini-next.biology, .cup.biology, .subject-pill.biology { --deep: #5e2238; }
 
+  .class-card { @apply grid gap-1.5 no-underline; background: var(--fill, #17365e); color: #fff; border-radius: 14px; padding: 20px; min-height: 112px; align-content: end; transition: transform .15s; }
+  .class-card.neet { --fill: #5e2238; }
+  .class-card:hover { transform: translateY(-2px); }
+  .class-card strong { font-size: 21px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; }
+  .class-card .badge { justify-self: start; }
+  .topic-link { font-weight: 700; color: inherit; text-underline-offset: 4px; }
+  .week.small { gap: 5px; }
+  .week.small li { flex: 1; min-width: 0; }
+  .week.small i { width: 100%; }
+
   /* ---------- game tiles ---------- */
   .tiles { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
   .tile { position: relative; display: grid; border-radius: 18px; overflow: hidden; text-decoration: none; transition: transform .2s cubic-bezier(.2, .8, .2, 1); }

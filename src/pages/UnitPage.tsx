@@ -17,7 +17,7 @@ const youtube = (url: string) => { try { const u = new URL(url); return u.hostna
 const DRAWN = ['kinematics', 'atom', 'cell', 'trig']
 
 export default function UnitPage() {
-  const { id = '' } = useParams(), unit = unitById.get(id), detail = useQuery({ queryKey: ['unit', id], queryFn: () => api.unit(id), enabled: Boolean(unit) }), start = useStartPaper()
+  const { id = '' } = useParams(), unit = unitById.get(id), detail = useQuery({ queryKey: ['unit', id], queryFn: () => api.unit(id), enabled: Boolean(unit) }), start = useStartPaper(), learning = useQuery({ queryKey: ['learning'], queryFn: api.learning })
   if (!unit) return <PageHeader title="Unit not found"><Link to="/learn" className="btn">Back to the syllabus</Link></PageHeader>
   const live = unit.topics.flatMap((t) => (LIVE[t.id] ? [{ topic: t, game: LIVE[t.id] }] : []))
   return (
@@ -52,7 +52,7 @@ export default function UnitPage() {
                 </Panel>
                 {d.formulas.length > 0 && <Panel title="Formulas"><ul className="grid gap-2">{d.formulas.map((x) => <li key={x} className="formula">{x}</li>)}</ul></Panel>}
                 {DRAWN.includes(id) && <Panel><SubjectDiagram subjectId={unit.subject} /></Panel>}
-                <Panel title="Topics in this unit"><ul className="grid gap-3">{unit.topics.map((t) => <li key={t.id}><strong>{t.name}</strong><p className="hint">{LIVE[t.id] ? <>Playable as <Link className="link" to={LIVE[t.id].to}>{LIVE[t.id].name}</Link></> : `Game planned, not built yet: ${t.plan[0].toLowerCase()}${t.plan.slice(1)}`}</p></li>)}</ul></Panel>
+                <Panel title="Topics in this unit"><ul className="grid gap-3">{unit.topics.map((t) => <li key={t.id}><Link className="link" to={`/topic/${t.id}`}>{t.name}</Link>{learning.data?.topics.includes(t.id) && <span className="badge easy ml-2">Finished</span>}<p className="hint">{LIVE[t.id] ? <>Playable as <Link className="link" to={LIVE[t.id].to}>{LIVE[t.id].name}</Link></> : `Game planned, not built yet: ${t.plan[0].toLowerCase()}${t.plan.slice(1)}`}</p></li>)}</ul></Panel>
               </div>
             </div>
           )

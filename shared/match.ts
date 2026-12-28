@@ -21,7 +21,7 @@ export interface RoomInfo { code: string; mode: Mode; subject: string; title: st
 export interface Standing { id: number; name: string; avatar: string; team: 0 | 1 | null; score: number; place: number; right: number; xp: number; ratingChange: number }
 
 export type ClientMessage =
-  | { t: 'create'; mode: Mode; subject: string; teams: boolean; classroom: boolean }
+  | { t: 'create'; mode: Mode; subject: string; teams: boolean; classroom: boolean; classId?: number | null }
   | { t: 'join'; code: string } | { t: 'quick'; mode: Mode; subject: string } | { t: 'cancel' }
   | { t: 'ready'; on: boolean } | { t: 'team'; team: 0 | 1 } | { t: 'start' } | { t: 'leave' } | { t: 'again' }
   | { t: 'walk'; dx: number; dz: number } | { t: 'move'; move: number[] } | { t: 'invite'; friend: number } | { t: 'ping'; at: number }

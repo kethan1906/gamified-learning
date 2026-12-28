@@ -71,6 +71,10 @@ export const createPeople = (db: Db, quizzes: QuizService, rewards: Rewards, now
     const all = await db.all<{ match: number; name: string; score: number; place: number }>(`SELECT p.match_id AS match, u.name, p.score, p.place FROM match_players p JOIN users u ON u.id = p.user_id WHERE p.match_id IN (${mine.map(() => '?').join()}) ORDER BY p.place`, ...mine.map((m) => m.id))
     return mine.map((m) => ({ ...m, ranked: m.ranked === 1, players: all.filter((p) => p.match === m.id).map(({ name, score, place }) => ({ name, score, place })) }))
   },
+  /** Every topic game played, newest first. */
+  async plays(userId: number, before: number) {
+    return (await db.all<{ id: number; game: string; level: string; score: number; solved: number; tries: number; at: string }>('SELECT id, game, level, score, solved, tries, played_at AS at FROM plays WHERE user_id = ? AND tries > 0 AND id < ? ORDER BY id DESC LIMIT 30', userId, before)).map((p) => ({ ...p, solved: p.solved === 1 }))
+  },
   /** For teachers: the matches they hosted, with every student's result. */
   async classes(userId: number) {
     const matches = await db.all<{ id: number; mode: string; subject: string; at: string }>('SELECT id, mode, subject, finished_at AS at FROM matches WHERE classroom_host = ? ORDER BY id DESC LIMIT 30', userId)

@@ -14,6 +14,7 @@ import { ARENA, MODES, type ClientMessage, type Mode, type ServerMessage } from 
 import { SUBJECT_NAMES, unitById, UNITS, type SubjectId } from '../../shared/syllabus'
 import { friendCode, type UserRow } from '../auth'
 import { draw } from '../content/bank'
+import type { Classrooms } from '../classrooms'
 import type { Db } from '../db'
 import { localDay } from '../days'
 import type { QuizService } from '../quizService'
@@ -24,7 +25,7 @@ const unit = z.number().min(-1).max(1)
 const mode = z.enum(['arena', 'duel'])
 const subject = z.string().max(40)
 const incoming = z.discriminatedUnion('t', [
-  z.object({ t: z.literal('create'), mode, subject, teams: z.boolean(), classroom: z.boolean() }), z.object({ t: z.literal('join'), code: z.string().max(12) }),
+  z.object({ t: z.literal('create'), mode, subject, teams: z.boolean(), classroom: z.boolean(), classId: z.int().positive().nullish() }), z.object({ t: z.literal('join'), code: z.string().max(12) }),
   z.object({ t: z.literal('quick'), mode, subject }), z.object({ t: z.literal('cancel') }), z.object({ t: z.literal('ready'), on: z.boolean() }), z.object({ t: z.literal('team'), team: z.union([z.literal(0), z.literal(1)]) }),
   z.object({ t: z.literal('start') }), z.object({ t: z.literal('leave') }), z.object({ t: z.literal('again') }), z.object({ t: z.literal('walk'), dx: unit, dz: unit }),
   z.object({ t: z.literal('move'), move: z.array(z.number()).max(12) }), z.object({ t: z.literal('invite'), friend: z.int() }), z.object({ t: z.literal('ping'), at: z.number() }),
@@ -39,14 +40,14 @@ export const ratingChanges = (table: { id: number; place: number }[], rating: Ma
 
 export interface RealtimeDeps {
   db: Db; quizzes: QuizService; rewards: Rewards; findUser: (req: IncomingMessage) => Promise<UserRow | undefined>
-  areFriends: (a: number, b: number) => Promise<boolean>; now?: () => Date; timing?: Timing
+  areFriends: (a: number, b: number) => Promise<boolean>; classes?: Pick<Classrooms, 'forMatch' | 'place' | 'callToMatch'>; now?: () => Date; timing?: Timing
 }
 interface Waiting { person: Person; mode: Mode; subject: string; since: number }
 
 export const titleOf = (m: Mode, s: string): string | null => (m === 'duel' ? gameById.get(s)?.name ?? null : unitById.get(s)?.name ?? (s === 'jee' ? 'JEE mix' : s === 'neet' ? 'NEET mix' : SUBJECT_NAMES[s as SubjectId] ?? null))
 const unitsIn = (s: string) => (unitById.has(s) ? [s] : UNITS.filter((u) => u.subject === s || u.exams.includes(s as 'jee')).map((u) => u.id))
 
-export const createRealtime = ({ db, quizzes, rewards, findUser, areFriends, now = () => new Date(), timing = TIMING }: RealtimeDeps) => {
+export const createRealtime = ({ db, quizzes, rewards, findUser, areFriends, classes, now = () => new Date(), timing = TIMING }: RealtimeDeps) => {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 })
   const lines = new Map<number, WebSocket>(), rooms = new Map<string, Room>(), roomOf = new Map<number, Room>(), queue = new Map<number, Waiting>()
   const clock = () => Date.now()
@@ -65,7 +66,7 @@ export const createRealtime = ({ db, quizzes, rewards, findUser, areFriends, now
     const rating = new Map<number, number>()
     for (const p of table) rating.set(p.id, (await db.get<{ rating: number }>('SELECT rating FROM users WHERE id = ?', p.id))!.rating)
     const changes = result.ranked ? ratingChanges(table, rating) : new Map<number, number>()
-    const id = await db.insert('INSERT INTO matches (mode, subject, ranked, classroom_host, finished_at) VALUES (?, ?, ?, ?, ?)', result.mode, titleOf(result.mode, result.subject)!, Number(result.ranked), result.classroomHost, now().toISOString())
+    const id = await db.insert('INSERT INTO matches (mode, subject, ranked, classroom_host, classroom_id, finished_at) VALUES (?, ?, ?, ?, ?, ?)', result.mode, titleOf(result.mode, result.subject)!, Number(result.ranked), result.classroomHost, result.classId, now().toISOString())
     for (const p of table) {
       const change = changes.get(p.id) ?? 0
       await db.run('INSERT INTO match_players (match_id, user_id, score, place, team, rating_change) VALUES (?, ?, ?, ?, ?, ?)', id, p.id, p.score, p.place, p.team, change)
@@ -81,13 +82,13 @@ export const createRealtime = ({ db, quizzes, rewards, findUser, areFriends, now
     return paid
   })
 
-  const open = (host: Person, m: Mode, s: string, options: { ranked?: boolean; teams?: boolean; classroom?: boolean } = {}) => {
+  const open = (host: Person, m: Mode, s: string, options: { ranked?: boolean; teams?: boolean; classroom?: boolean; classId?: number | null } = {}) => {
     let code = friendCode(5)
     while (rooms.has(code)) code = friendCode(5)
     const room = new Room(code, m, s, titleOf(m, s)!, options.ranked ?? false, options.teams ?? false, options.classroom ?? false, host, {
       send, finished, questions: (what, count, seed) => draw(db, unitsIn(what), count, seed, { choiceOnly: true }),
       closed: (c) => { for (const [id, r] of roomOf) if (r.code === c) { roomOf.delete(id); send(id, { t: 'idle' }) } rooms.delete(c) },
-    }, timing, clock)
+    }, timing, clock, options.classId ?? null)
     rooms.set(code, room); roomOf.set(host.id, room)
     send(host.id, { t: 'room', room: room.info(host.id) })
     return room
@@ -121,8 +122,15 @@ export const createRealtime = ({ db, quizzes, rewards, findUser, areFriends, now
       // Read again, so a new avatar or rating counts at once.
       const fresh = (await db.get<UserRow>('SELECT * FROM users WHERE id = ?', user.id))!, person: Person = { id: fresh.id, name: fresh.name, avatar: fresh.avatar, rating: fresh.rating }
       if (m.t === 'create' && m.classroom && fresh.role === 'student') return fail('Only teacher accounts can open a classroom.')
+      const group = m.t === 'create' && m.classId ? await classes?.forMatch(user.id, m.classId) : null
+      if (m.t === 'create' && m.classId && !group) return fail('That classroom does not exist.')
       quit(user.id)
-      if (m.t === 'create') return void open(person, m.mode, m.subject, m)
+      if (m.t === 'create') {
+        const made = open(person, m.mode, m.subject, { teams: m.teams, classroom: m.classroom || Boolean(group), classId: group?.id })
+        // Every member gets the room in their notifications, and at once if they are connected.
+        if (group) await classes!.callToMatch(group.id, group.name, `${MODES[made.mode].name}: ${made.title}`, made.code)
+        return
+      }
       queue.set(user.id, { person, mode: m.mode, subject: m.subject, since: clock() })
       return match()
     }
@@ -130,9 +138,11 @@ export const createRealtime = ({ db, quizzes, rewards, findUser, areFriends, now
       const target = rooms.get(m.code.trim().toUpperCase())
       if (!target) return fail('No room has that code. It may have closed.')
       const fresh = (await db.get<UserRow>('SELECT * FROM users WHERE id = ?', user.id))!
+      const seat = target.classId && !target.has(user.id) ? await classes?.place(target.classId, user.id) : null
+      if (target.classId && !target.has(user.id) && !seat) return fail('This match is for one classroom. Join the classroom with its code first.')
       if (room && room !== target) quit(user.id)
       queue.delete(user.id)
-      const problem = target.add({ id: fresh.id, name: fresh.name, avatar: fresh.avatar, rating: fresh.rating })
+      const problem = target.add({ id: fresh.id, name: fresh.name, avatar: fresh.avatar, rating: fresh.rating, team: seat?.team })
       if (problem) return fail(problem)
       return void roomOf.set(user.id, target)
     }

@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { WebSocket } from 'ws'
 import { createApp } from '../server/app'
 import { Db } from '../server/db'
+import { MIGRATIONS } from '../server/migrations'
 import { Room, TIMING, type Finished } from '../server/realtime/room'
 import { createRealtime, type Realtime } from '../server/realtime/server'
 import type { ServerMessage } from '../shared/match'
@@ -170,6 +171,20 @@ describe('restarts and settings', () => {
     expect((await request(server).get('/api/missions').set('Cookie', cookie)).body.runs).toHaveLength(1)
     expect((await request(server).get('/api/leaderboard').set('Cookie', cookie)).body.you.xp).toBe(70)
     expect(await db.get('SELECT COUNT(*) AS n FROM match_players WHERE user_id = ?', id)).toEqual({ n: 1 })
+  })
+
+  test('a database of the version before is upgraded without losing a row', async () => {
+    const fresh = process.env.TEST_DATABASE_URL ? await freshDatabase() : path.join(folder, 'old.db'), all = MIGRATIONS.splice(2)
+    let old: Db
+    try { old = await Db.open(fresh) } finally { MIGRATIONS.push(...all) }
+    const id = await old.insert("INSERT INTO users (name, email, password_hash, created_at) VALUES ('Old', 'old@example.com', 'x', '2026-12-28')"), match = await old.insert("INSERT INTO matches (mode, subject, ranked, classroom_host, finished_at) VALUES ('duel', 'Heart Voyage', 0, 1, '2026-12-28')")
+    await old.run('INSERT INTO match_players (match_id, user_id, score, place, team, rating_change) VALUES (?, ?, 109, 1, NULL, 0)', match, id)
+    await old.close()
+    const now = await Db.open(fresh)
+    expect(await now.get('SELECT name, disabled, class_level FROM users WHERE id = ?', id)).toEqual({ name: 'Old', disabled: 0, class_level: null })
+    expect(await now.get('SELECT m.subject, m.classroom_id, p.score FROM matches m JOIN match_players p ON p.match_id = m.id')).toEqual({ subject: 'Heart Voyage', classroom_id: null, score: 109 })
+    expect(await now.get('SELECT MAX(version) AS v FROM schema_version')).toEqual({ v: MIGRATIONS.length })
+    await now.close()
   })
 
   test('on Render the server will not start on storage that is wiped at every restart', async () => {

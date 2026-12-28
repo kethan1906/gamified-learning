@@ -3,8 +3,11 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { z } from 'zod'
 import { gameById } from '../shared/games'
 import { unitById } from '../shared/syllabus'
-import type { AdminOverview, CustomQuestion } from '../shared/types'
+import type { AdminActivity, AdminOverview, AdminUser, CustomQuestion } from '../shared/types'
 import { BANK_SIZE } from './content/bank'
+import type { Auth } from './auth'
+import { TOPIC_LESSONS } from './content/topics'
+import { localDay, previousDay } from './days'
 import type { Db } from './db'
 import type { Doubts } from './doubts'
 import { HttpError, numericId, parse } from './http'
@@ -24,11 +27,56 @@ const videoUrl = z.url({ protocol: /^https$/, error: 'Give a full https address.
 interface Row { id: number; unit: string; exam: 'jee' | 'neet' | null; difficulty: 'easy' | 'medium' | 'hard'; prompt: string; options: string | null; answer: number; explanation: string; source: string | null; year: number | null; live: number }
 const show = (r: Row): CustomQuestion => ({ id: r.id, unit: r.unit, exam: r.exam, difficulty: r.difficulty, prompt: r.prompt, options: r.options ? JSON.parse(r.options) : null, answer: r.answer, explanation: r.explanation, source: r.source, year: r.year, live: r.live === 1 })
 
-export const adminRoutes = (db: Db, learn: Learn, doubts: Doubts) => {
+/** What the admin pages need from the rest of the server. */
+export interface AdminDeps { auth: Auth; learn: Learn; doubts: Doubts; signOut: (userId: number) => void; live: () => { online: number; rooms: number }; now: () => Date }
+
+export const adminRoutes = (db: Db, { auth, learn, doubts, signOut, live, now }: AdminDeps) => {
   const api = express.Router()
   api.use((_req: Request, res: Response, next: NextFunction) => { if (res.locals.user.role !== 'admin') throw new HttpError(403, 'This page is for admins.'); next() })
   const count = async (table: string) => (await db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`))!.n
 
+  const note = (res: Response, action: string, about: string) => db.run('INSERT INTO audit_log (admin_id, action, about, at) VALUES (?, ?, ?, ?)', res.locals.user.id, action, about, now().toISOString())
+
+  /* accounts */
+  api.get('/users', async (req, res) => {
+    const { q, role, page } = parse(z.object({ q: z.string().max(80).default(''), role: z.enum(['', 'student', 'teacher', 'admin']).default(''), page: z.coerce.number().int().min(0).max(100_000).default(0) }), req.query)
+    // The search text is a value, so % and _ in it are matched as themselves.
+    const like = `%${q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`, where = `(LOWER(u.name) LIKE ? ESCAPE '\\' OR LOWER(u.email) LIKE ? ESCAPE '\\') AND (? = '' OR u.role = ?)`
+    const rows = await db.all<Omit<AdminUser, 'disabled'> & { disabled: number }>(`SELECT u.id, u.name, u.email, u.role, u.exam, u.disabled, u.created_at AS "createdAt", u.rating, (SELECT COALESCE(SUM(xp), 0) FROM attempts WHERE user_id = u.id AND completed_at IS NOT NULL) + (SELECT COALESCE(SUM(xp), 0) FROM xp_events WHERE user_id = u.id) AS xp, (SELECT MAX(at) FROM evidence WHERE user_id = u.id) AS "lastSeen" FROM users u WHERE ${where} ORDER BY u.id DESC LIMIT 25 OFFSET ${page * 25}`, like, like, role, role)
+    res.json({ total: (await db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM users u WHERE ${where}`, like, like, role, role))!.n, users: rows.map((r) => ({ ...r, disabled: r.disabled === 1 })) })
+  })
+  const other = async (req: Request, res: Response) => {
+    const u = await db.get<{ id: number; name: string; role: string }>('SELECT id, name, role FROM users WHERE id = ?', numericId(req.params.id))
+    if (!u) throw new HttpError(404, 'That account does not exist.')
+    // An admin who locks themselves out could not undo it here.
+    if (u.id === res.locals.user.id) throw new HttpError(409, 'You cannot change your own account here.')
+    return u
+  }
+  api.patch('/users/:id', async (req, res) => {
+    const u = await other(req, res), to = parse(z.object({ role: z.enum(['student', 'teacher', 'admin']).optional(), disabled: z.boolean().optional() }), req.body)
+    await db.transaction(async () => {
+      if (to.role) { await db.run('UPDATE users SET role = ? WHERE id = ?', to.role, u.id); await note(res, `Changed role from ${u.role} to ${to.role}`, u.name) }
+      if (to.disabled !== undefined) { await db.run('UPDATE users SET disabled = ? WHERE id = ?', Number(to.disabled), u.id); if (to.disabled) await db.run('DELETE FROM sessions WHERE user_id = ?', u.id); await note(res, to.disabled ? 'Suspended' : 'Restored', u.name) }
+    })
+    signOut(u.id)
+    res.sendStatus(204)
+  })
+  /** For somebody who has forgotten a password: a temporary one, shown once to the admin and stored only as a hash. */
+  api.post('/users/:id/password', async (req, res) => { const u = await other(req, res), password = await auth.temporaryPassword(u.id); signOut(u.id); await note(res, 'Set a temporary password', u.name); res.json({ password }) })
+  api.post('/users/:id/sign-out', async (req, res) => { const u = await other(req, res); await db.run('DELETE FROM sessions WHERE user_id = ?', u.id); signOut(u.id); await note(res, 'Signed out everywhere', u.name); res.sendStatus(204) })
+
+  api.get('/activity', async (_req, res) => {
+    const days: string[] = [localDay(now(), 'Asia/Kolkata')]; while (days.length < 14) days.unshift(previousDay(days[0]))
+    const seen = await db.all<{ day: string; students: number; plays: number }>("SELECT day, COUNT(DISTINCT user_id) AS students, SUM(CASE WHEN source = 'game' THEN 1 ELSE 0 END) AS plays FROM evidence WHERE day >= ? GROUP BY day", days[0])
+    const rooms = await db.all<Omit<AdminActivity['classrooms'][number], 'archived'> & { archived: number }>('SELECT c.id, c.name, c.archived, t.name AS teacher, (SELECT COUNT(*) FROM classroom_members m WHERE m.classroom_id = c.id) AS students, (SELECT COUNT(*) FROM assignments a WHERE a.classroom_id = c.id) AS assignments, (SELECT COUNT(*) FROM matches x WHERE x.classroom_id = c.id) AS matches FROM classrooms c JOIN users t ON t.id = c.teacher_id ORDER BY c.id DESC LIMIT 100')
+    res.json({ days: days.map((day) => seen.find((s) => s.day === day) ?? { day, students: 0, plays: 0 }), log: await db.all('SELECT l.id, u.name AS admin, l.action, l.about, l.at FROM audit_log l LEFT JOIN users u ON u.id = l.admin_id ORDER BY l.id DESC LIMIT 40'), classrooms: rooms.map((r) => ({ ...r, archived: r.archived === 1 })), ...live() } satisfies AdminActivity)
+  })
+  const lines = (max: number) => z.array(z.string().trim().min(1).max(1500)).min(1, 'Write at least one line.').max(max)
+  api.put('/topics/:id', async (req, res) => { const id = String(req.params.id); await learn.editTopic(id, parse(z.object({ goals: lines(6), text: lines(8) }), req.body)); doubts.refresh(); await note(res, 'Edited a topic', id); res.sendStatus(204) })
+  api.delete('/topics/:id', async (req, res) => { const id = String(req.params.id); await learn.editTopic(id, null); doubts.refresh(); await note(res, 'Restored a topic', id); res.sendStatus(204) })
+  api.get('/topics/:id', async (req, res) => { const id = String(req.params.id); if (!TOPIC_LESSONS.has(id)) throw new HttpError(404, 'That topic is not in the syllabus.'); res.json(await learn.topicText(id)) })
+
+  /* content */
   api.get('/overview', async (_req, res) => {
     const reports = await db.all<AdminOverview['reports'][number]>('SELECT r.id, u.name, r.ref, r.message, r.created_at AS "createdAt" FROM reports r JOIN users u ON u.id = r.user_id WHERE r.resolved = 0 ORDER BY r.id DESC LIMIT 50')
     res.json({ users: await count('users'), plays: await count('plays'), papers: await count('papers'), matches: await count('matches'), questions: { ...BANK_SIZE, custom: await count('custom_questions') }, reports, hidden: await learn.hidden(), database: db.kind, ai: doubts.enabled } satisfies AdminOverview)
@@ -68,6 +116,7 @@ export const adminRoutes = (db: Db, learn: Learn, doubts: Doubts) => {
     const { live } = parse(z.object({ live: z.boolean() }), req.body)
     if (!gameById.has(String(req.params.id))) throw new HttpError(404, 'That game does not exist.')
     await db.run('INSERT INTO game_settings (game, live) VALUES (?, ?) ON CONFLICT (game) DO UPDATE SET live = excluded.live', String(req.params.id), Number(live))
+    await note(res, live ? 'Showed a game' : 'Hid a game', gameById.get(String(req.params.id))!.name)
     res.sendStatus(204)
   })
   return api

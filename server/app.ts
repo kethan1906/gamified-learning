@@ -8,10 +8,11 @@ import helmet from 'helmet'
 import { z } from 'zod'
 import { MISSION_IDS, type Run, type Save, type Solved } from '../shared/jeeverse'
 import { DAILY_GOALS, levelFor } from '../shared/progression'
-import { unitById } from '../shared/syllabus'
+import { topicById, unitById } from '../shared/syllabus'
 import type { GameStats, Leaderboard, Me, Notification } from '../shared/types'
 import { adminRoutes } from './admin'
 import { createAuth, toUser, type UserRow } from './auth'
+import { createClassrooms } from './classrooms'
 import { CHAPTERS, papers as neetPapers, SUBJECTS } from './content'
 import { validTimeZone } from './days'
 import type { Db } from './db'
@@ -45,9 +46,9 @@ const missionSave = z.object({
   solved: z.array(z.object({ question: z.string().regex(/^[a-z]+\d-q\d$/), day })).max(80),
 })
 
-interface AppOptions { secureCookie?: boolean; trustProxy?: number; rateLimits?: boolean; clientDir?: string; now?: () => Date; adminToken?: string; ai?: AiConfig; fetcher?: typeof fetch; online?: (userId: number) => boolean; signOut?: (userId: number) => void }
+interface AppOptions { secureCookie?: boolean; trustProxy?: number; rateLimits?: boolean; clientDir?: string; now?: () => Date; adminToken?: string; ai?: AiConfig; fetcher?: typeof fetch; online?: (userId: number) => boolean; signOut?: (userId: number) => void; live?: () => { online: number; rooms: number } }
 
-export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits = true, clientDir, now = () => new Date(), adminToken, ai, fetcher, online = () => false, signOut = () => {} }: AppOptions = {}) => {
+export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits = true, clientDir, now = () => new Date(), adminToken, ai, fetcher, online = () => false, signOut = () => {}, live = () => ({ online: 0, rooms: 0 }) }: AppOptions = {}) => {
   const app = express()
   const auth = createAuth(db, secureCookie)
   const quizzes = createQuizService(db, now)
@@ -55,6 +56,7 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits
   const learn = createLearning(db, quizzes, rewards, now)
   const papers = createPapers(db, quizzes, rewards, now)
   const people = createPeople(db, quizzes, rewards, now, online)
+  const classrooms = createClassrooms(db, quizzes, now)
   const doubts = createDoubts(learn, ai, fetcher)
   const zone = (req: Request) => validTimeZone(req.get('X-Time-Zone'))
   const limit = (max: number) => rateLimit({ windowMs: 15 * 60_000, limit: max, skip: () => !rateLimits, message: { error: 'Too many requests. Try again in a few minutes.' } })
@@ -110,8 +112,8 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits
 
   api.patch('/me', async (req, res) => {
     const { user } = res.locals
-    const body = parse(z.object({ name: name.optional(), onLeaderboard: z.boolean().optional(), exam: exam.optional(), dailyGoal: z.int().refine((n) => (DAILY_GOALS as readonly number[]).includes(n), 'Choose one of the goals.').optional() }), req.body)
-    await db.run('UPDATE users SET name = ?, on_leaderboard = ?, exam = ?, daily_goal = ? WHERE id = ?', body.name ?? user.name, Number(body.onLeaderboard ?? user.on_leaderboard === 1), body.exam ?? user.exam, body.dailyGoal ?? user.daily_goal, user.id)
+    const body = parse(z.object({ name: name.optional(), onLeaderboard: z.boolean().optional(), exam: exam.optional(), dailyGoal: z.int().refine((n) => (DAILY_GOALS as readonly number[]).includes(n), 'Choose one of the goals.').optional(), classLevel: z.union([z.literal(11), z.literal(12)]).nullable().optional() }), req.body)
+    await db.run('UPDATE users SET name = ?, on_leaderboard = ?, exam = ?, daily_goal = ?, class_level = ? WHERE id = ?', body.name ?? user.name, Number(body.onLeaderboard ?? user.on_leaderboard === 1), body.exam ?? user.exam, body.dailyGoal ?? user.daily_goal, body.classLevel === undefined ? user.class_level : body.classLevel, user.id)
     res.json(await me(user.id, req))
   })
   api.put('/me/password', limit(20), async (req, res) => {
@@ -245,14 +247,37 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits
   /** Per student, because an answer can cost money. */
   const askLimit = rateLimit({ windowMs: 60 * 60_000, limit: 30, skip: () => !rateLimits, keyGenerator: (_req: Request, res: Response) => `doubt-${res.locals.user.id}`, message: { error: 'That is 30 doubts in an hour. Take a short break and come back.' } })
   api.post('/doubts', askLimit, async (req, res) => {
-    const body = parse(z.object({ question: z.string().trim().min(5, 'Write your doubt in a few words.').max(1000, 'Keep it under 1000 characters.'), unit: unitId.optional() }), req.body)
-    res.json(await doubts.ask(body.question, body.unit))
+    const body = parse(z.object({ question: z.string().trim().min(5, 'Write your doubt in a few words.').max(1000, 'Keep it under 1000 characters.'), unit: unitId.optional(), topic: z.string().refine((id) => topicById.has(id), 'That topic is not in the syllabus.').optional(), help: z.enum(['answer', 'hint', 'steps', 'simple']).default('answer') }), req.body)
+    res.json(await doubts.ask(body.question, body.unit, body.help, body.topic))
   })
   api.post('/reports', limit(30), async (req, res) => {
     const body = parse(z.object({ ref: z.string().min(1).max(120), message: z.string().trim().min(3, 'Say what is wrong.').max(500) }), req.body)
     await db.run('INSERT INTO reports (user_id, ref, message, created_at) VALUES (?, ?, ?, ?)', res.locals.user.id, body.ref, body.message, now().toISOString())
     res.sendStatus(201)
   })
+
+  api.get('/topics/:id', async (req, res) => void res.json(await learn.topic(res.locals.user.id, req.params.id)))
+  api.post('/topics/:id/check', async (req, res) => void res.json(await learn.checkTopic(res.locals.user.id, req.params.id, parse(z.object({ choice: z.int().min(0).max(3) }), req.body).choice, zone(req))))
+  api.get('/plays', async (req, res) => void res.json(await people.plays(res.locals.user.id, parse(z.object({ before: z.coerce.number().int().min(1).max(2_147_483_647).default(2_147_483_647) }), req.query).before)))
+
+  /* ---------- classrooms ---------- */
+  const className = z.string({ error: 'Give the classroom a name.' }).trim().min(2, 'Give the classroom a name.').max(60, 'That name is too long.')
+  api.get('/classrooms', async (_req, res) => void res.json(await classrooms.list(res.locals.user)))
+  api.post('/classrooms', limit(40), async (req, res) => { const b = parse(z.object({ name: className, exam }), req.body); res.status(201).json({ id: await classrooms.create(res.locals.user, b.name, b.exam) }) })
+  api.post('/classrooms/join', limit(40), async (req, res) => void res.json(await classrooms.join(res.locals.user, parse(z.object({ code: z.string().max(20) }), req.body).code)))
+  api.get('/assignments', async (_req, res) => void res.json(await classrooms.due(res.locals.user)))
+  api.get('/classrooms/:id', async (req, res) => void res.json(await classrooms.detail(res.locals.user, numericId(req.params.id))))
+  api.patch('/classrooms/:id', async (req, res) => { await classrooms.change(res.locals.user, numericId(req.params.id), parse(z.object({ name: className.optional(), archived: z.boolean().optional(), newCode: z.boolean().optional() }), req.body)); res.sendStatus(204) })
+  api.post('/classrooms/:id/leave', async (req, res) => { await classrooms.leave(res.locals.user, numericId(req.params.id)); res.sendStatus(204) })
+  api.post('/classrooms/:id/mix', async (req, res) => { await classrooms.mix(res.locals.user, numericId(req.params.id)); res.sendStatus(204) })
+  api.get('/classrooms/:id/students/:student', async (req, res) => void res.json(await classrooms.report(res.locals.user, numericId(req.params.id), numericId(req.params.student))))
+  api.put('/classrooms/:id/students/:student', async (req, res) => { await classrooms.team(res.locals.user, numericId(req.params.id), numericId(req.params.student), parse(z.object({ team: z.union([z.literal(0), z.literal(1)]).nullable() }), req.body).team); res.sendStatus(204) })
+  api.delete('/classrooms/:id/students/:student', async (req, res) => { await classrooms.remove(res.locals.user, numericId(req.params.id), numericId(req.params.student)); res.sendStatus(204) })
+  api.post('/classrooms/:id/assignments', async (req, res) => {
+    const b = parse(z.object({ kind: z.enum(['game', 'topic', 'practice']), target: z.string().max(120), goal: z.int().min(1).max(100).default(1), note: z.string().trim().max(300).default(''), dueAt: z.iso.datetime().nullable().default(null) }), req.body)
+    res.status(201).json({ id: await classrooms.assign(res.locals.user, numericId(req.params.id), b) })
+  })
+  api.delete('/classrooms/:id/assignments/:assignment', async (req, res) => { await classrooms.unassign(res.locals.user, numericId(req.params.id), numericId(req.params.assignment)); res.sendStatus(204) })
 
   /* ---------- people ---------- */
   api.get('/friends', async (_req, res) => void res.json(await people.friends(res.locals.user)))
@@ -272,7 +297,7 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits
     await db.run("UPDATE users SET role = 'admin' WHERE id = ?", res.locals.user.id)
     res.json(await me(res.locals.user.id, req))
   })
-  api.use('/admin', adminRoutes(db, learn, doubts))
+  api.use('/admin', adminRoutes(db, { auth, learn, doubts, signOut, live, now }))
 
   api.use(() => { throw new HttpError(404, 'Not found.') })
 
@@ -282,5 +307,5 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits
     app.get('/{*path}', (_req, res) => res.sendFile(path.join(clientDir, 'index.html')))
   }
   app.use(errorHandler)
-  return Object.assign(app, { services: { auth, quizzes, rewards, people } })
+  return Object.assign(app, { services: { auth, quizzes, rewards, people, classrooms } })
 }

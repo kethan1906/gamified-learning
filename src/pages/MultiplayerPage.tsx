@@ -79,9 +79,12 @@ export default function MultiplayerPage() {
   const m = useMatch(), { user } = useMe(), client = useQueryClient(), [params, setParams] = useSearchParams(), history = useQuery({ queryKey: ['matches'], queryFn: api.matches }), asked = useRef(false), wanted = params.get('room')
   const { line, error, over, send, room, invite, dismiss } = m
   useEffect(() => { if (wanted && line === 'open' && !asked.current) { asked.current = true; send({ t: 'join', code: wanted }); setParams({}, { replace: true }) } }, [wanted, line, send, setParams])
+  // A teacher who opens a match from a classroom arrives here with the choice already made.
+  const forClass = Number(params.get('class'))
+  useEffect(() => { if (forClass && line === 'open' && !asked.current) { asked.current = true; send({ t: 'create', mode: params.get('mode') === 'arena' ? 'arena' : 'duel', subject: params.get('subject') ?? '', teams: params.get('teams') === '1', classroom: true, classId: forClass }); setParams({}, { replace: true }) } }, [forClass, line, send, params, setParams])
   const inside = room && room.phase !== 'lobby'
   useEffect(() => { if (error && !inside) toast.error(error.text) }, [error, inside])
-  useEffect(() => { if (over) for (const k of ['me', 'matches', 'dashboard', 'learning', 'leaderboard', 'notifications', 'classes', 'shop', 'revision']) void client.invalidateQueries({ queryKey: [k] }) }, [over, client])
+  useEffect(() => { if (over) for (const k of ['me', 'matches', 'dashboard', 'learning', 'leaderboard', 'notifications', 'classes', 'classroom', 'plays', 'shop', 'revision']) void client.invalidateQueries({ queryKey: [k] }) }, [over, client])
   if (inside) return <MatchView m={m} />
   return (
     <>

@@ -6,13 +6,14 @@ import { finalScore, gameById, legalMove, seededLevel, type Difficulty } from '.
 import { ARENA, CLASS_MAX, MODES, padAt, walk, type ClientMessage, type Mode, type RoomInfo, type ServerMessage, type Standing } from '../../shared/match'
 import type { BankQuestion } from '../content/bank'
 
-export interface Person { id: number; name: string; avatar: string; rating: number }
+/** `team` is the one a teacher gave this student. Without it the smaller team is filled. */
+export interface Person { id: number; name: string; avatar: string; rating: number; team?: 0 | 1 | null }
 interface Player extends Person {
   team: 0 | 1 | null; ready: boolean; online: boolean; leftAt: number; joined: number; score: number; right: number
   x: number; z: number; dx: number; dz: number; pad: number; padSince: number
   tries: number; best: number; done: boolean; doneAt: number
 }
-export interface Finished { mode: Mode; subject: string; ranked: boolean; classroomHost: number | null; table: Standing[]; answers: { id: number; unit: string; ref: string; score: number }[] }
+export interface Finished { mode: Mode; subject: string; ranked: boolean; classroomHost: number | null; classId: number | null; table: Standing[]; answers: { id: number; unit: string; ref: string; score: number }[] }
 export interface RoomHooks {
   send: (userId: number, message: ServerMessage) => void
   questions: (subject: string, count: number, seed: string) => Promise<BankQuestion[]>
@@ -40,7 +41,7 @@ export class Room {
   /** Players who left a ranked match while it ran, first to leave first. They finish behind everybody who stayed. */
   private quitters: Player[] = []
 
-  constructor(readonly code: string, readonly mode: Mode, readonly subject: string, readonly title: string, readonly ranked: boolean, readonly teams: boolean, readonly classroom: boolean, host: Person, private readonly hooks: RoomHooks, private readonly timing: Timing, private readonly now: () => number) {
+  constructor(readonly code: string, readonly mode: Mode, readonly subject: string, readonly title: string, readonly ranked: boolean, readonly teams: boolean, readonly classroom: boolean, host: Person, private readonly hooks: RoomHooks, private readonly timing: Timing, private readonly now: () => number, readonly classId: number | null = null) {
     this.host = host.id
     this.add(host)
   }
@@ -68,7 +69,7 @@ export class Room {
     if (this.people.size >= (this.classroom ? CLASS_MAX : MODES[this.mode].max)) return 'That room is full.'
     const angle = this.order++ * 2.4, count = (t: 0 | 1) => this.players.filter((p) => p.team === t).length
     this.people.set(person.id, {
-      ...person, team: this.teams ? (count(0) <= count(1) ? 0 : 1) : null, ready: false, online: true, leftAt: 0, joined: this.order, score: 0, right: 0,
+      ...person, team: this.teams ? person.team ?? (count(0) <= count(1) ? 0 : 1) : null, ready: false, online: true, leftAt: 0, joined: this.order, score: 0, right: 0,
       x: Math.cos(angle) * 3, z: Math.sin(angle) * 3, dx: 0, dz: 0, pad: -1, padSince: 0, tries: 0, best: 0, done: false, doneAt: 0,
     })
     this.tell()
@@ -217,7 +218,7 @@ export class Room {
     const teams = this.teamScores(), gone = new Map(this.quitters.map((p, i) => [p.id, i - this.quitters.length])), value = (p: Standing) => gone.get(p.id) ?? (teams ? teams[p.team!] : p.score)
     this.table = base.map((p) => ({ ...p, place: 1 + new Set(base.filter((q) => value(q) > value(p)).map((q) => (teams ? q.team : q.id))).size })).sort((a, b) => a.place - b.place || b.score - a.score)
     try {
-      const paid = await this.hooks.finished({ mode: this.mode, subject: this.subject, ranked: this.ranked, classroomHost: this.classroom ? this.host : null, table: this.table, answers: this.answers })
+      const paid = await this.hooks.finished({ mode: this.mode, subject: this.subject, ranked: this.ranked, classroomHost: this.classroom ? this.host : null, classId: this.classId, table: this.table, answers: this.answers })
       this.table = this.table.map((p) => ({ ...p, ...paid.get(p.id) }))
     } catch (error) { console.error('A match could not be saved:', error); this.all({ t: 'error', message: 'This result could not be saved.' }) }
     this.tell()
