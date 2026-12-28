@@ -90,7 +90,7 @@ export const signTexture = (lines: string[], background: string, ink: string, w 
   const size = (h / lines.length) * 0.72
   lines.forEach((text, i) => {
     let px = size
-    do { c.font = `800 ${px}px "Saira Variable", "Arial Narrow", sans-serif`; px -= 4 } while (c.measureText(text).width > w * 0.92 && px > 12)
+    do { c.font = `800 ${px}px "Hanken Grotesk Variable", sans-serif`; px -= 4 } while (c.measureText(text).width > w * 0.92 && px > 12)
     c.fillText(text, w / 2, (h / lines.length) * (i + 0.54))
   })
 })

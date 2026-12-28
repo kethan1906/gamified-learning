@@ -11,12 +11,12 @@ const PIXELS: Record<Tier, number> = { low: 1.2, medium: 1.5, high: 2 }
 
 /** Speed blur from the centre outwards, plus a light vignette. */
 const LENS = {
-  uniforms: { tDiffuse: { value: null }, uBlur: { value: 0 }, uCenter: { value: new THREE.Vector2(0.5, 0.52) } },
+  uniforms: { tDiffuse: { value: null }, uBlur: { value: 0 }, uShade: { value: 0.32 }, uCenter: { value: new THREE.Vector2(0.5, 0.52) } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float uBlur; uniform vec2 uCenter; varying vec2 vUv;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float uBlur; uniform float uShade; uniform vec2 uCenter; varying vec2 vUv;
     void main(){ vec2 d=vUv-uCenter; float r=length(d*vec2(1.,.8)); vec3 c=vec3(0.); float k=uBlur*smoothstep(.22,.85,r);
       for(int i=0;i<8;i++){ c+=texture2D(tDiffuse, vUv-d*k*float(i)/8.).rgb; } c/=8.;
-      c*=1.-.32*smoothstep(.45,.95,r); gl_FragColor=vec4(c,1.); }`,
+      c*=1.-uShade*smoothstep(.45,.95,r); gl_FragColor=vec4(c,1.); }`,
 }
 
 export class Stage {
@@ -31,7 +31,7 @@ export class Stage {
   /** 0 to 1. Only the High tier draws it. */
   blur = 0
 
-  constructor(readonly canvas: HTMLCanvasElement, readonly tier: Tier, bloom = 0.35) {
+  constructor(readonly canvas: HTMLCanvasElement, readonly tier: Tier, bloom = 0.35, vignette = 0.32) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: tier !== 'low', powerPreference: 'high-performance' })
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.shadowMap.enabled = tier !== 'low'
@@ -43,6 +43,7 @@ export class Stage {
       this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), bloom, 0.5, 0.95))
       this.composer.addPass(new OutputPass())
       this.lens = new ShaderPass(LENS)
+      this.lens.uniforms.uShade.value = vignette
       this.composer.addPass(this.lens)
     }
     this.watcher = new ResizeObserver(() => this.resize())

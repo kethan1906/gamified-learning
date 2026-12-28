@@ -8,10 +8,10 @@ import type { Result } from '../sim/types'
 import { Chart, RiverMap, RouteMap, Triangle } from './charts'
 
 export function MedalIcon({ medal, size = 40 }: { medal: Medal | null; size?: number }) {
-  const c = medal ? `var(--${medal})` : 'rgb(247 241 227 / .22)'
+  const c = medal ? `var(--${medal})` : 'var(--empty, rgb(255 255 255 / .34))'
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" role="img" aria-label={medal ? `${medal} medal` : 'No medal yet'} style={{ flex: 'none' }}>
-      {medal && <path d="M13 2h9l5 15h-8zM35 2h-9l-5 15h8z" fill="var(--hot)" />}
+      {medal && <path d="M13 2h9l5 15h-8zM35 2h-9l-5 15h8z" fill="#ff8f6b" />}
       <circle cx="24" cy="30" r="15" fill={medal ? c : 'none'} stroke={c} strokeWidth="3" />{medal && <><circle cx="24" cy="30" r="10.5" fill="none" stroke="rgb(0 0 0 / .28)" strokeWidth="2" /><path d="M24 23l2.2 4.6 5 .6-3.7 3.4 1 5L24 34.2l-4.5 2.4 1-5-3.7-3.4 5-.6z" fill="rgb(0 0 0 / .45)" /></>}
     </svg>
   )

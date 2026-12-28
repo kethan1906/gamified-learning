@@ -14,12 +14,12 @@ const box = (w: number, h: number, d: number, x: number, y: number, z: number) =
 const TABLE = 'H,1,1 He,18,1 Li,1,2 Be,2,2 B,13,2 C,14,2 N,15,2 O,16,2 F,17,2 Ne,18,2 Na,1,3 Mg,2,3 Al,13,3 Si,14,3 P,15,3 S,16,3 Cl,17,3 Ar,18,3 K,1,4 Ca,2,4 Sc,3,4 Ti,4,4 V,5,4 Cr,6,4 Mn,7,4 Fe,8,4 Co,9,4 Ni,10,4 Cu,11,4 Zn,12,4 Ga,13,4 Ge,14,4 As,15,4 Se,16,4 Br,17,4 Kr,18,4'.split(' ').map((s) => s.split(','))
 const poster = () => canvasTexture(1024, 480, (c) => {
   c.fillStyle = '#f4efe2'; c.fillRect(0, 0, 1024, 480)
-  c.fillStyle = '#14181d'; c.font = '800 40px "Saira Variable", sans-serif'; c.fillText('Periodic table: the first 36', 40, 60)
+  c.fillStyle = '#14181d'; c.font = '800 40px "Hanken Grotesk Variable", sans-serif'; c.fillText('Periodic table: the first 36', 40, 60)
   TABLE.forEach(([el, col, row], i) => {
     const x = 34 + (Number(col) - 1) * 53, y = 100 + (Number(row) - 1) * 86, k = Number(col)
     c.fillStyle = k <= 2 ? '#e2571b' : k <= 12 ? '#1f7a78' : k === 18 ? '#54406e' : k >= 17 ? '#c79a2e' : '#3f6b3a'
     c.fillRect(x, y, 49, 80)
-    c.fillStyle = '#fff'; c.font = '800 27px "Saira Variable", sans-serif'; c.fillText(el, x + 6, y + 54); c.font = '600 15px "Saira Variable", sans-serif'; c.fillText(String(i + 1), x + 6, y + 20)
+    c.fillStyle = '#fff'; c.font = '800 27px "Hanken Grotesk Variable", sans-serif'; c.fillText(el, x + 6, y + 54); c.font = '600 15px "Hanken Grotesk Variable", sans-serif'; c.fillText(String(i + 1), x + 6, y + 20)
   })
 })
 

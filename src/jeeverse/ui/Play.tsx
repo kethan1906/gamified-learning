@@ -17,8 +17,8 @@ interface Props { mission: MissionId; setup: number[]; onDone: (r: Result) => vo
 
 const Loading = ({ mission }: { mission: MissionId }) => (
   <div className="veil" role="status"><div className="stack" style={{ justifyItems: 'center', maxWidth: 460 }}>
-    <svg width="54" height="54" viewBox="0 0 24 24" style={{ animation: 'jv-spin 1s linear infinite' }} aria-hidden><path d="M12 2a10 10 0 0 1 10 10" fill="none" stroke="#ff6a2b" strokeWidth="3" /></svg>
-    <h2 style={{ fontSize: 30, fontStyle: 'italic' }}>{MISSIONS[mission].title}</h2><p>Building the world. {MISSIONS[mission].hint}</p>
+    <svg width="54" height="54" viewBox="0 0 24 24" style={{ animation: 'jv-spin 1s linear infinite' }} aria-hidden><path d="M12 2a10 10 0 0 1 10 10" fill="none" stroke="#ffe66b" strokeWidth="3" /></svg>
+    <h2 style={{ fontSize: 30 }}>{MISSIONS[mission].title}</h2><p>Building the world. {MISSIONS[mission].hint}</p>
   </div></div>
 )
 
@@ -98,7 +98,7 @@ export default function Play({ mission, setup, onDone, onQuit, onRestart }: Prop
       {game && (lab ? <LabHud lab={game as Laboratory} onPause={() => pause(true)} /> : <Hud read={(game as Game & { reader?: never }).hud.bind(game)} controls={(game as Game).controls} game={gameOf(mission).id} throttle={!/^rr[234]$/.test(mission)} onPause={() => pause(true)} />)}
       {paused && game && (
         <div className="veil" role="dialog" aria-label="Paused"><div className="stack" style={{ width: 'min(560px, 100%)' }}>
-          {upright ? <><h2 style={{ fontSize: 30 }}>Turn your phone sideways</h2><p>Driving and boating need the wide view.</p></> : <h2 style={{ fontSize: 34, fontStyle: 'italic' }}>Paused</h2>}
+          {upright ? <><h2 style={{ fontSize: 30 }}>Turn your phone sideways</h2><p>Driving and boating need the wide view.</p></> : <h2 style={{ fontSize: 34 }}>Paused</h2>}
           <div className="given" style={{ justifyContent: 'center' }}><button type="button" className="go" onClick={() => pause(false)}>{upright ? 'Continue upright' : 'Resume'}</button><button type="button" className="alt" onClick={onRestart}>Restart</button><button type="button" className="alt" onClick={onQuit}>Quit mission</button></div>
           {!upright && <SettingsPanel compact />}
         </div></div>

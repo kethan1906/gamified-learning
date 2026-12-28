@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import type { GameKey } from '../../../shared/jeeverse'
 import { settings, type Tier } from '../core/settings'
 import { Stage } from '../core/stage'
-import { canvasTexture, grainTexture, normalTexture } from '../core/textures'
+import { normalTexture } from '../core/textures'
 import { Glass } from '../lab/glass'
 import { Vehicle } from '../racing/vehicle'
 import { buildBoat } from '../river/boat'
@@ -11,15 +11,26 @@ import { newCar } from '../sim/car'
 import { emptyMix, pourInto, solution } from '../sim/chemistry'
 import { damp } from '../sim/math'
 
-const TINT: Record<GameKey, string> = { velocity: '#ff6a2b', acceleration: '#f2b632', river: '#19a99b', lab: '#5fbf5a' }
+/** Each world floods the studio and the menus with one of the portfolio's block colours. */
+export const WORLD_COLORS: Record<GameKey, string> = { velocity: '#123c3f', acceleration: '#22304a', river: '#005c42', lab: '#2b2f36' }
+
+const WHITE = new THREE.Color('#ffffff')
+/** Neutral tone mapping darkens deep colours. This undoes it in advance, so the studio matches the menus exactly.
+ *  Without post effects the background is not tone mapped, so it takes the plain colour. */
+const studio = (game: GameKey) => {
+  const c = new THREE.Color(WORLD_COLORS[game]), low = Math.min(c.r, c.g, c.b)
+  const lift = low < 0.04 ? Math.sqrt(low / 6.25) - low : 0.04
+  return c.setRGB(c.r + lift, c.g + lift, c.b + lift, THREE.LinearSRGBColorSpace)
+}
 
 export class Showroom {
   private readonly stage: Stage
   private readonly show = new Map<GameKey, THREE.Object3D>()
   private readonly plate = new THREE.Group()
-  private readonly glow: THREE.MeshStandardMaterial
-  private readonly wash: THREE.PointLight
-  private readonly tint = new THREE.Color(TINT.velocity)
+  private readonly dial = new THREE.Group()
+  private readonly disc = new THREE.MeshBasicMaterial()
+  private readonly tint = new THREE.Color()
+  private readonly sky = new THREE.Color()
   private car: Vehicle | null = null
   private game: GameKey
   private turn = 0.6
@@ -34,47 +45,42 @@ export class Showroom {
 
   constructor(canvas: HTMLCanvasElement, tier: Tier, game: GameKey) {
     this.game = game
-    this.stage = new Stage(canvas, tier, 0.16)
+    this.stage = new Stage(canvas, tier, 0.08, 0)
     const { scene, renderer, camera } = this.stage
-    scene.background = new THREE.Color('#0d1719')
-    scene.fog = new THREE.Fog('#0d1719', 13, 30)
-    renderer.toneMappingExposure = 1.05
+    // Neutral mapping keeps the flat background the same colour as the menus around it.
+    renderer.toneMapping = THREE.NeutralToneMapping
+    renderer.toneMappingExposure = 1
+    this.tint.copy(studio(game))
+    scene.background = this.sky.copy(tier === 'high' ? this.tint : new THREE.Color(WORLD_COLORS[game]))
 
-    // Reflections come from the hangar's own light strips.
+    // Reflections come from soft studio light strips.
     const hall = new THREE.Scene()
-    hall.background = new THREE.Color('#10201f')
+    hall.background = new THREE.Color('#2a2f33')
     const strip = (w: number, h: number, at: [number, number, number], color: string, power: number) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide })); m.position.set(...at); m.lookAt(0, 0, 0); hall.add(m) }
-    strip(9, 1.2, [0, 7, 0], '#fff3df', 9); strip(2, 6, [-8, 3, 3], '#ffd2ad', 5); strip(2, 6, [8, 3, 2], '#a9e6de', 4); strip(10, 1, [0, 3, -8], '#ffffff', 4)
+    strip(9, 1.2, [0, 7, 0], '#ffffff', 9); strip(2, 6, [-8, 3, 3], '#ffffff', 6); strip(2, 6, [8, 3, 2], '#ffffff', 5); strip(10, 1, [0, 3, -8], '#ffffff', 4)
     const pmrem = new THREE.PMREMGenerator(renderer)
     scene.environment = pmrem.fromScene(hall, 0.03).texture
     pmrem.dispose()
     scene.environmentIntensity = 0.9
 
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#1b2a2b', roughness: 0.34, metalness: 0.4, map: grainTexture(256, 12, 0.7) }))
-    floor.material.map!.repeat.set(14, 14)
-    floor.receiveShadow = true
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(4.3, 4.45, 0.24, 72).translate(0, 0.12, 0), new THREE.MeshStandardMaterial({ color: '#25383a', roughness: 0.35, metalness: 0.55 }))
-    drum.receiveShadow = true
-    this.glow = new THREE.MeshStandardMaterial({ color: '#000', emissive: this.tint, emissiveIntensity: 2.2 })
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(4.38, 0.035, 8, 96).rotateX(Math.PI / 2).translate(0, 0.19, 0), this.glow)
-    scene.add(floor, drum, ring)
-    // Hangar ribs and a back wall with the name.
-    const rib = new THREE.MeshStandardMaterial({ color: '#1d2f31', roughness: 0.6, metalness: 0.4 })
-    for (let i = 0; i < 6; i++) { const arch = new THREE.Mesh(new THREE.TorusGeometry(11.5, 0.2, 6, 40, Math.PI), rib); arch.position.z = -11 + i * 3.6; scene.add(arch) }
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(30, 12), new THREE.MeshStandardMaterial({ color: '#142325', roughness: 0.8 }))
-    back.position.set(0, 6, -12)
-    const name = new THREE.Mesh(new THREE.PlaneGeometry(13, 2.4), new THREE.MeshBasicMaterial({ transparent: true, map: canvasTexture(1024, 190, (c) => { c.font = 'italic 900 170px "Saira Variable", sans-serif'; c.textAlign = 'center'; c.fillStyle = '#2b5a59'; c.fillText('JEEVERSE', 512, 150) }) }))
-    name.position.set(2.5, 5, -11.9)
-    const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 0.06, 5), new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#ffe9cc', emissiveIntensity: 2.6 }), 10)
-    for (let i = 0; i < 10; i++) { const a = Math.PI * (0.14 + 0.72 * (Math.floor(i / 2) / 4)); bars.setMatrixAt(i, new THREE.Matrix4().makeTranslation(Math.cos(a) * 11.2, Math.sin(a) * 11.2, i % 2 ? -7.5 : 0)) }
-    scene.add(back, name, bars)
+    // A seamless studio: the floor only catches the shadow. The turntable is marked like a speedometer.
+    const shadow = (size: number, y: number, opacity: number) => { const m = new THREE.Mesh(new THREE.CircleGeometry(size, 72).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity })); m.position.y = y; m.receiveShadow = true; return m }
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(4.3, 4.3, 0.24, 96).translate(0, 0.12, 0), this.disc)
+    const marks = (every: number, long: number, wide: number, color: string) => {
+      const list = Array.from({ length: 72 }, (_, i) => i).filter((i) => (every === 6 ? i % 6 === 0 : i % 6 !== 0))
+      const m = new THREE.InstancedMesh(new THREE.BoxGeometry(long, 0.01, wide), new THREE.MeshBasicMaterial({ color }), list.length)
+      list.forEach((i, k) => { const a = (i / 72) * Math.PI * 2; m.setMatrixAt(k, new THREE.Matrix4().makeRotationY(-a).setPosition(Math.cos(a) * (4.12 - long / 2), 0.245, Math.sin(a) * (4.12 - long / 2))) })
+      return m
+    }
+    this.dial.add(marks(6, 0.42, 0.06, '#ffe66b'), marks(1, 0.2, 0.03, '#ffffff'))
+    scene.add(shadow(14, 0.001, 0.3), plate, shadow(4.3, 0.243, 0.42), this.dial)
 
-    const key = new THREE.SpotLight('#fff0dc', 420, 26, 0.62, 0.6, 1.8)
+    const key = new THREE.SpotLight('#ffffff', 420, 26, 0.62, 0.6, 1.8)
     key.position.set(5, 9, 6)
     if (tier !== 'low') { key.castShadow = true; key.shadow.mapSize.setScalar(1024); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.03 }
-    this.wash = new THREE.PointLight(this.tint, 12, 18, 1.8)
-    this.wash.position.set(5, 2.2, -8.5)
-    scene.add(key, this.wash, this.plate)
+    const rim = new THREE.DirectionalLight('#ffffff', 1.6)
+    rim.position.set(-6, 5, -7)
+    scene.add(key, rim, this.plate)
     this.plate.position.y = 0.24
 
     // Boat on a slice of river.
@@ -143,9 +149,11 @@ export class Showroom {
     if (this.car && chosen === this.car.group) { const c = newCar(0, 0, 0); this.car.update(c, 0, 0, this.game === 'acceleration', dt) }
     this.glasses.forEach(({ glass, mix }) => glass.update(mix, Math.min(dt, 0.002), 0))
     ;((this.water.material as THREE.MeshStandardMaterial).normalMap!).offset.set(this.time * 0.05, 0)
-    this.tint.lerp(new THREE.Color(TINT[this.game]), 1 - Math.exp(-dt * 4))
-    this.glow.emissive.copy(this.tint)
-    this.wash.color.copy(this.tint)
+    this.dial.rotation.y = this.turn
+    const flow = 1 - Math.exp(-dt * 7)
+    this.tint.lerp(studio(this.game), flow)
+    this.sky.lerp(this.stage.tier === 'high' ? studio(this.game) : new THREE.Color(WORLD_COLORS[this.game]), flow)
+    this.disc.color.copy(this.tint).lerp(WHITE, 0.07)
     const tall = camera.aspect < 0.95, wide = camera.aspect > 2
     camera.position.set(damp(camera.position.x, Math.sin(this.time * 0.12) * 0.7 - (tall ? 0 : wide ? 0.5 : 1.6), 3, dt || 1), 2.6 + Math.sin(this.time * 0.17) * 0.15, tall ? 17 : wide ? 13 : 11.6)
     camera.lookAt(tall ? 0 : wide ? -0.6 : -1.9, tall ? -1.9 : 0.95, 0)

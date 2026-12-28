@@ -39,7 +39,7 @@ export function Chart({ graph }: { graph: Graph }) {
     </figure>
   )
 }
-const color = (s: Series) => (s.ideal ? '#f7f1e3' : '#ff6a2b')
+const color = (s: Series) => (s.ideal ? '#fff' : '#ffe66b')
 
 /** Small graph in the corner of the HUD, drawn from the running simulation. */
 export function LiveGraph({ label, unit, points, target, max, min = 0 }: { label: string; unit: string; points: [number, number][]; target: [number, number][] | null; max: number; min?: number }) {
@@ -49,10 +49,10 @@ export function LiveGraph({ label, unit, points, target, max, min = 0 }: { label
   const x = (v: number) => 6 + ((v - x0) / (x1 - x0)) * (W - 12), y = (v: number) => H - 6 - (Math.min(Math.max(v, min), max) - min) / (max - min) * (H - 26)
   return (
     <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${label} live graph`}>
-      <text x="8" y="14" fill="#f7f1e3" fontSize="12" fontWeight="600">{label} ({unit})</text>
-      {min < 0 && <line x1="6" x2={W - 6} y1={y(0)} y2={y(0)} stroke="rgb(247 241 227 / .3)" />}
-      {target && <path d={path(target, x, y)} fill="none" stroke="#f7f1e3" strokeWidth="1.6" strokeDasharray="5 4" />}
-      {points.length > 1 && <path d={path(points, x, y)} fill="none" stroke="#ff6a2b" strokeWidth="2.4" strokeLinejoin="round" />}
+      <text x="8" y="14" fill="#fff" fontSize="12" fontWeight="600">{label} ({unit})</text>
+      {min < 0 && <line x1="6" x2={W - 6} y1={y(0)} y2={y(0)} stroke="rgb(255 255 255 / .3)" />}
+      {target && <path d={path(target, x, y)} fill="none" stroke="#fff" strokeWidth="1.6" strokeDasharray="5 4" />}
+      {points.length > 1 && <path d={path(points, x, y)} fill="none" stroke="#ffe66b" strokeWidth="2.4" strokeLinejoin="round" />}
     </svg>
   )
 }
@@ -87,13 +87,13 @@ export function RouteMap({ route }: { route: RouteTrace }) {
     <figure className="box">
       <h3 style={{ fontSize: 16 }}>Your route from above</h3>
       <svg viewBox={box.join(' ')} width="100%" style={{ maxHeight: 340, display: 'block' }} role="img" aria-label="Map of the route driven and the displacement">
-        <defs><Head id="hd" fill="#f2b632" /></defs>
-        {route.roads.map((r, i) => <path key={i} d={d(r)} fill="none" stroke="rgb(247 241 227 / .2)" strokeWidth="15" strokeLinecap="round" />)}
-        <path d={d(route.path)} fill="none" stroke="#ff6a2b" strokeWidth="6" strokeLinejoin="round" />
-        <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="#f2b632" strokeWidth="6" strokeDasharray="16 9" markerEnd="url(#hd)" />
-        {[[a, route.from], [b, route.to]].map(([p, t]) => <g key={t as string}><circle cx={(p as number[])[0]} cy={(p as number[])[1]} r="17" fill="#f7f1e3" /><text x={(p as number[])[0]} y={(p as number[])[1] + 8} textAnchor="middle" fontSize="24" fontWeight="800" fill="#0d1719">{t as string}</text></g>)}
+        <defs><Head id="hd" fill="#ffe66b" /></defs>
+        {route.roads.map((r, i) => <path key={i} d={d(r)} fill="none" stroke="rgb(255 255 255 / .2)" strokeWidth="15" strokeLinecap="round" />)}
+        <path d={d(route.path)} fill="none" stroke="#ff8f6b" strokeWidth="6" strokeLinejoin="round" />
+        <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="#ffe66b" strokeWidth="6" strokeDasharray="16 9" markerEnd="url(#hd)" />
+        {[[a, route.from], [b, route.to]].map(([p, t]) => <g key={t as string}><circle cx={(p as number[])[0]} cy={(p as number[])[1]} r="17" fill="#fff" /><text x={(p as number[])[0]} y={(p as number[])[1] + 8} textAnchor="middle" fontSize="24" fontWeight="800" fill="#17191c">{t as string}</text></g>)}
       </svg>
-      <figcaption><span style={{ color: '#ff6a2b' }}>Orange: distance.</span> <span style={{ color: '#f2b632' }}>Gold: displacement.</span></figcaption>
+      <figcaption><span style={{ color: '#ff8f6b' }}>Orange: distance.</span> <span style={{ color: '#ffe66b' }}>Yellow: displacement.</span></figcaption>
     </figure>
   )
 }
@@ -105,11 +105,11 @@ export function RiverMap({ width, target, paths }: { width: number; target: numb
       <h3 style={{ fontSize: 16 }}>Your crossing from above</h3>
       <svg viewBox={`${lo} -16 ${w} ${width + 32}`} width="100%" style={{ maxHeight: 300, display: 'block' }} role="img" aria-label="Path across the river">
         <rect x={lo} y={0} width={w} height={width} fill="#0f4a55" />
-        <line x1="0" x2="0" y1="0" y2={width} stroke="rgb(247 241 227 / .4)" strokeDasharray="4 4" />
-        {paths.map((p) => <path key={p.name} d={p.points.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${(width - y).toFixed(1)}`).join('')} fill="none" stroke={p.ideal ? '#fff3c9' : '#ff6a2b'} strokeWidth="2.6" strokeLinecap="round" />)}
-        <rect x={target - 6} y={-8} width="12" height="8" fill="#f2b632" /><rect x={-6} y={width} width="12" height="8" fill="#f7f1e3" />
+        <line x1="0" x2="0" y1="0" y2={width} stroke="rgb(255 255 255 / .4)" strokeDasharray="4 4" />
+        {paths.map((p) => <path key={p.name} d={p.points.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${(width - y).toFixed(1)}`).join('')} fill="none" stroke={p.ideal ? '#fff3c9' : '#ff8f6b'} strokeWidth="2.6" strokeLinecap="round" />)}
+        <rect x={target - 6} y={-8} width="12" height="8" fill="#ffe66b" /><rect x={-6} y={width} width="12" height="8" fill="#fff" />
       </svg>
-      <figcaption>The river flows to the right. {paths.length > 1 ? 'Cream: shortest time. Orange: shortest path.' : 'Gold marks the target.'}</figcaption>
+      <figcaption>The river flows to the right. {paths.length > 1 ? 'Cream: shortest time. Orange: shortest path.' : 'Yellow marks the target.'}</figcaption>
     </figure>
   )
 }

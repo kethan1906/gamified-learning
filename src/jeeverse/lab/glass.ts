@@ -46,7 +46,7 @@ const gradations = (capacity: number, every: number) => canvasTexture(256, 512, 
   c.clearRect(0, 0, 256, 512)
   c.fillStyle = c.strokeStyle = 'rgba(24,52,58,.9)'
   c.lineWidth = 5
-  c.font = '700 34px "Saira Variable", "Arial Narrow", sans-serif'
+  c.font = '700 34px "Hanken Grotesk Variable", sans-serif'
   const n = capacity / every
   for (let i = 1; i <= n; i++) { const y = 512 - (i / n) * 505, big = i % 2 === 0 || n <= 5; c.beginPath(); c.moveTo(20, y); c.lineTo(big ? 90 : 60, y); c.stroke(); if (big) c.fillText(String(i * every), 100, y + 12) }
 })

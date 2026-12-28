@@ -18,7 +18,7 @@
     "build:static": "vite build --config vite.static.config.ts && node -e \"require('fs').renameSync('dist-static/play.html','dist-static/index.html')\""
   },
   "dependencies": {
-    "@fontsource-variable/saira": "^6.0.1",
+    "@fontsource-variable/hanken-grotesk": "^6.0.1",
     "@hookform/resolvers": "^7.0.25",
     "@radix-ui/react-popover": "^1.4.1",
     "@radix-ui/react-switch": "^1.4.6",

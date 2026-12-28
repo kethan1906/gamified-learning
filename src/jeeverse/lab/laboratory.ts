@@ -482,7 +482,7 @@ export class Laboratory {
   }
 }
 
-const readout = (text: string) => canvasTexture(256, 68, (c) => { c.fillStyle = '#0b1a12'; c.fillRect(0, 0, 256, 68); c.fillStyle = '#7dffb0'; c.font = '700 46px "Saira Variable", monospace'; c.textAlign = 'right'; c.fillText(text, 240, 51) })
+const readout = (text: string) => canvasTexture(256, 68, (c) => { c.fillStyle = '#0b1a12'; c.fillRect(0, 0, 256, 68); c.fillStyle = '#7dffb0'; c.font = '700 46px "Hanken Grotesk Variable", monospace'; c.textAlign = 'right'; c.fillText(text, 240, 51) })
 const part = (geo: THREE.BufferGeometry, m: THREE.MeshStandardMaterialParameters) => { const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial(m)); mesh.castShadow = true; return mesh }
 const stand = () => { const m = part(new THREE.CylinderGeometry(0.036, 0.04, 0.012, 24).translate(0, 0.006, 0), { color: '#2a3135', roughness: 0.5 }); m.name = 'stand'; return m }
 const rod = () => { const g = new THREE.Group(); g.add(part(new THREE.CapsuleGeometry(0.0052, 0.27, 6, 10).translate(0, 0.15, 0), { color: '#e6f3f1', roughness: 0.05, transparent: true, opacity: 0.6 }), stand()); return g }

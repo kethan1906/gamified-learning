@@ -16,11 +16,11 @@ function Speed({ speed }: { speed: HudModel['speed'] }) {
   return (
     <div className="speed">
       <svg viewBox="0 0 200 104" aria-hidden>
-        <path d={arc(0, 1, 84)} fill="none" stroke="rgb(13 23 25 / .55)" strokeWidth="16" />
-        <path d={arc(0, Math.max(0.004, f(speed.value)), 84)} fill="none" stroke={on ? '#35d07f' : '#ff6a2b'} strokeWidth="10" />
-        {t && <path d={arc(f(t[0]), f(t[1]), 97)} fill="none" stroke="#f7f1e3" strokeWidth="5" />}
-        <text x="100" y="78" textAnchor="middle" fill="#f7f1e3" fontSize="50" fontWeight="800" fontStyle="italic" className="num">{speed.value.toFixed(1)}</text>
-        <text x="100" y="98" textAnchor="middle" fill="#f7f1e3" fontSize="15">m/s</text>
+        <path d={arc(0, 1, 84)} fill="none" stroke="rgb(23 25 28 / .55)" strokeWidth="16" />
+        <path d={arc(0, Math.max(0.004, f(speed.value)), 84)} fill="none" stroke={on ? '#74e3a8' : '#ffe66b'} strokeWidth="10" />
+        {t && <path d={arc(f(t[0]), f(t[1]), 97)} fill="none" stroke="#fff" strokeWidth="5" />}
+        <text x="100" y="78" textAnchor="middle" fill="#fff" fontSize="50" fontWeight="800" letterSpacing="-2" className="num">{speed.value.toFixed(1)}</text>
+        <text x="100" y="98" textAnchor="middle" fill="#fff" fontSize="15">m/s</text>
       </svg>
     </div>
   )
@@ -60,11 +60,11 @@ export function Hud({ read, controls, game, throttle, onPause }: { read: () => H
         <button type="button" className="icon" aria-label="Pause" onClick={onPause}><Pause size={20} /></button>
         <dl className="stats num" style={{ margin: 0 }}>{h.stats.map((s) => <div key={s.label}><span>{s.label}</span><b className={s.tone ? `t-${s.tone}` : ''}>{s.value}</b></div>)}</dl>
         <span className="fill" />
-        <div className="live">{h.vectors ? <div className="vec" style={{ background: 'rgb(13 23 25 / .55)', borderRadius: 10, padding: 4 }}><Triangle water={h.vectors.water} current={h.vectors.current} size={112} /></div> : h.live.map((g) => <LiveGraph key={g.label} {...g} />)}</div>
+        <div className="live">{h.vectors ? <div className="vec" style={{ background: 'rgb(23 25 28 / .55)', borderRadius: 10, padding: 4 }}><Triangle water={h.vectors.water} current={h.vectors.current} size={112} /></div> : h.live.map((g) => <LiveGraph key={g.label} {...g} />)}</div>
         <button type="button" className="icon" aria-label="Formulas" aria-pressed={panel} onClick={() => setPanel(!panel)}><Sigma size={20} /></button>
       </div>
       {h.phase !== 'done' && <div className="task" role="status">{h.task}<div className="bar"><i style={{ width: `${h.progress * 100}%`, transition: 'none' }} /></div></div>}
-      {h.heading !== undefined && h.phase === 'play' && <svg width="46" height="46" viewBox="-12 -12 24 24" style={{ position: 'absolute', left: '50%', top: '21%', transform: `translateX(-50%) rotate(${(-h.heading * 180) / Math.PI}deg)` }} aria-label="Direction to B"><path d="M0 -10L7 7L0 3L-7 7z" fill="#f2b632" /></svg>}
+      {h.heading !== undefined && h.phase === 'play' && <svg width="46" height="46" viewBox="-12 -12 24 24" style={{ position: 'absolute', left: '50%', top: '21%', transform: `translateX(-50%) rotate(${(-h.heading * 180) / Math.PI}deg)` }} aria-label="Direction to B"><path d="M0 -10L7 7L0 3L-7 7z" fill="#ffe66b" /></svg>}
       {h.flash && <div key={h.flash.id} className={`flash t-${h.flash.tone}`}>{h.flash.text}</div>}
       {h.count && <div className="count"><span key={h.count}>{h.count}</span></div>}
       <Speed speed={h.speed} />

@@ -1,8 +1,7 @@
 /** JEEVERSE: lobby, missions, briefing, play and results. Screens are plain state; the 3D showroom stays behind the menus. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, Award, Flame, History, Lock, LogIn, Settings2 } from 'lucide-react'
-import '@fontsource-variable/saira/wdth.css'
-import '@fontsource-variable/saira/wdth-italic.css'
+import '@fontsource-variable/hanken-grotesk/wght.css'
 import './ui/jeeverse.css'
 import { ACHIEVEMENTS, GAMES, gameOf, PAINTS, type GameKey, type MissionId } from '../../shared/jeeverse'
 import { play as sound, startMusic, wakeAudio } from './core/audio'
@@ -14,7 +13,7 @@ import type { Result } from './sim/types'
 import Play from './ui/Play'
 import { MedalIcon, Questions, Results } from './ui/Results'
 import { SettingsPanel } from './ui/Settings'
-import { Showroom } from './ui/showroom'
+import { Showroom, WORLD_COLORS } from './ui/showroom'
 import { Visual } from './ui/visuals'
 
 type Screen =
@@ -75,7 +74,7 @@ function Lobby({ game, setGame, go, user, links, signIn }: { game: GameKey; setG
         <button type="button" className="icon" aria-label="Settings" onClick={() => go({ at: 'settings' })}><Settings2 size={20} /></button>
       </header>
       <section className="hero">
-        <span className="brand" style={{ color: 'var(--hot)' }}>JEEVERSE</span>
+        <span className="brand">JEEVERSE</span>
         <h1>{current.name}</h1>
         <p className="story" style={{ fontSize: 17 }}>{STORY[game]}</p>
         <div className="given" style={{ alignItems: 'center' }}><button type="button" className="go big" onClick={() => go({ at: 'brief', mission: upNext })}>Play now</button><button type="button" className="alt" onClick={() => go({ at: 'missions' })}>All missions</button></div>
@@ -84,7 +83,7 @@ function Lobby({ game, setGame, go, user, links, signIn }: { game: GameKey; setG
       <aside className="side">
         <b>Today</b>
         <ul>{p.daily.map((d) => <li key={d.id}><span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className={d.done ? 't-good' : ''}>{d.text}</span><span className="num">{d.have}/{d.goal}</span></span><span className="bar"><i style={{ width: `${(d.have / d.goal) * 100}%`, background: d.done ? 'var(--good)' : undefined }} /></span></li>)}</ul>
-        {(game === 'velocity' || game === 'acceleration') && <><b>Paint</b><div className="given paint" style={{ flexWrap: 'nowrap', gap: 7 }} role="group" aria-label="Car paint">{PAINTS.map((c) => { const locked = p.level < c.level; return <button key={c.id} type="button" disabled={locked} aria-pressed={paint === c.id} aria-label={locked ? `${c.name}, unlocks at level ${c.level}` : c.name} title={locked ? `Level ${c.level}` : c.name} onClick={() => settings.set((s) => ({ ...s, paint: c.id }))} style={{ flex: '1 1 0', maxWidth: 30, height: 30, borderRadius: 8, background: c.color, outline: paint === c.id ? '3px solid var(--ink)' : undefined, display: 'grid', placeItems: 'center' }}>{locked && <Lock size={13} aria-hidden />}</button> })}</div></>}
+        {(game === 'velocity' || game === 'acceleration') && <><b>Paint</b><div className="given paint" style={{ flexWrap: 'nowrap', gap: 7 }} role="group" aria-label="Car paint">{PAINTS.map((c) => { const locked = p.level < c.level; return <button key={c.id} type="button" disabled={locked} aria-pressed={paint === c.id} aria-label={locked ? `${c.name}, unlocks at level ${c.level}` : c.name} title={locked ? `Level ${c.level}` : c.name} onClick={() => settings.set((s) => ({ ...s, paint: c.id }))} style={{ flex: '1 1 0', maxWidth: 30, aspectRatio: '1', borderRadius: 99, background: c.color, outline: paint === c.id ? '3px solid var(--ink)' : undefined, outlineOffset: 2, display: 'grid', placeItems: 'center' }}>{locked && <Lock size={13} aria-hidden />}</button> })}</div></>}
       </aside>
       <nav className="worlds" aria-label="Game worlds">
         {GAMES.map((g) => <button key={g.id} type="button" className="world" aria-pressed={g.id === game} onClick={() => { wakeAudio(); sound('tap'); setGame(g.id) }}><small>{g.world === 'physics' ? 'Physics world' : 'Chemistry world'}</small><strong>{g.name}</strong><span className="pips">{g.missions.map((m) => <MedalIcon key={m} medal={p.best[m]?.medal ?? null} size={21} />)}</span></button>)}
@@ -166,13 +165,13 @@ export default function Jeeverse({ user, links, signIn }: JeeverseProps) {
   const after = (m: MissionId): MissionId | null => { const list = gameOf(m).missions as readonly MissionId[]; const i = list.indexOf(m); return list[i + 1] ?? null }
   const menu = screen.at !== 'play' && screen.at !== 'results'
   return (
-    <div className="jv">
+    <div className="jv" style={{ '--night': WORLD_COLORS[game] } as React.CSSProperties}>
       {menu && <Backdrop game={game} view={room} />}
       {screen.at === 'lobby' && <Lobby game={game} setGame={setGame} go={go} user={user} links={links} signIn={signIn} />}
       {screen.at === 'missions' && <Missions game={game} go={go} />}
       {screen.at === 'awards' && <Awards onBack={() => go({ at: 'lobby' })} />}
       {screen.at === 'history' && <Past onBack={() => go({ at: 'lobby' })} />}
-      {screen.at === 'settings' && <div className="sheet solid"><Head title="Settings" onBack={() => go({ at: 'lobby' })} /><div className="scroll"><SettingsPanel /><p className="dim" style={{ marginTop: 18 }}>Car model: Car Concept by Khronos Group and Darmstadt Graphics Group, CC BY 4.0, simplified and recoloured. Trees made with EZ-Tree by Daniel Greenheck, MIT.</p></div></div>}
+      {screen.at === 'settings' && <div className="sheet solid"><Head title="Settings" onBack={() => go({ at: 'lobby' })} /><div className="scroll"><SettingsPanel /><p className="dim" style={{ marginTop: 18 }}>The car is an original JEEVERSE design. Trees made with EZ-Tree by Daniel Greenheck, MIT.</p></div></div>}
       {screen.at === 'brief' && <Brief key={screen.mission} mission={screen.mission} onBack={() => go({ at: 'missions' })} onStart={(setup) => { setGame(gameOf(screen.mission).id); setScreen({ at: 'play', mission: screen.mission, setup, take: 0 }) }} />}
       {screen.at === 'play' && <Play key={screen.take} mission={screen.mission} setup={screen.setup} onDone={finish} onQuit={() => go({ at: 'missions' })} onRestart={() => setScreen({ ...screen, take: screen.take + 1 })} />}
       {screen.at === 'results' && <Results mission={screen.mission} result={screen.result} reward={screen.reward} next={after(screen.mission)} onRetry={() => go({ at: 'brief', mission: screen.mission })} onNext={() => go({ at: 'brief', mission: after(screen.mission)! })} onHome={() => go({ at: 'lobby' })} />}

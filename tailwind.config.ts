@@ -8,8 +8,8 @@ export default {
     extend: {
       colors: { ink: 'var(--ink)', paper: 'var(--paper)', panel: 'var(--panel)', pop: 'var(--pop)' },
       fontFamily: {
-        display: ['"Saira Variable"', '"Arial Narrow"', 'system-ui', 'sans-serif'],
-        body: ['"Saira Variable"', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'sans-serif'],
+        display: ['"Hanken Grotesk Variable"', 'system-ui', 'sans-serif'],
+        body: ['"Hanken Grotesk Variable"', 'system-ui', '-apple-system', '"Segoe UI"', 'Roboto', 'sans-serif'],
       },
     },
   },
