@@ -90,6 +90,8 @@ export default function Workbench({ game, level, judge, closed, top, head, after
   useEffect(() => { if (!busy) stage.current?.scene.preview(move) }, [move, busy, ready])
   useEffect(() => { onMove?.(move) }, [move, onMove])
 
+  const said = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (result) said.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }, [result])
   const empty = move.findIndex((x, i) => controls[i].kind === 'pick' && x < 0)
   const run = async () => {
     if (empty >= 0) { setSlot(empty); setProblem(`Choose something for: ${controls[empty].label}`); return }
@@ -118,7 +120,7 @@ export default function Workbench({ game, level, judge, closed, top, head, after
                 <button type="button" className="slot" aria-expanded={slot === i} disabled={busy || closed} onClick={() => setSlot(i)}><span className="slot-name">{c.label}</span><b className={clsx(move[i] < 0 && 'none')}>{c.options[move[i]] ?? 'Choose'}</b></button>
                 {slot === i && !closed && <div className="choices" role="group" aria-label={c.label}>{c.options.map((o, k) => <button key={o} type="button" aria-pressed={move[i] === k} disabled={busy} onClick={() => pick(i, k)}>{o}</button>)}</div>}
               </div>))}
-          {v && <div role="status" style={{ display: 'grid', gap: 12 }}>
+          {v && <div ref={said} role="status" style={{ display: 'grid', gap: 12 }}>
             <div className="verdict-line"><span className={v.solved ? 't-good' : 't-bad'}>{v.headline}</span><span className="num">{v.score}</span></div>
             {result.note}
             {v.lines.length > 0 && <ul className="working">{v.lines.map((l) => <li key={l}>{l}</li>)}</ul>}

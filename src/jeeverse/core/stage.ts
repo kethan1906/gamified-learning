@@ -46,7 +46,7 @@ export class Stage {
       this.lens.uniforms.uShade.value = vignette
       this.composer.addPass(this.lens)
     }
-    this.watcher = new ResizeObserver(() => this.resize())
+    this.watcher = new ResizeObserver(() => { this.resize(); this.draw(0) })
     this.watcher.observe(canvas.parentElement!)
     this.resize()
   }
@@ -64,15 +64,19 @@ export class Stage {
   }
 
   render(dt = 0) {
-    if (this.composer) { this.lens!.uniforms.uBlur.value = this.blur * 0.09; this.composer.render(dt) } else this.renderer.render(this.scene, this.camera)
+    this.draw(dt)
     this.adapt(dt)
+  }
+  /** Resizing wipes the canvas, so whoever resizes must draw again before the browser shows it. */
+  private draw(dt: number) {
+    if (this.composer) { this.lens!.uniforms.uBlur.value = this.blur * 0.09; this.composer.render(dt) } else this.renderer.render(this.scene, this.camera)
   }
 
   /** When frames stay slower than about 42 fps for a while, draw fewer pixels instead of dropping frames. */
   private adapt(dt: number) {
     if (dt <= 0 || dt > 0.25) return
     this.slow = this.slow * 0.97 + (dt > 0.024 ? 0.03 : 0)
-    if (this.slow > 0.75 && this.scale > 0.55) { this.scale *= 0.85; this.slow = 0; this.resize() }
+    if (this.slow > 0.75 && this.scale > 0.55) { this.scale *= 0.85; this.slow = 0; this.resize(); this.draw(0) }
   }
 
   dispose() {
