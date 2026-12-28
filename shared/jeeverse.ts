@@ -46,6 +46,7 @@ export const levelAt = (xp: number) => {
 }
 
 export const PAINTS = [
+  { id: 'sky', name: 'Sky', color: '#2f8fd0', level: 1 },
   { id: 'carmine', name: 'Carmine', color: '#b3100c', level: 1 },
   { id: 'marigold', name: 'Marigold', color: '#e88a00', level: 2 },
   { id: 'lagoon', name: 'Lagoon', color: '#007a78', level: 3 },

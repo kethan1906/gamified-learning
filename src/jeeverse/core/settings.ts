@@ -1,8 +1,10 @@
 import { Store } from './store'
 
 export type Tier = 'low' | 'medium' | 'high'
-export interface Settings { quality: 'auto' | Tier; music: number; sfx: number; steering: number; paint: string }
-export const settings = new Store<Settings>({ quality: 'auto', music: 0.35, sfx: 0.8, steering: 1, paint: 'carmine' }, 'jeeverse-settings')
+export interface Settings { quality: 'auto' | Tier; music: number; sfx: number; steering: number; paint: string; car: number }
+export const settings = new Store<Settings>({ quality: 'auto', music: 0.35, sfx: 0.8, steering: 1, paint: 'sky', car: 1 }, 'jeeverse-settings')
+// The coupe arrived in sky blue: show it once to players whose saved paint is from the car before it.
+if (settings.get().car < 2) settings.set((s) => ({ ...s, car: 2, paint: 'sky' }))
 
 export const isTouch = () => matchMedia('(pointer: coarse)').matches
 

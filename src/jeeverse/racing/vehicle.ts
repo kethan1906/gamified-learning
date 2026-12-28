@@ -8,7 +8,7 @@ import { puffTexture } from '../core/textures'
 import type { CarState } from '../sim/car'
 import { damp } from '../sim/math'
 
-const WHEELS: [number, number, number][] = [[0.976, 0.384, 1.486], [-0.976, 0.384, 1.486], [0.982, 0.384, -1.314], [-0.982, 0.384, -1.314]]
+const WHEELS: [number, number, number][] = [[0.8, 0.36, 1.42], [-0.8, 0.36, 1.42], [0.83, 0.36, -1.34], [-0.83, 0.36, -1.34]]
 export const paintColor = (id: string) => (PAINTS.find((p) => p.id === id) ?? PAINTS[0]).color
 
 /** Traffic and holograms are baked to two meshes, painted and not, so that a full road stays cheap to draw. */
@@ -103,10 +103,6 @@ export class Vehicle {
       this.wheels.push({ steer, spin, front: i < 2 })
     })
     if (!ghost) {
-      // A light bar across the tail, so that braking reads from the chase camera.
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.035, 0.05), this.brakes)
-      bar.position.set(0, 0.79, -1.93)
-      this.chassis.add(bar)
       const shade = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 6), new THREE.MeshBasicMaterial({ map: puffTexture(), color: '#000', transparent: true, opacity: 0.75, depthWrite: false }))
       shade.rotation.x = -Math.PI / 2
       shade.position.y = 0.03
@@ -126,7 +122,7 @@ export class Vehicle {
     this.roll = damp(this.roll, car.yaw * car.v * 0.0055, 7, dt)
     this.chassis.rotation.set(this.pitch, 0, -this.roll)
     this.chassis.position.y = Math.sin(car.x * 1.7 + car.z * 2.3) * 0.004 * Math.min(1, car.v / 15)
-    this.spin += (car.v / 0.384) * dt
+    this.spin += (car.v / 0.36) * dt
     for (const w of this.wheels) { w.spin.rotation.x = this.spin; if (w.front) w.steer.rotation.y = -car.steer * 1.1 }
     this.brakes.emissiveIntensity = damp(this.brakes.emissiveIntensity, braking ? 5 : 0.4, 20, dt)
   }
