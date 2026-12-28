@@ -1,32 +1,28 @@
-import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import type { GameId } from '../../shared/types'
-import ReactionTest from '../components/games/ReactionTest'
-import Sudoku from '../components/games/Sudoku'
-import TicTacToe from '../components/games/TicTacToe'
-import { PageHeader, Panel } from '../components/ui'
-import { api } from '../lib/api'
-
-const GAMES: { id: GameId; name: string; how: string }[] = [
-  { id: 'tic-tac-toe', name: 'Tic-tac-toe', how: 'Three in a row wins. On hard the computer never loses, so a draw is a good result.' },
-  { id: 'reaction', name: 'Reaction test', how: 'Press as soon as the panel turns bright green.' },
-  { id: 'sudoku', name: 'Sudoku', how: 'Fill every row, column and box with 1 to 9. Clashes turn red.' },
-]
+/** Learn Through Games: exam, subject, unit, topic, game. Open to guests. */
+import { Link } from 'react-router-dom'
+import { gameById, LIVE } from '../../shared/games'
+import { SUBJECT_NAMES, topicById } from '../../shared/syllabus'
+import Syllabus from '../components/Syllabus'
+import { PageHeader } from '../components/ui'
+import { useStudy } from '../hooks/useStudy'
+import { useStore } from '../jeeverse/core/store'
+import { cover } from '../topic/covers'
+import { guest, guestGames } from '../topic/progress'
 
 export default function GamesPage() {
-  const [active, setActive] = useState<GameId>('tic-tac-toe')
-  const { data } = useQuery({ queryKey: ['games'], queryFn: api.games })
-  const game = GAMES.find((g) => g.id === active)!
+  const s = useStudy(), local = useStore(guest).best, done = s.user ? s.learning?.games : guestGames(local), hidden = s.learning?.hidden ?? []
+  // One tile per game, also when a game teaches several topics.
+  const games = [...new Map(Object.entries(LIVE).filter(([topic, g]) => { const { unit } = topicById.get(topic)!; return unit.subject === s.subject && unit.exams.includes(s.exam) && !hidden.includes(g.id) }).map(([topic, g]) => [g.id, { topic, g }])).values()]
   return (
     <>
-      <PageHeader title="Break games" intro="A short break between quizzes. Games save your records but do not give XP." />
-      <div className="flex flex-wrap gap-2">{GAMES.map((g) => <button key={g.id} type="button" className="toggle" aria-pressed={active === g.id} onClick={() => setActive(g.id)}>{g.name}</button>)}</div>
-      <Panel title={game.name} className="mx-auto w-full max-w-2xl">
-        <p className="mb-5">{game.how}</p>
-        {active === 'tic-tac-toe' && <TicTacToe stats={data?.ticTacToe} />}
-        {active === 'reaction' && <ReactionTest stats={data?.reaction} />}
-        {active === 'sudoku' && <Sudoku stats={data?.sudoku} />}
-      </Panel>
+      <PageHeader title="Learn through games" intro="Every game is built around one idea from the syllabus. Work it out, play it, and see why it happened."><Link to="/multiplayer" className="btn btn-primary">Play with friends</Link></PageHeader>
+      <section aria-label={`${SUBJECT_NAMES[s.subject]} games`} className="tiles">
+        {games.map(({ topic, g }) => {
+          const total = gameById.get(g.id)?.levels.length, solved = Object.values(done?.find((d) => d.game === g.id)?.levels ?? {}).filter((l) => l.solved).length
+          return <Link key={g.id} to={g.to} className={`tile ${s.subject}`}><img src={cover(g.id)} alt="" loading="lazy" width="640" height="400" /><span className="tile-text"><strong>{g.name}</strong><span>{topicById.get(topic)!.topic.name}</span>{total && <span className="pips" aria-label={`${solved} of ${total} levels solved`}>{Array.from({ length: total }, (_, i) => <i key={i} className={i < solved ? 'on' : ''} />)}</span>}</span></Link>
+        })}
+      </section>
+      <Syllabus exam={s.exam} onExam={s.setExam} subject={s.subject} onSubject={s.setSubject} learning={s.learning} />
     </>
   )
 }

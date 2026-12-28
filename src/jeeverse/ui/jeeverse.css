@@ -161,6 +161,9 @@
   .jv .lobby header { gap: 6px; }
   .jv .lobby header .alt { width: 44px; padding: 0 !important; font-size: 0 !important; background: var(--panel); gap: 0; }
   .jv .lobby header .icon { width: 40px; }
+  .jv .lobby header .icon[aria-label=History] { display: none; }      /* the name opens it too */
+  .jv .lobby header .alt { flex: none; width: 40px; min-height: 40px !important; }
+  .jv .lobby .who > span:last-child { width: 118px !important; }
   .jv .sheet > header { flex-wrap: wrap; row-gap: 0; }
   .jv .sheet > header [role=tablist] { width: 100%; }
 }

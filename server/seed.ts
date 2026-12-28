@@ -1,5 +1,5 @@
 /** Demo accounts with real quiz attempts, made by playing quizzes through the same service the API uses. */
-import { hashPassword } from './auth'
+import { friendCode, hashPassword } from './auth'
 import { config } from './config'
 import { getQuiz } from './content'
 import { Db } from './db'
@@ -18,23 +18,24 @@ const PLAYERS: [string, string, [number, [string, number][]][]][] = [
   ['john@jeeverse.dev', 'John (demo)', [[1, [['chemical-bonding', 3]]]]],
 ]
 
-const db = new Db(config.databasePath)
+const db = await Db.open(config.databaseUrl)
 const passwordHash = await hashPassword(DEMO.password)
 
 for (const [email, name, days] of PLAYERS) {
-  db.run('DELETE FROM users WHERE email = ?', email)
-  const userId = Number(db.run('INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, ?)', name, email, passwordHash, new Date(Date.now() - 10 * DAY).toISOString()).lastInsertRowid)
+  await db.run('DELETE FROM users WHERE email = ?', email)
+  const userId = await db.insert('INSERT INTO users (name, email, password_hash, friend_code, created_at) VALUES (?, ?, ?, ?, ?)', name, email, passwordHash, friendCode(), new Date(Date.now() - 10 * DAY).toISOString())
   for (const [daysAgo, quizzes] of days) {
     const service = createQuizService(db, () => new Date(Date.now() - daysAgo * DAY))
     for (const [quizId, wrong] of quizzes) {
-      const { id } = service.start(userId, quizId, 'UTC')
-      getQuiz(quizId)!.questions.forEach((q, i, all) => {
+      const { id } = await service.start(userId, quizId, 'UTC')
+      const all = getQuiz(quizId)!.questions
+      for (const [i, q] of all.entries()) {
         // The mistakes go on the last, hardest questions.
         const choice = i >= all.length - wrong ? (q.correctIndex + 1) % q.options.length : q.correctIndex
-        service.answer(userId, id, q.id, choice, 'UTC')
-      })
+        await service.answer(userId, id, q.id, choice, 'UTC')
+      }
     }
   }
 }
-db.close()
+await db.close()
 console.log(`Demo data ready. Sign in with ${DEMO.email} / ${DEMO.password}`)

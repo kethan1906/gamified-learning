@@ -1,126 +1,115 @@
-/** SQLite connection and schema, using the driver built into Node. */
+/**
+ * Storage. One small async interface over two engines:
+ *   - PostgreSQL when DATABASE_URL is set. Use this in production: data survives restarts and deploys.
+ *   - SQLite (built into Node) otherwise. Nothing to install, for development and tests.
+ * SQL is written with ? placeholders and only uses what both engines understand.
+ */
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
+import { DatabaseSync } from 'node:sqlite'
+import pg from 'pg'
+import { MIGRATIONS } from './migrations'
 
-const SCHEMA = `
-CREATE TABLE IF NOT EXISTS users (
-  id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL,
-  email TEXT NOT NULL UNIQUE,
-  password_hash TEXT NOT NULL,
-  on_leaderboard INTEGER NOT NULL DEFAULT 1,
-  created_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS sessions (
-  token_hash TEXT PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  expires_at TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS attempts (
-  id INTEGER PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  quiz_id TEXT NOT NULL,
-  kind TEXT NOT NULL CHECK (kind IN ('chapter', 'paper', 'daily')),
-  total INTEGER NOT NULL,
-  score INTEGER,
-  xp INTEGER,
-  day TEXT,               -- the user's local date on completion, used for streaks
-  started_at TEXT NOT NULL,
-  completed_at TEXT
-);
-CREATE INDEX IF NOT EXISTS attempts_by_user ON attempts(user_id, completed_at);
-CREATE TABLE IF NOT EXISTS answers (
-  attempt_id INTEGER NOT NULL REFERENCES attempts(id) ON DELETE CASCADE,
-  question_id TEXT NOT NULL,
-  choice INTEGER NOT NULL,
-  correct INTEGER NOT NULL,
-  xp INTEGER NOT NULL,
-  PRIMARY KEY (attempt_id, question_id)
-);
-CREATE TABLE IF NOT EXISTS mastered (  -- questions answered correctly at least once; each pays XP only once
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  question_id TEXT NOT NULL,
-  PRIMARY KEY (user_id, question_id)
-);
-CREATE TABLE IF NOT EXISTS badges (
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  badge_id TEXT NOT NULL,
-  earned_at TEXT NOT NULL,
-  PRIMARY KEY (user_id, badge_id)
-);
-CREATE TABLE IF NOT EXISTS notifications (
-  id INTEGER PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  title TEXT NOT NULL,
-  message TEXT NOT NULL,
-  link TEXT,
-  read INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS notifications_by_user ON notifications(user_id, id);
-CREATE TABLE IF NOT EXISTS game_results (
-  id INTEGER PRIMARY KEY,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  game TEXT NOT NULL CHECK (game IN ('tic-tac-toe', 'reaction', 'sudoku')),
-  value INTEGER NOT NULL,  -- tic-tac-toe: 1 win, 0 draw, -1 loss; reaction: milliseconds; sudoku: seconds
-  created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS games_by_user ON game_results(user_id, game);
-CREATE TABLE IF NOT EXISTS mission_runs (  -- JEEVERSE: one row per finished mission; the id is made on the device
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  id TEXT NOT NULL,
-  mission TEXT NOT NULL,
-  score INTEGER NOT NULL,
-  time REAL NOT NULL,     -- seconds of play that counted
-  day TEXT NOT NULL,      -- the player's local date
-  at TEXT NOT NULL,
-  PRIMARY KEY (user_id, id)
-);
-CREATE TABLE IF NOT EXISTS mission_questions (  -- JEEVERSE: concept questions solved at least once
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  question TEXT NOT NULL,
-  day TEXT NOT NULL,
-  PRIMARY KEY (user_id, question)
-);
-`
+export type Param = string | number | null
+interface Connection { query: (sql: string, params: Param[]) => Promise<{ rows: unknown[]; changes: number }>; script: (sql: string) => Promise<void> }
+interface Engine extends Connection { lock: (key: number) => Promise<void>; begin: <T>(work: (c: Connection) => Promise<T>) => Promise<T>; close: () => Promise<void> }
+
+const sqlite = (file: string): Engine => {
+  if (file !== ':memory:') mkdirSync(path.dirname(path.resolve(file)), { recursive: true })
+  const raw = new DatabaseSync(file)
+  raw.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
+  // There is one connection, so while a transaction is open everybody else waits in line.
+  let line: Promise<unknown> = Promise.resolve()
+  const queue = <T>(work: () => Promise<T> | T): Promise<T> => { const turn = line.then(work); line = turn.catch(() => {}); return turn }
+  const direct: Connection = {
+    query: async (sql, params) => {
+      const statement = raw.prepare(sql)
+      if (/^\s*(SELECT|WITH)|RETURNING/i.test(sql)) return { rows: statement.all(...params), changes: 0 }
+      return { rows: [], changes: Number(statement.run(...params).changes) }
+    },
+    script: async (sql) => raw.exec(sql),
+  }
+  return {
+    query: (sql, params) => queue(() => direct.query(sql, params)),
+    script: (sql) => queue(() => direct.script(sql)),
+    lock: async () => {},
+    begin: (work) => queue(async () => {
+      raw.exec('BEGIN IMMEDIATE')
+      try { const result = await work(direct); raw.exec('COMMIT'); return result } catch (error) { raw.exec('ROLLBACK'); throw error }
+    }),
+    close: async () => { await line; raw.close() },
+  }
+}
+
+const numbered = (sql: string) => { let n = 0; return sql.replace(/\?/g, () => `$${++n}`) }
+const postgres = (url: string): Engine => {
+  pg.types.setTypeParser(20, Number)      // COUNT and SUM of integers
+  pg.types.setTypeParser(1700, Number)    // SUM and AVG of numerics
+  const local = /@(localhost|127\.0\.0\.1)|host=\//.test(url)
+  const pool = new pg.Pool({ connectionString: url, max: 8, connectionTimeoutMillis: 15_000, keepAlive: true, ssl: local || /sslmode=/.test(url) ? undefined : { rejectUnauthorized: true } })
+  pool.on('error', (error) => console.error('Idle database connection failed:', error.message))
+  const over = (client: pg.Pool | pg.PoolClient): Connection => ({
+    query: async (sql, params) => { const r = await client.query(numbered(sql), params); return { rows: r.rows, changes: r.rowCount ?? 0 } },
+    script: async (sql) => { await client.query(sql.replace(/id INTEGER PRIMARY KEY/g, 'id INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY').replace(/\bREAL\b/g, 'DOUBLE PRECISION')) },
+  })
+  return {
+    ...over(pool),
+    lock: async (key) => { await active.getStore()!.query('SELECT pg_advisory_xact_lock(?)', [key]) },
+    begin: async (work) => {
+      const client = await pool.connect()
+      // The pool only listens while a connection is idle. Without this, a line that drops mid-transaction ends the process.
+      let broken: Error | undefined
+      const drop = (error: Error) => { broken = error }
+      client.on('error', drop)
+      try {
+        await client.query('BEGIN')
+        const result = await work(over(client))
+        await client.query('COMMIT')
+        return result
+      } catch (error) { await client.query('ROLLBACK').catch((e: Error) => { broken ??= e }); throw error } finally { client.off('error', drop); client.release(broken) }
+    },
+    close: () => pool.end(),
+  }
+}
+
+/** The open transaction of the current request, so that helpers join it without being handed a connection. */
+const active = new AsyncLocalStorage<Connection>()
 
 export class Db {
-  private readonly raw: DatabaseSync
+  private constructor(private readonly engine: Engine, readonly kind: 'sqlite' | 'postgres') {}
 
-  constructor(file: string) {
-    if (file !== ':memory:') mkdirSync(path.dirname(path.resolve(file)), { recursive: true })
-    this.raw = new DatabaseSync(file)
-    this.raw.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;')
-    this.raw.exec(SCHEMA)
+  static async open(target: string) {
+    const remote = /^postgres(ql)?:/.test(target)
+    const db = new Db(remote ? postgres(target) : sqlite(target), remote ? 'postgres' : 'sqlite')
+    await db.migrate()
+    return db
   }
 
-  all<T>(sql: string, ...params: SQLInputValue[]): T[] {
-    return this.raw.prepare(sql).all(...params) as T[]
+  private async migrate() {
+    await this.engine.script('CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)')
+    await this.transaction(async () => {
+      await this.lock(7_341_001)          // two servers starting together must not both migrate
+      const done = (await this.get<{ v: number | null }>('SELECT MAX(version) AS v FROM schema_version'))?.v ?? 0
+      for (const [i, script] of MIGRATIONS.entries()) {
+        if (i < done) continue
+        await active.getStore()!.script(script)
+        await this.run('INSERT INTO schema_version (version, applied_at) VALUES (?, ?)', i + 1, new Date().toISOString())
+      }
+    })
   }
 
-  get<T>(sql: string, ...params: SQLInputValue[]): T | undefined {
-    return this.raw.prepare(sql).get(...params) as T | undefined
-  }
+  private get now(): Connection { return active.getStore() ?? this.engine }
+  async all<T>(sql: string, ...params: Param[]) { return (await this.now.query(sql, params)).rows as T[] }
+  async get<T>(sql: string, ...params: Param[]) { return (await this.now.query(sql, params)).rows[0] as T | undefined }
+  /** Returns how many rows changed. */
+  async run(sql: string, ...params: Param[]) { return (await this.now.query(sql, params)).changes }
+  /** An INSERT that ends in RETURNING id. */
+  async insert(sql: string, ...params: Param[]) { return (await this.get<{ id: number }>(`${sql} RETURNING id`, ...params))!.id }
 
-  run(sql: string, ...params: SQLInputValue[]) {
-    return this.raw.prepare(sql).run(...params)
-  }
-
-  /** Run `work` atomically: everything is saved, or nothing is. */
-  transaction<T>(work: () => T): T {
-    this.raw.exec('BEGIN IMMEDIATE')
-    try {
-      const result = work()
-      this.raw.exec('COMMIT')
-      return result
-    } catch (error) {
-      this.raw.exec('ROLLBACK')
-      throw error
-    }
-  }
-
-  close() {
-    this.raw.close()
-  }
+  /** Run `work` atomically: everything is saved, or nothing is. A transaction inside a transaction joins it. */
+  transaction<T>(work: () => Promise<T>): Promise<T> { return active.getStore() ? work() : this.engine.begin((c) => active.run(c, work)) }
+  /** Inside a transaction: make other transactions with the same key wait. Used to pay one user one reward at a time. */
+  lock(key: number) { return this.engine.lock(key) }
+  close() { return this.engine.close() }
 }

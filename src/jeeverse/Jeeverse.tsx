@@ -19,7 +19,7 @@ import { Visual } from './ui/visuals'
 type Screen =
   | { at: 'lobby' } | { at: 'missions' } | { at: 'awards' } | { at: 'settings' } | { at: 'history' }
   | { at: 'brief'; mission: MissionId } | { at: 'play'; mission: MissionId; setup: number[]; take: number } | { at: 'results'; mission: MissionId; setup: number[]; result: Result; reward: Reward }
-export interface JeeverseProps { user?: { id: number; name: string } | null; links?: React.ReactNode; signIn?: string }
+export interface JeeverseProps { user?: { id: number; name: string } | null; links?: React.ReactNode; signIn?: string; more?: React.ReactNode }
 
 const STORY: Record<GameKey, string> = {
   velocity: 'Hold a velocity to the metre per second, then prove that the long road and the short road have the same displacement.',
@@ -27,7 +27,6 @@ const STORY: Record<GameKey, string> = {
   river: 'The river pushes. You steer. Every crossing is a sum of two arrows.',
   lab: 'Real quantities, real stoichiometry. Pour, titrate, precipitate, and build a cold pack that works.',
 }
-const SOON = ['Projectile motion', 'Laws of motion', 'Electrochemistry']
 
 const goFullscreen = async () => {
   if (!isTouch()) return
@@ -56,7 +55,7 @@ function Backdrop({ game, view }: { game: GameKey; view: React.MutableRefObject<
   return <div ref={host} style={{ position: 'absolute', inset: 0, touchAction: 'none' }} onPointerDown={(e) => { drag.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId) }} onPointerMove={(e) => { if (e.buttons) { view.current?.spin(e.clientX - drag.current); drag.current = e.clientX } }}>{dead && <p style={{ padding: 90 }}>This device cannot start WebGL 2, which the 3D games need. Lessons and questions still work.</p>}</div>
 }
 
-function Lobby({ game, setGame, go, user, links, signIn }: { game: GameKey; setGame: (g: GameKey) => void; go: (s: Screen) => void } & JeeverseProps) {
+function Lobby({ game, setGame, go, user, links, signIn, more }: { game: GameKey; setGame: (g: GameKey) => void; go: (s: Screen) => void } & JeeverseProps) {
   const p = useProgress(), save = useSave(), current = GAMES.find((g) => g.id === game)!, paint = useStore(settings).paint
   const upNext = current.missions.find((m) => p.unlocked[m] && !p.best[m]?.medal) ?? current.missions[0]
   return (
@@ -87,7 +86,7 @@ function Lobby({ game, setGame, go, user, links, signIn }: { game: GameKey; setG
       </aside>
       <nav className="worlds" aria-label="Game worlds">
         {GAMES.map((g) => <button key={g.id} type="button" className="world" aria-pressed={g.id === game} onClick={() => { wakeAudio(); sound('tap'); setGame(g.id) }}><small>{g.world === 'physics' ? 'Physics world' : 'Chemistry world'}</small><strong>{g.name}</strong><span className="pips">{g.missions.map((m) => <MedalIcon key={m} medal={p.best[m]?.medal ?? null} size={21} />)}</span></button>)}
-        <div className="world" style={{ opacity: 0.6 }}><small><Lock size={12} aria-hidden /> Coming later</small><span style={{ fontSize: 14 }}>{SOON.join(', ')}</span></div>
+        {more}
       </nav>
     </div>
   )
@@ -143,9 +142,9 @@ function Past({ onBack }: { onBack: () => void }) {
   return <div className="sheet solid"><Head title="History" onBack={onBack}><span className="dim num">{runs.length} runs</span></Head><div className="scroll">{runs.length ? <div className="missions">{[...runs].reverse().slice(0, 60).map((r) => <div key={r.id} className="mission"><MedalIcon medal={r.score >= 85 ? 'gold' : r.score >= 70 ? 'silver' : r.score >= 50 ? 'bronze' : null} size={36} /><span><strong>{MISSIONS[r.mission].title}</strong><span className="dim num">{new Date(r.at).toLocaleString()}</span></span><span className="num" style={{ textAlign: 'right' }}><b style={{ fontSize: 22 }}>{r.score}</b><br /><span className="dim">{r.time.toFixed(1)} s</span></span></div>)}</div> : <p>No runs yet. Your finished missions will be listed here.</p>}</div></div>
 }
 
-export default function Jeeverse({ user, links, signIn }: JeeverseProps) {
+export default function Jeeverse({ user, links, signIn, more }: JeeverseProps) {
   const [screen, setScreen] = useState<Screen>({ at: 'lobby' })
-  const [game, setGame] = useState<GameKey>('velocity')
+  const [game, setGame] = useState<GameKey>(() => GAMES.find((g) => g.id === new URLSearchParams(location.search).get('game'))?.id ?? 'velocity')
   const room = useRef<Showroom | null>(null)
   const known = user === undefined ? undefined : user?.id ?? null, name = user?.name
   useEffect(() => { if (known !== undefined) void connect(known === null ? null : { id: known, name: name! }) }, [known, name])
@@ -167,7 +166,7 @@ export default function Jeeverse({ user, links, signIn }: JeeverseProps) {
   return (
     <div className="jv" style={{ '--night': WORLD_COLORS[game] } as React.CSSProperties}>
       {menu && <Backdrop game={game} view={room} />}
-      {screen.at === 'lobby' && <Lobby game={game} setGame={setGame} go={go} user={user} links={links} signIn={signIn} />}
+      {screen.at === 'lobby' && <Lobby game={game} setGame={setGame} go={go} user={user} links={links} signIn={signIn} more={more} />}
       {screen.at === 'missions' && <Missions game={game} go={go} />}
       {screen.at === 'awards' && <Awards onBack={() => go({ at: 'lobby' })} />}
       {screen.at === 'history' && <Past onBack={() => go({ at: 'lobby' })} />}

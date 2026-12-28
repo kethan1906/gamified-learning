@@ -1,19 +1,27 @@
 /** The HTTP API, and in production the built client. */
+import { timingSafeEqual } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import express, { type Request } from 'express'
+import express, { type Request, type Response } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import helmet from 'helmet'
 import { z } from 'zod'
 import { MISSION_IDS, type Run, type Save, type Solved } from '../shared/jeeverse'
-import { levelFor } from '../shared/progression'
+import { DAILY_GOALS, levelFor } from '../shared/progression'
+import { unitById } from '../shared/syllabus'
 import type { GameStats, Leaderboard, Me, Notification } from '../shared/types'
-import { createAuth, toUser } from './auth'
-import { CHAPTERS, papers, SUBJECTS } from './content'
+import { adminRoutes } from './admin'
+import { createAuth, toUser, type UserRow } from './auth'
+import { CHAPTERS, papers as neetPapers, SUBJECTS } from './content'
 import { validTimeZone } from './days'
 import type { Db } from './db'
 import { errorHandler, HttpError, numericId, parse } from './http'
+import { createDoubts, type AiConfig } from './doubts'
+import { createLearning } from './learn'
+import { createPapers, type PaperRequest } from './papers'
+import { createPeople } from './people'
 import { createQuizService } from './quizService'
+import { createRewards } from './rewards'
 
 const LEADERBOARD_SIZE = 20
 
@@ -29,6 +37,7 @@ const gameResult = z.discriminatedUnion('game', [
   z.object({ game: z.literal('sudoku'), value: z.int().min(20).max(86_400) }),
 ], { error: 'That is not a valid game result.' })
 
+const exam = z.enum(['jee', 'neet'])
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 /** A device sends what it has; anything already stored is ignored. */
 const missionSave = z.object({
@@ -36,152 +45,234 @@ const missionSave = z.object({
   solved: z.array(z.object({ question: z.string().regex(/^[a-z]+\d-q\d$/), day })).max(80),
 })
 
-interface AppOptions { secureCookie?: boolean; trustProxy?: number; rateLimits?: boolean; clientDir?: string; now?: () => Date }
+interface AppOptions { secureCookie?: boolean; trustProxy?: number; rateLimits?: boolean; clientDir?: string; now?: () => Date; adminToken?: string; ai?: AiConfig; fetcher?: typeof fetch; online?: (userId: number) => boolean; signOut?: (userId: number) => void }
 
-export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits = true, clientDir, now }: AppOptions = {}) => {
+export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits = true, clientDir, now = () => new Date(), adminToken, ai, fetcher, online = () => false, signOut = () => {} }: AppOptions = {}) => {
   const app = express()
   const auth = createAuth(db, secureCookie)
   const quizzes = createQuizService(db, now)
+  const rewards = createRewards(db, now)
+  const learn = createLearning(db, quizzes, rewards, now)
+  const papers = createPapers(db, quizzes, rewards, now)
+  const people = createPeople(db, quizzes, rewards, now, online)
+  const doubts = createDoubts(learn, ai, fetcher)
   const zone = (req: Request) => validTimeZone(req.get('X-Time-Zone'))
   const limit = (max: number) => rateLimit({ windowMs: 15 * 60_000, limit: max, skip: () => !rateLimits, message: { error: 'Too many requests. Try again in a few minutes.' } })
 
   if (trustProxy) app.set('trust proxy', trustProxy)
   // The CSP would force https for assets even on plain-http local runs without this override.
   // blob: is how the 3D loader hands model textures to the browser.
-  app.use(helmet({ contentSecurityPolicy: { directives: { 'upgrade-insecure-requests': null, 'img-src': ["'self'", 'data:', 'blob:'], 'connect-src': ["'self'", 'blob:', 'data:'] } }, strictTransportSecurity: secureCookie }))
+  app.use(helmet({ contentSecurityPolicy: { directives: { 'upgrade-insecure-requests': null, 'img-src': ["'self'", 'data:', 'blob:'], 'connect-src': ["'self'", 'ws:', 'wss:', 'blob:', 'data:'], 'frame-src': ['https://www.youtube-nocookie.com'] } }, strictTransportSecurity: secureCookie }))
 
   const api = express.Router()
-  app.use('/api', limit(1000), express.json({ limit: '20kb' }), api)
+  app.use('/api', limit(3000), express.json({ limit: '400kb' }), api)
 
+  // The host calls this every few seconds, so it leaves the database alone: a sleeping free database should stay asleep.
   api.get('/health', (_req, res) => void res.json({ status: 'ok' }))
+  /** Whether the database answers, and whether accounts will outlive a restart. For people and monitors, not for the host. */
+  let checked = 0, works = false
+  api.get('/ready', async (_req, res) => {
+    if (Date.now() - checked > 10_000) { checked = Date.now(); works = await db.get('SELECT 1 AS n').then(() => true, (error) => { console.error('The database does not answer:', error); return false }) }
+    res.status(works ? 200 : 503).json({ database: db.kind, works })
+  })
 
-  const me = (userId: number, req: Request): Me => ({
-    user: toUser(db.get('SELECT * FROM users WHERE id = ?', userId)!), stats: quizzes.stats(userId, zone(req)),
+  const me = async (userId: number, req: Request): Promise<Me> => ({
+    user: toUser((await db.get<UserRow>('SELECT * FROM users WHERE id = ?', userId))!), stats: await quizzes.stats(userId, zone(req)),
   })
 
   api.post('/auth/register', limit(20), async (req, res) => {
-    const body = parse(z.object({ name, email, password: newPassword }), req.body)
-    const id = await auth.register(body.name, body.email, body.password)
-    auth.startSession(res, id)
-    res.status(201).json(me(id, req))
+    const body = parse(z.object({ name, email, password: newPassword, role: z.enum(['student', 'teacher']).default('student'), exam: exam.default('jee') }), req.body)
+    const id = await auth.register(body.name, body.email, body.password, body.role, body.exam)
+    await auth.startSession(res, id)
+    res.status(201).json(await me(id, req))
   })
   api.post('/auth/login', limit(20), async (req, res) => {
     const body = parse(z.object({ email, password: anyPassword }), req.body)
     const id = await auth.login(body.email, body.password)
-    auth.startSession(res, id)
-    res.json(me(id, req))
+    await auth.startSession(res, id)
+    res.json(await me(id, req))
   })
-  api.post('/auth/logout', (req, res) => {
-    auth.endSession(req, res)
+  api.post('/auth/logout', async (req, res) => {
+    const user = await auth.findUser(req)
+    await auth.endSession(req, res)
+    if (user) signOut(user.id)
     res.sendStatus(204)
   })
 
   /** Who is signed in, or null. Never a 401, so the client can ask before anyone has signed in. */
-  api.get('/session', (req, res) => {
-    const user = auth.findUser(req)
-    res.json(user ? me(user.id, req) : null)
+  api.get('/session', async (req, res) => {
+    const user = await auth.findUser(req)
+    res.json(user ? await me(user.id, req) : null)
   })
 
   // Everything below needs a signed-in user.
   api.use(auth.requireUser)
 
-  api.patch('/me', (req, res) => {
+  api.patch('/me', async (req, res) => {
     const { user } = res.locals
-    const body = parse(z.object({ name: name.optional(), onLeaderboard: z.boolean().optional() }), req.body)
-    db.run('UPDATE users SET name = ?, on_leaderboard = ? WHERE id = ?', body.name ?? user.name, Number(body.onLeaderboard ?? user.on_leaderboard === 1), user.id)
-    res.json(me(user.id, req))
+    const body = parse(z.object({ name: name.optional(), onLeaderboard: z.boolean().optional(), exam: exam.optional(), dailyGoal: z.int().refine((n) => (DAILY_GOALS as readonly number[]).includes(n), 'Choose one of the goals.').optional() }), req.body)
+    await db.run('UPDATE users SET name = ?, on_leaderboard = ?, exam = ?, daily_goal = ? WHERE id = ?', body.name ?? user.name, Number(body.onLeaderboard ?? user.on_leaderboard === 1), body.exam ?? user.exam, body.dailyGoal ?? user.daily_goal, user.id)
+    res.json(await me(user.id, req))
   })
   api.put('/me/password', limit(20), async (req, res) => {
     const body = parse(z.object({ current: anyPassword, next: newPassword }), req.body)
     await auth.changePassword(req, res.locals.user, body.current, body.next)
+    signOut(res.locals.user.id)
     res.sendStatus(204)
   })
-  api.delete('/me/progress', (_req, res) => {
-    quizzes.reset(res.locals.user.id)
+  api.delete('/me/progress', async (_req, res) => {
+    await quizzes.reset(res.locals.user.id)
     res.sendStatus(204)
   })
-  api.get('/me/progress', (_req, res) => void res.json(quizzes.progress(res.locals.user.id)))
+  api.get('/me/progress', async (_req, res) => void res.json(await quizzes.progress(res.locals.user.id)))
 
-  api.get('/subjects', (_req, res) => {
-    const best = quizzes.bestScores(res.locals.user.id)
+  api.get('/subjects', async (_req, res) => {
+    const best = await quizzes.bestScores(res.locals.user.id)
     const summary = (id: string, title: string, questions: number) => ({ id, title, questions, bestScore: best.get(id) ?? null })
     res.json([
       ...SUBJECTS.map((s) => ({
         id: s.id, name: s.name, blurb: s.blurb, kind: 'chapter', chapters: s.chapters.map((c) => summary(c.id, c.title, c.questions.length)),
       })),
-      { id: 'neet', name: 'NEET', blurb: 'Mixed papers in physics, chemistry and biology.', kind: 'paper', chapters: papers.map((p) => summary(p.id, p.title, p.questions.length)) },
+      { id: 'neet', name: 'NEET', blurb: 'Mixed papers in physics, chemistry and biology.', kind: 'paper', chapters: neetPapers.map((p) => summary(p.id, p.title, p.questions.length)) },
     ])
   })
-  api.get('/chapters/:id', (req, res) => {
+  api.get('/chapters/:id', async (req, res) => {
     const chapter = CHAPTERS.find((c) => c.source.id === req.params.id)
     if (!chapter) throw new HttpError(404, 'Chapter not found.')
     const { source, subject } = chapter
     res.json({
-      id: source.id, title: source.title, questions: source.questions.length, bestScore: quizzes.bestScores(res.locals.user.id).get(source.id) ?? null,
+      id: source.id, title: source.title, questions: source.questions.length, bestScore: (await quizzes.bestScores(res.locals.user.id)).get(source.id) ?? null,
       subjectId: subject.id, subjectName: subject.name, notes: source.notes, formulas: source.formulas,
     })
   })
 
-  api.post('/quizzes/:id/attempts', (req, res) => void res.json(quizzes.start(res.locals.user.id, req.params.id, zone(req))))
-  api.post('/attempts/:id/answers', (req, res) => {
+  api.post('/quizzes/:id/attempts', async (req, res) => void res.json(await quizzes.start(res.locals.user.id, req.params.id, zone(req))))
+  api.post('/attempts/:id/answers', async (req, res) => {
     const body = parse(z.object({ questionId: z.string().max(60), choice: z.int().min(0) }), req.body)
-    res.json(quizzes.answer(res.locals.user.id, numericId(req.params.id), body.questionId, body.choice, zone(req)))
+    res.json(await quizzes.answer(res.locals.user.id, numericId(req.params.id), body.questionId, body.choice, zone(req)))
   })
 
-  api.get('/leaderboard', (req, res) => {
-    const { period } = parse(z.object({ period: z.enum(['all', 'week']).default('all') }), req.query)
-    const since = period === 'week' ? new Date(Date.now() - 7 * 86_400_000).toISOString() : ''
-    const rows = db.all<{ userId: number; name: string; periodXp: number; totalXp: number; rank: number }>(`
-      SELECT u.id AS userId, u.name,
-             SUM(CASE WHEN a.completed_at > ? THEN a.xp ELSE 0 END) AS periodXp,
-             SUM(a.xp) AS totalXp,
-             RANK() OVER (ORDER BY SUM(CASE WHEN a.completed_at > ? THEN a.xp ELSE 0 END) DESC) AS rank
-      FROM users u JOIN attempts a ON a.user_id = u.id AND a.completed_at IS NOT NULL
-      WHERE u.on_leaderboard = 1
-      GROUP BY u.id HAVING periodXp > 0
-      ORDER BY periodXp DESC, u.id`, since, since)
-      .map(({ totalXp, periodXp, ...r }) => ({ ...r, xp: periodXp, level: levelFor(totalXp).name, isYou: r.userId === res.locals.user.id }))
+  api.get('/leaderboard', async (req, res) => {
+    const { period, among } = parse(z.object({ period: z.enum(['all', 'week']).default('all'), among: z.enum(['everyone', 'friends']).default('everyone') }), req.query)
+    const since = period === 'week' ? new Date(now().getTime() - 7 * 86_400_000).toISOString() : '', you = res.locals.user.id
+    const totals = await db.all<{ userId: number; name: string; periodXp: number; totalXp: number }>(`
+      SELECT u.id AS "userId", u.name, SUM(CASE WHEN e.at > ? THEN e.xp ELSE 0 END) AS "periodXp", SUM(e.xp) AS "totalXp"
+      FROM users u JOIN (SELECT user_id, xp, completed_at AS at FROM attempts WHERE completed_at IS NOT NULL UNION ALL SELECT user_id, xp, at FROM xp_events) AS e ON e.user_id = u.id
+      WHERE u.on_leaderboard = 1 ${among === 'friends' ? 'AND (u.id = ? OR (EXISTS (SELECT 1 FROM friendships f WHERE f.user_id = ? AND f.friend_id = u.id) AND EXISTS (SELECT 1 FROM friendships f WHERE f.friend_id = ? AND f.user_id = u.id)))' : ''}
+      GROUP BY u.id, u.name HAVING SUM(CASE WHEN e.at > ? THEN e.xp ELSE 0 END) > 0
+      ORDER BY 3 DESC, u.id`, since, ...(among === 'friends' ? [you, you, you] : []), since)
+    const rows = totals.map(({ totalXp, periodXp, ...r }) => ({ ...r, xp: periodXp, rank: 1 + totals.filter((o) => o.periodXp > periodXp).length, level: levelFor(totalXp).name, isYou: r.userId === you }))
     res.json({ rows: rows.slice(0, LEADERBOARD_SIZE), you: rows.find((r) => r.isYou) ?? null } satisfies Leaderboard)
   })
 
-  api.get('/notifications', (_req, res) => {
-    const rows = db.all<Omit<Notification, 'read'> & { read: number }>(
-      'SELECT id, title, message, link, read, created_at AS createdAt FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 20', res.locals.user.id,
+  api.get('/notifications', async (_req, res) => {
+    const rows = await db.all<Omit<Notification, 'read'> & { read: number }>(
+      'SELECT id, title, message, link, read, created_at AS "createdAt" FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 20', res.locals.user.id,
     )
     res.json(rows.map((r) => ({ ...r, read: r.read === 1 })) satisfies Notification[])
   })
-  api.post('/notifications/read', (_req, res) => {
-    db.run('UPDATE notifications SET read = 1 WHERE user_id = ?', res.locals.user.id)
+  api.post('/notifications/read', async (_req, res) => {
+    await db.run('UPDATE notifications SET read = 1 WHERE user_id = ?', res.locals.user.id)
     res.sendStatus(204)
   })
 
-  api.get('/games', (_req, res) => {
-    const rows = db.all<{ game: string; value: number; n: number }>('SELECT game, value, COUNT(*) AS n FROM game_results WHERE user_id = ? GROUP BY game, value', res.locals.user.id)
+  api.get('/games', async (_req, res) => {
+    const rows = await db.all<{ game: string; value: number; n: number }>('SELECT game, value, COUNT(*) AS n FROM game_results WHERE user_id = ? GROUP BY game, value', res.locals.user.id)
     const of = (game: string) => rows.filter((r) => r.game === game)
     const outcomes = (value: number) => of('tic-tac-toe').find((r) => r.value === value)?.n ?? 0
     const record = (game: string) => ({ best: of(game).length ? Math.min(...of(game).map((r) => r.value)) : null, plays: of(game).reduce((sum, r) => sum + r.n, 0) })
     res.json({ ticTacToe: { wins: outcomes(1), draws: outcomes(0), losses: outcomes(-1) }, reaction: record('reaction'), sudoku: record('sudoku') } satisfies GameStats)
   })
-  api.post('/games', (req, res) => {
+  api.post('/games', async (req, res) => {
     const { game, value } = parse(gameResult, req.body)
-    db.run('INSERT INTO game_results (user_id, game, value, created_at) VALUES (?, ?, ?, ?)', res.locals.user.id, game, value, new Date().toISOString())
+    await db.run('INSERT INTO game_results (user_id, game, value, created_at) VALUES (?, ?, ?, ?)', res.locals.user.id, game, value, new Date().toISOString())
     res.sendStatus(201)
   })
 
-  const missions = (userId: number): Save => ({
-    runs: db.all<Run>('SELECT id, mission, score, time, day, at FROM mission_runs WHERE user_id = ? ORDER BY at', userId),
-    solved: db.all<Solved>('SELECT question, day FROM mission_questions WHERE user_id = ?', userId),
+  const missions = async (userId: number): Promise<Save> => ({
+    runs: await db.all<Run>('SELECT id, mission, score, time, day, at FROM mission_runs WHERE user_id = ? ORDER BY at', userId),
+    solved: await db.all<Solved>('SELECT question, day FROM mission_questions WHERE user_id = ?', userId),
   })
-  api.get('/missions', (_req, res) => void res.json(missions(res.locals.user.id)))
-  api.post('/missions', (req, res) => {
+  api.get('/missions', async (_req, res) => void res.json(await missions(res.locals.user.id)))
+  api.post('/missions', async (req, res) => {
     const save = parse(missionSave, req.body)
     const userId = res.locals.user.id
-    db.transaction(() => {
-      for (const r of save.runs) db.run('INSERT OR IGNORE INTO mission_runs (user_id, id, mission, score, time, day, at) VALUES (?, ?, ?, ?, ?, ?, ?)', userId, r.id, r.mission, r.score, r.time, r.day, r.at)
-      for (const q of save.solved) db.run('INSERT OR IGNORE INTO mission_questions (user_id, question, day) VALUES (?, ?, ?)', userId, q.question, q.day)
+    await db.transaction(async () => {
+      for (const r of save.runs) await db.run('INSERT INTO mission_runs (user_id, id, mission, score, time, day, at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING', userId, r.id, r.mission, r.score, r.time, r.day, r.at)
+      for (const q of save.solved) await db.run('INSERT INTO mission_questions (user_id, question, day) VALUES (?, ?, ?) ON CONFLICT DO NOTHING', userId, q.question, q.day)
     })
-    res.json(missions(userId))
+    res.json(await missions(userId))
   })
+
+  /* ---------- learning ---------- */
+  const unitId = z.string().refine((id) => unitById.has(id), 'That unit is not in the syllabus.')
+  const moveBody = z.object({ move: z.array(z.number()).max(12) })
+  api.get('/learning', async (_req, res) => void res.json(await learn.learning(res.locals.user.id)))
+  api.get('/dashboard', async (req, res) => {
+    const { user } = res.locals
+    res.json(await learn.dashboard(user, zone(req), await papers.list(user.id, 4), (await papers.revision(user.id, zone(req))).due))
+  })
+  api.get('/units/:id', async (req, res) => void res.json(await learn.unit(res.locals.user.id, req.params.id)))
+  api.post('/plays', async (req, res) => {
+    const body = parse(z.object({ game: z.string().max(40), level: z.string().max(40) }), req.body)
+    res.status(201).json(await learn.start(res.locals.user.id, body.game, body.level))
+  })
+  api.post('/plays/:id/hint', async (req, res) => void res.json(await learn.hint(res.locals.user.id, numericId(req.params.id))))
+  api.post('/plays/:id/moves', async (req, res) => void res.json(await learn.move(res.locals.user.id, numericId(req.params.id), parse(moveBody, req.body).move, zone(req))))
+  api.get('/cup', async (_req, res) => void res.json(await learn.cup(res.locals.user.id)))
+  api.post('/cup/:round', async (req, res) => void res.json(await learn.cupMove(res.locals.user.id, parse(z.coerce.number().int().min(0).max(4), req.params.round), parse(moveBody, req.body).move, zone(req))))
+
+  /* ---------- practice, tests and revision ---------- */
+  const paperRequest = z.discriminatedUnion('kind', [
+    z.object({ kind: z.enum(['practice', 'unit', 'pyq']), unit: unitId }), z.object({ kind: z.literal('subject'), subject: z.enum(['physics', 'chemistry', 'mathematics', 'biology']), exam }),
+    z.object({ kind: z.literal('mock'), pattern: z.string().max(20) }), z.object({ kind: z.enum(['revision', 'saved']) }),
+  ], { error: 'Choose what to practise.' })
+  api.get('/papers', async (_req, res) => void res.json(await papers.list(res.locals.user.id)))
+  api.post('/papers', async (req, res) => void res.status(201).json(await papers.create(res.locals.user.id, parse(paperRequest, req.body) as PaperRequest, zone(req))))
+  api.get('/papers/:id', async (req, res) => void res.json(await papers.open(res.locals.user.id, numericId(req.params.id), zone(req))))
+  api.put('/papers/:id/responses', async (req, res) => {
+    const body = parse(z.object({ questionId: z.string().max(80), value: z.number().nullable(), marked: z.boolean(), seconds: z.number().min(0).max(86_400) }), req.body)
+    res.json(await papers.respond(res.locals.user.id, numericId(req.params.id), body.questionId, { value: body.value, marked: body.marked, seconds: Math.round(body.seconds) }, zone(req)))
+  })
+  api.post('/papers/:id/submit', async (req, res) => void res.json(await papers.submit(res.locals.user.id, numericId(req.params.id), zone(req))))
+  api.post('/papers/:id/bookmarks', async (req, res) => {
+    const body = parse(z.object({ questionId: z.string().max(80), on: z.boolean() }), req.body)
+    await papers.bookmark(res.locals.user.id, numericId(req.params.id), body.questionId, body.on)
+    res.sendStatus(204)
+  })
+  api.get('/revision', async (req, res) => void res.json(await papers.revision(res.locals.user.id, zone(req))))
+
+  /** Per student, because an answer can cost money. */
+  const askLimit = rateLimit({ windowMs: 60 * 60_000, limit: 30, skip: () => !rateLimits, keyGenerator: (_req: Request, res: Response) => `doubt-${res.locals.user.id}`, message: { error: 'That is 30 doubts in an hour. Take a short break and come back.' } })
+  api.post('/doubts', askLimit, async (req, res) => {
+    const body = parse(z.object({ question: z.string().trim().min(5, 'Write your doubt in a few words.').max(1000, 'Keep it under 1000 characters.'), unit: unitId.optional() }), req.body)
+    res.json(await doubts.ask(body.question, body.unit))
+  })
+  api.post('/reports', limit(30), async (req, res) => {
+    const body = parse(z.object({ ref: z.string().min(1).max(120), message: z.string().trim().min(3, 'Say what is wrong.').max(500) }), req.body)
+    await db.run('INSERT INTO reports (user_id, ref, message, created_at) VALUES (?, ?, ?, ?)', res.locals.user.id, body.ref, body.message, now().toISOString())
+    res.sendStatus(201)
+  })
+
+  /* ---------- people ---------- */
+  api.get('/friends', async (_req, res) => void res.json(await people.friends(res.locals.user)))
+  api.post('/friends', limit(60), async (req, res) => void res.json(await people.addFriend(res.locals.user, parse(z.object({ code: z.string().max(20) }), req.body).code)))
+  api.post('/friends/:id/accept', async (req, res) => { await people.accept(res.locals.user, numericId(req.params.id)); res.sendStatus(204) })
+  api.delete('/friends/:id', async (req, res) => { await people.removeFriend(res.locals.user, numericId(req.params.id)); res.sendStatus(204) })
+  api.get('/matches', async (_req, res) => void res.json(await people.history(res.locals.user.id)))
+  api.get('/classes', async (_req, res) => void res.json(await people.classes(res.locals.user.id)))
+  api.get('/shop', async (_req, res) => void res.json(await people.shop(res.locals.user)))
+  api.put('/me/avatar', async (req, res) => { await people.wear(res.locals.user, parse(z.object({ avatar: z.string().max(40) }), req.body).avatar); res.json(await me(res.locals.user.id, req)) })
+
+  /* ---------- admin ---------- */
+  api.post('/admin/claim', limit(10), async (req, res) => {
+    const given = Buffer.from(parse(z.object({ token: z.string().max(200) }), req.body).token), wanted = Buffer.from(adminToken ?? '')
+    if (!adminToken) throw new HttpError(404, 'Set ADMIN_TOKEN on the server first.')
+    if (given.length !== wanted.length || !timingSafeEqual(given, wanted)) throw new HttpError(403, 'That token is wrong.')
+    await db.run("UPDATE users SET role = 'admin' WHERE id = ?", res.locals.user.id)
+    res.json(await me(res.locals.user.id, req))
+  })
+  api.use('/admin', adminRoutes(db, learn, doubts))
 
   api.use(() => { throw new HttpError(404, 'Not found.') })
 
@@ -191,5 +282,5 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits
     app.get('/{*path}', (_req, res) => res.sendFile(path.join(clientDir, 'index.html')))
   }
   app.use(errorHandler)
-  return app
+  return Object.assign(app, { services: { auth, quizzes, rewards, people } })
 }

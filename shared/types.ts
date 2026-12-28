@@ -1,11 +1,15 @@
 /** Shapes of the API responses. */
+import type { Verdict } from './games/types'
 import type { BadgeId, Difficulty } from './progression'
+import type { Exam, SubjectId } from './syllabus'
 
 export type QuizKind = 'chapter' | 'paper' | 'daily'
 export type GameId = 'tic-tac-toe' | 'reaction' | 'sudoku'
 
+export type Role = 'student' | 'teacher' | 'admin'
 export interface User {
   id: number; name: string; email: string; onLeaderboard: boolean; createdAt: string
+  role: Role; exam: Exam; dailyGoal: number; avatar: string; rating: number
 }
 export interface Stats {
   xp: number; quizzes: number; averageScore: number | null; streak: number; dailyDone: boolean; badges: { id: BadgeId; earnedAt: string }[]
@@ -34,3 +38,52 @@ export interface GameStats {
   reaction: { best: number | null; plays: number }
   sudoku: { best: number | null; plays: number }
 }
+
+/* ---------- learning ---------- */
+/** `mastery` is 0 to 100, and null until there is something to judge. */
+export interface UnitProgress { id: string; mastery: number | null; answers: number }
+export interface GameProgress { game: string; levels: Record<string, { best: number; solved: boolean; plays: number }> }
+export interface Learning { units: UnitProgress[]; games: GameProgress[]; hidden: string[] }
+export interface Mission { id: string; text: string; have: number; goal: number }
+export interface Dashboard {
+  today: number; goal: number; xpWeek: { day: string; xp: number }[]; coins: number
+  subjects: { id: SubjectId; mastery: number; touched: number; units: number }[]
+  next: { unit: string; reason: string; kind: 'game' | 'practice' | 'read'; to: string; title: string }[]
+  weak: { unit: string; mastery: number }[]
+  recentGames: { game: string; level: string; score: number; at: string }[]
+  recentPapers: PaperSummary[]
+  revisionDue: number
+  daily: Mission[]; weekly: Mission[]
+}
+export interface UnitDetail { id: string; notes: string[]; formulas: string[]; video: string | null; questions: number; pyqs: number; chapter: string | null; progress: UnitProgress }
+export interface PlayState { id: number; tries: number; hints: number; score: number; solved: boolean }
+export interface MoveResult { verdict: Verdict; play: PlayState; xp: number; newBadges: BadgeId[] }
+
+/* ---------- papers ---------- */
+export type PaperKind = 'practice' | 'pyq' | 'revision' | 'saved' | 'unit' | 'subject' | 'mock'
+export interface PaperQuestion { id: string; unit: string; subject: SubjectId; difficulty: Difficulty; prompt: string; options: string[] | null; unitLabel?: string; source?: string; year?: number }
+export interface Response { value: number | null; marked: boolean; seconds: number }
+/** Present for a question only once its answer may be seen. */
+export interface Solution { answer: number; explanation: string; correct: boolean | null }
+export interface Paper {
+  id: number; kind: PaperKind; title: string; timed: boolean; right: number; wrong: number; startedAt: string; endsAt: string | null; submittedAt: string | null
+  questions: PaperQuestion[]; responses: Record<string, Response>; solutions: Record<string, Solution>; saved: string[]
+  marks: number | null; maxMarks: number; xp?: number; newBadges?: BadgeId[]; now: string
+}
+export interface PaperSummary { id: number; kind: PaperKind; title: string; timed: boolean; marks: number | null; maxMarks: number; startedAt: string; submittedAt: string | null }
+export interface RevisionState { due: number; waiting: number; saved: number; upcoming: { day: string; count: number }[] }
+
+/* ---------- people ---------- */
+export interface Friend { id: number; name: string; avatar: string; rating: number; xpWeek: number; online: boolean }
+export interface Friends { code: string; friends: Friend[]; incoming: { id: number; name: string }[]; outgoing: { id: number; name: string }[] }
+export interface MatchSummary { id: number; mode: string; subject: string; ranked: boolean; at: string; score: number; place: number; players: { name: string; score: number; place: number }[]; ratingChange: number }
+export interface Cup {
+  id: string; game: string; name: string; endsAt: string
+  rounds: { round: number; score: number; tries: number }[]
+  table: { rank: number; name: string; avatar: string; score: number; isYou: boolean }[]
+}
+export interface Doubt { answer: string | null; sources: { unit: string; name: string; text: string }[]; ai: boolean }
+
+/* ---------- content management ---------- */
+export interface CustomQuestion { id: number; unit: string; exam: Exam | null; difficulty: Difficulty; prompt: string; options: string[] | null; answer: number; explanation: string; source: string | null; year: number | null; live: boolean }
+export interface AdminOverview { users: number; plays: number; papers: number; matches: number; questions: { written: number; templates: number; facts: number; custom: number }; reports: { id: number; name: string; ref: string; message: string; createdAt: string }[]; hidden: string[]; database: string; ai: boolean }

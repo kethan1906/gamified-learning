@@ -2,21 +2,54 @@
 
 ![React](https://img.shields.io/badge/React_18-16213e?logo=react) ![TypeScript](https://img.shields.io/badge/TypeScript-16213e?logo=typescript) ![Vite](https://img.shields.io/badge/Vite-16213e?logo=vite) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-16213e?logo=tailwindcss) ![Express](https://img.shields.io/badge/Express-16213e?logo=express) ![SQLite](https://img.shields.io/badge/SQLite-16213e?logo=sqlite)
 
-JEEVERSE is a set of 3D games that teach JEE Physics and Chemistry. The mechanics are the lesson: you win a race by holding a velocity, a river crossing by adding vectors, and an experiment by getting the moles right. Chapter quizzes, notes and NEET papers sit beside the games, with one account for both.
+JEEVERSE teaches JEE and NEET topics as 3D games. You calculate the launch, the circuit or the cross yourself, and then watch it happen. Practice, mock tests, revision and multiplayer are built around the same syllabus.
 
-Play it at <https://jeeverse-kethan.onrender.com> (free hosting: the first visit can take about a minute).
-
-![JEEVERSE lobby](screenshots/jeeverse-lobby.jpg)
-
-| Velocity Rush | Acceleration X |
+| | |
 | --- | --- |
-| ![Coast road with the hologram car](screenshots/jeeverse-velocity.jpg) | ![Night strip](screenshots/jeeverse-acceleration.jpg) |
+| ![Games](screenshots/games.jpg) | ![Dashboard](screenshots/dashboard.jpg) |
+| ![Cell Explorer](screenshots/cell.jpg) | ![Answer Arena, two players](screenshots/arena.jpg) |
 
-| River Rush | Reaction Lab |
+## What is built, and what is not
+
+| Part | State |
 | --- | --- |
-| ![Boat with velocity arrows](screenshots/jeeverse-river.jpg) | ![Lab bench](screenshots/jeeverse-lab.jpg) |
+| Syllabus index | 64 units and 166 topics from the official JEE Main 2027 and NEET documents, in `shared/syllabus.ts` |
+| Topic games | 12 new games with 5 or 6 levels each, and the 4 original games. Together they cover **19 of 166 topics**. Every other topic has a designed game that is not built, and the site says so |
+| Multiplayer | Rooms with codes, quick match with ratings, teams, classrooms, a shared 3D arena, game duels, reconnecting, a weekly cup |
+| Practice and tests | Practice per unit, unit and subject tests, full mocks in the pattern of JEE Main (75 questions) and NEET (180) |
+| Question bank | 96 written questions, about 80 rules that compute new numbers each time, and fact tables. In a full mock some rules can appear in related forms |
+| Previous-year questions | The tools are ready (import, source, year). **No questions are included**, because none may be shown without a verified source |
+| Lessons | Key ideas and formulas for every unit. A video can be linked per unit in the admin pages; none is linked yet |
+| Revision | Missed questions return after 1, 3, 7, 16 and 35 days |
+| Doubts | Search over the notes. With an AI key, an answer written from them |
+| Admin | Questions, import, lessons, hiding games, student reports |
 
-## The games
+### The topic games
+
+| Game | Topic | You decide |
+| --- | --- | --- |
+| Arc Strike | Projectile motion | Speed and angle |
+| Orbit Architect | Satellites and escape velocity | Launch speed and radius |
+| Field Pilot | Force on a charge | The voltage between two plates |
+| Circuit Forge | Resistor networks | Which resistors to use |
+| Lens Bench | Image formation | Where the lens and screen stand |
+| Molecule Forge | VSEPR and hybridisation | Lone pairs, hybridisation, shape |
+| Quantum Leap | Bohr model | The photon, or the jump |
+| Slope Surfer | Derivatives | Where a board is tangent, and its slope |
+| Vector Drone | Vector algebra | How much of each vector to fly |
+| Cell Explorer | Organelles | Which structure does each job |
+| Heart Voyage | Circulation | The route of a red blood cell |
+| Gene Garden | Inheritance | The genes of two parents |
+
+### How the new parts work
+
+- **Scores are judged on the server.** The rules of a topic game are pure functions in `shared/games`. The browser sends only what the player set, and the server works out the result with the same code. The four original games are real-time and still score in the browser, so they pay no leaderboard XP.
+- **Add a topic game:** write its rules in `shared/games`, register it in `shared/games/index.ts`, and add a scene in `src/topic/scenes`. The tests then check that every level, and 450 made-up ones, can be solved.
+- **Multiplayer** is a WebSocket at `/ws` on the same server (`server/realtime`). The server moves the players, runs the clock and holds the answers. Rooms live in memory, so this version runs as **one process**; the file explains what to change for more. A restart ends running matches.
+- **Storage** is PostgreSQL when `DATABASE_URL` is set and SQLite otherwise. The same tests run on both.
+- **Tile pictures** come from the games: `npm run dev`, then `python3 dev/covers.py`.
+
+## The four original games
 
 | Game | Missions | What decides the score |
 | --- | --- | --- |
@@ -64,7 +97,24 @@ Guests play without an account and their progress stays on the device. After sig
 
 ### Deploying on Render
 
-A Node web service with build command `npm ci --include=dev && npm run build`, start command `npm start`, and the variables `NODE_VERSION=22.22.0`, `COOKIE_SECURE=true` and `TRUST_PROXY=1`. Render's free plan has no persistent disk, so accounts and saved progress are lost on every deploy or restart. To keep them, attach a disk and set `DATABASE_PATH` to a file on it.
+A Node web service with build command `npm ci --include=dev && npm run build`, start command `npm start`, and these variables:
+
+| Variable | Value |
+| --- | --- |
+| `NODE_VERSION` | `22.22.0` |
+| `COOKIE_SECURE` | `true` |
+| `TRUST_PROXY` | `1` |
+| `DATABASE_URL` | The address of a PostgreSQL database. **Without it every deploy and restart deletes all accounts.** Render's own free database expires after 30 days; Neon's free plan has no end date |
+| `ADMIN_TOKEN` | A long random text. Enter it on `/admin` to make your account an admin |
+| `AI_API_KEY` | Optional. A Groq key turns on AI answers to doubts (`AI_BASE_URL` and `AI_MODEL` choose another service) |
+
+On Render the server refuses to start without `DATABASE_URL` (or `DATABASE_PATH` on a persistent disk). A deploy that does not start leaves the previous version running.
+
+`/api/health` is for Render's health check and does not touch the database, so a sleeping free database can stay asleep. `/api/ready` says whether the database answers and which kind it is: open it after every deploy and look for `"database":"postgres","works":true`.
+
+**Going back:** in Render, open the service, then Events, and choose Rollback on an earlier deploy. Migrations only add tables and columns.
+
+The tables are created on the first start. The free plan sleeps when nobody is there, which also ends open rooms.
 
 To rebuild the car model: `python3 dev/car.py` (needs numpy, scipy and manifold3d). To replay all missions with bots: `npm run dev`, then `python3 dev/play.py vr1 medium 5 20` or `python3 dev/lab.py` (needs Python Playwright).
 
@@ -186,7 +236,7 @@ SQLite comes with Node, so there is no database server to install.
 ### Installation
 
 ```bash
-git clone https://github.com/kethan1906/gamified-learning.git jeeverse
+git clone https://github.com/kethan1906/jeeverse.git
 cd jeeverse
 npm install
 ```
@@ -198,6 +248,7 @@ Every setting is optional. To change one, copy `.env.example` to `.env`.
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `PORT` | `3001` | Port of the API (and of the whole app in production) |
+| `DATABASE_URL` | empty | PostgreSQL address. Use it in production |
 | `DATABASE_PATH` | `data/jeeverse.db` | SQLite file, created on first start |
 | `COOKIE_SECURE` | `false` | Set to `true` when serving over HTTPS |
 | `TRUST_PROXY` | empty | Set to `1` behind one reverse proxy |
@@ -279,7 +330,7 @@ Totals such as XP and streaks are calculated from `attempts`, not stored twice.
 ## Testing
 
 ```bash
-npm test          # 59 tests
+npm test          # 129 tests
 npm run lint
 npm run build     # type check and production build
 ```
@@ -288,18 +339,19 @@ The tests run the real API against an in-memory SQLite database. They cover acco
 
 ## Limitations
 
-- The question bank is small (96 questions), so NEET papers and daily missions reuse chapter questions.
+- The three original NEET papers and the daily quiz draw on the 96 written questions only.
 - Game results are measured in the browser and could be faked. They give no XP and appear only on the player's own page.
 - There is no email service, so accounts have no address verification or password reset.
-- SQLite suits a single server. The leaderboard refreshes every 30 seconds instead of updating live.
+- The leaderboard refreshes every 30 seconds instead of updating live.
+- A guest's topic game scores stay on the device and do not move to a new account.
+- 3D performance was tested without a graphics card. Frame rates on real phones have not been measured.
 
 ## Future Improvements
 
 These are **not implemented**.
 
-- A larger question bank and JEE-style numerical questions.
-- Timed exam mode with negative marking.
-- Quiz suggestions based on weak chapters.
+- Games for the other topics of the syllabus.
+- Verified previous-year questions and video lessons.
 - Password reset by email.
 
 ## License

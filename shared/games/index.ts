@@ -1,0 +1,40 @@
+/** The register of topic games. To add one: write its rules in this folder, add it here, and give it a scene in src/topic/scenes. */
+import { GAMES as DRIVEN } from '../jeeverse'
+import { rng } from '../random'
+import { cell, gene, heart } from './biology'
+import { leap, molecule } from './chemistry'
+import { drone, slope } from './mathematics'
+import { arc, circuit, field, lens, orbit } from './physics'
+import type { Difficulty, Level, TopicGame } from './types'
+
+export * from './types'
+export const TOPIC_GAMES: TopicGame[] = [arc, orbit, field, circuit, lens, molecule, leap, slope, drone, cell, heart, gene]
+export const gameById = new Map(TOPIC_GAMES.map((g) => [g.id, g]))
+export const levelOf = (gameId: string, levelId: string) => gameById.get(gameId)?.levels.find((l) => l.id === levelId)
+
+/** Topics taught by the four original games, which run in the JEEVERSE lobby. */
+const ORIGINAL: Record<string, { game: (typeof DRIVEN)[number]['id']; tagline: string }> = {
+  'kinematics.motion-in-a-straight-line': { game: 'velocity', tagline: 'Hold a velocity on the road and read your own graphs.' }, 'kinematics.uniform-acceleration': { game: 'acceleration', tagline: 'Launch through the gates and brake to a painted line.' }, 'kinematics.relative-velocity': { game: 'river', tagline: 'Cross a river that pushes back.' },
+  'equilibrium.acids-bases-and-neutralisation': { game: 'lab', tagline: 'Neutralise a beaker mole for mole.' }, 'equilibrium.solubility-product': { game: 'lab', tagline: 'Make golden rain from two clear solutions.' }, 'solutions.concentration-and-dilution': { game: 'lab', tagline: 'Dilute a blue solution to a target.' }, 'chem-thermo.enthalpy-and-calorimetry': { game: 'lab', tagline: 'Build a hot pack and a cold pack.' },
+}
+export interface LiveGame { id: string; name: string; to: string; tagline: string; topicGame: boolean }
+/** Every topic that can be played today. A topic that is not here has a design and no game yet, and the site says so. */
+export const LIVE: Record<string, LiveGame> = {
+  ...Object.fromEntries(Object.entries(ORIGINAL).map(([topic, { game, tagline }]) => { const g = DRIVEN.find((x) => x.id === game)!; return [topic, { id: g.id, name: g.name, to: `/?game=${g.id}`, tagline, topicGame: false }] })),
+  ...Object.fromEntries(TOPIC_GAMES.map((g) => [g.topic, { id: g.id, name: g.name, to: `/play/${g.id}`, tagline: g.tagline, topicGame: true }])),
+}
+
+/** Is this a move the controls could have made? Everything a client sends goes through here before it is judged. */
+export const legalMove = (g: TopicGame, level: Level<unknown>, move: number[]) => {
+  const controls = g.controls(level.data)
+  return move.length === controls.length && controls.every((c, i) => Number.isFinite(move[i]) && (c.kind === 'pick' ? Number.isInteger(move[i]) && move[i] >= 0 && move[i] < c.options.length : move[i] >= c.min - 1e-9 && move[i] <= c.max + 1e-9))
+}
+
+/** Later tries and hints cost something, so thinking first pays more than trying everything. */
+export const TRIES = [1, 0.85, 0.7, 0.35]
+/** The worked solution is shown when the level is solved or after this many tries. A later success is worth much less. */
+export const REVEAL_AFTER = 3
+export const HINT_COST = 10
+export const finalScore = (raw: number, tries: number, hints: number) => Math.max(0, Math.round(raw * TRIES[Math.min(tries, TRIES.length) - 1] - hints * HINT_COST))
+export const levelXp = (score: number, difficulty: Difficulty) => Math.round(score * [0.3, 0.45, 0.6][difficulty - 1])
+export const seededLevel = (g: TopicGame, seed: string, difficulty: Difficulty) => ({ ...g.make(rng(seed), difficulty), id: `${g.id}-x` })

@@ -6,6 +6,7 @@ import { createApp } from '../server/app'
 import { CHAPTERS, dailyQuiz, getQuestion, getQuiz, papers, QUESTIONS } from '../server/content'
 import { localDay, streakFrom } from '../server/days'
 import { Db } from '../server/db'
+import { freshDatabase } from './database'
 
 describe('question bank', () => {
   test('every question has four different options, one correct, and an explanation', () => {
@@ -51,7 +52,7 @@ describe('progression', () => {
     expect(levelProgress(99_999)).toMatchObject({ next: null, percent: 100 })
   })
 
-  test('the question bank alone is enough to reach the top level', () => {
+  test('the chapter quizzes alone are enough for level 5', () => {
     expect(QUESTIONS.reduce((sum, q) => sum + XP[q.difficulty], 0)).toBeGreaterThan(LEVELS[4].xp)
   })
 
@@ -74,8 +75,8 @@ describe('API', () => {
   let clock: Date
   let app: ReturnType<typeof createApp>
 
-  beforeEach(() => {
-    db = new Db(':memory:')
+  beforeEach(async () => {
+    db = await Db.open(await freshDatabase())
     clock = new Date()
     app = createApp(db, { rateLimits: false, now: () => clock })
   })
@@ -129,7 +130,7 @@ describe('API', () => {
     expect(cookie).toMatch(/HttpOnly/)
     expect(cookie).toMatch(/SameSite=Strict/)
     const token = cookie.match(/jeeverse_session=(\w+)/)![1]
-    expect(db.get<{ token_hash: string }>('SELECT token_hash FROM sessions')!.token_hash).not.toBe(token)
+    expect((await db.get<{ token_hash: string }>('SELECT token_hash FROM sessions'))!.token_hash).not.toBe(token)
   })
 
   test('changing the password needs the current one and signs out other devices', async () => {

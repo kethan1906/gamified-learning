@@ -1,0 +1,36 @@
+.match .ping { display: inline-flex; gap: 6px; align-items: center; padding: 8px 13px; border-radius: 99px; background: var(--panel); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.match .scores { position: absolute; z-index: 2; left: 16px; top: 82px; width: 216px; margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+.match .scores li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto auto; gap: 8px; align-items: center; background: var(--panel); border-radius: 99px; padding: 4px 14px 4px 5px; }
+.match .scores span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.match .scores small { color: var(--dim); }
+.match .scores .me { background: #fff; color: var(--black); } .match .scores .me small { color: #4c5358; }
+.match .scores .away { opacity: .45; }
+.match .team0 { box-shadow: inset 0 0 0 2px #ff9d5c; } .match .team1 { box-shadow: inset 0 0 0 2px #7fd4ff; }
+.match .ask { position: absolute; z-index: 2; right: 16px; top: 76px; width: 372px; max-height: calc(100% - 92px); overflow-y: auto; touch-action: pan-y; background: var(--panel); border-radius: 18px; padding: 20px; display: grid; gap: 14px; }
+.match .ask h2 { font-size: clamp(18px, 2vw, 23px); font-weight: 700; line-height: 1.25; letter-spacing: -.02em; }
+.match .ask ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.match .ask li { display: flex; gap: 11px; align-items: center; background: rgb(255 255 255 / .1); border-radius: 10px; padding: 7px 12px 7px 7px; font-weight: 600; line-height: 1.25; }
+.match .ask li b { flex: none; width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: var(--black); }
+.match .pad0 b { background: #ff7a6b; } .match .pad1 b { background: #5db4ef; } .match .pad2 b { background: #7ed08a; } .match .pad3 b { background: #ffc53d; }
+.match .ask .right { background: var(--good); color: var(--black); } .match .ask .off { opacity: .45; }
+.match .big-count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 170px; font-weight: 800; letter-spacing: -.06em; pointer-events: none; }
+.match .watch { position: absolute; left: 260px; right: 40px; top: 110px; max-width: 700px; display: grid; gap: 16px; } .match .watch h2 { font-size: 46px; }
+.match .lost { position: absolute; z-index: 9; top: 74px; left: 50%; transform: translateX(-50%); background: var(--bad); color: var(--black); border-radius: 99px; padding: 9px 20px; font-weight: 700; }
+.match .over { position: absolute; inset: 0; overflow-y: auto; touch-action: pan-y; padding: clamp(28px, 7vh, 80px) 20px; }
+.match .over > div { max-width: 620px; margin: auto; display: grid; gap: 18px; justify-items: start; }
+.match .over h1 { font-size: clamp(42px, 8vw, 84px); line-height: .92; letter-spacing: -.06em; }
+.match .over ol { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 7px; }
+.match .over li { display: grid; grid-template-columns: 30px 38px minmax(0, 1fr) auto; gap: 13px; align-items: center; background: rgb(255 255 255 / .1); border-radius: 14px; padding: 9px 18px; font-size: 18px; font-weight: 600; }
+.match .over li b { font-size: 22px; } .match .over small { display: block; color: var(--dim); font-size: 14px; font-weight: 500; }
+.match .over .me { background: #fff; color: var(--black); } .match .over .me small { color: #4c5358; }
+.match .over .go { width: auto; padding: 0 34px; }
+.match .stick { z-index: 3; left: 50%; bottom: 24px; transform: translateX(-50%); }
+@media (max-width: 760px) {
+  .match .scores { top: 74px; left: 12px; width: 160px; } .match .scores li:nth-child(n + 5) { display: none; } .match .scores small { display: none; }
+  .match .ask { bottom: 0; top: auto; left: 0; right: 0; width: 100%; max-height: 46dvh; gap: 9px; border-radius: 18px 18px 0 0; padding: 12px 14px max(12px, env(safe-area-inset-bottom)); }
+  .match .ask ol { grid-template-columns: 1fr 1fr; }
+  .match .ask li { font-size: 14px; padding: 5px 8px 5px 5px; }
+  .match .bar-top h1 { font-size: 18px; } .match .ping { display: none; }
+  .match .stick { bottom: 40dvh; width: 92px; height: 92px; } .match .stick i { left: 23px; top: 23px; }
+  .match .watch { left: 16px; right: 16px; top: 250px; } .match .watch h2 { font-size: 30px; }
+}
