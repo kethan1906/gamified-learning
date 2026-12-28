@@ -5,7 +5,8 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 OUT = pathlib.Path(__file__).parent.parent / 'src/topic/covers'
 # game: level to show, frames of its solution to play, and camera: yaw, pitch, distance (as a share of the usual)
-SHOTS = {'arc': (3, 30, -.3, .2, .8), 'orbit': (3, 95, .4, .7, .72), 'field': (3, 46, -.45, .2, .8), 'circuit': (3, 40, .25, .75, .72), 'lens': (2, 44, -.6, .22, .82), 'molecule': (5, 12, .6, .15, .8), 'leap': (2, 24, .1, .62, .62), 'slope': (3, 40, .3, .16, .72), 'drone': (5, 34, .5, .35, .62), 'cell': (1, 0, .15, .2, .68), 'heart': (1, 40, 0, .05, .72), 'gene': (4, 60, .35, .42, .72)}
+SHOTS = {'arc': (3, 30, -.3, .2, .8), 'orbit': (3, 95, .4, .7, .72), 'field': (3, 46, -.45, .2, .8), 'circuit': (3, 40, .25, .75, .72), 'lens': (2, 44, -.6, .22, .82), 'molecule': (5, 12, .6, .15, .8), 'leap': (2, 24, .1, .62, .62), 'slope': (3, 40, .3, .16, .72), 'drone': (5, 34, .5, .35, .62), 'cell': (1, 0, .15, .2, .68), 'heart': (1, 40, 0, .05, .72), 'gene': (4, 60, .35, .42, .72),
+  'loop': (1, 62, .3, .16, .8), 'bank': (3, 26, .45, .42, .75), 'pendulum': (1, 12, .3, .1, .82), 'beam': (1, 46, -.4, .16, .78), 'photo': (2, 40, -.3, .16, .74), 'vault': (3, 34, .18, .12, .8), 'battery': (1, 30, .2, .16, .76), 'dose': (1, 34, .2, .16, .78), 'conic': (3, 50, .6, .3, .74), 'area': (2, 46, -.42, .3, .76), 'reader': (3, 22, .2, .14, .74), 'kidney': (1, 30, .1, .08, .78)}
 # On these the labels would give an answer away.
 QUIET = {'arc', 'field', 'circuit', 'lens', 'slope', 'gene'}
 DRIVEN = {'velocity': ('vr1', 14), 'acceleration': ('vr2', 9), 'river': ('rr3', 9), 'lab': ('lab2', 0)}

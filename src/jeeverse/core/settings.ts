@@ -13,6 +13,17 @@ export const detectTier = (): Tier => {
   const { hardwareConcurrency: cores = 4 } = navigator
   const memory = (navigator as { deviceMemory?: number }).deviceMemory ?? 4
   if (isTouch()) return cores >= 8 && memory >= 6 ? 'medium' : 'low'
-  return cores >= 8 && memory >= 8 ? 'high' : 'medium'
+  return cores >= 8 && memory >= 8 && !sharedGraphics() ? 'high' : 'medium'
+}
+let shared: boolean | null = null
+/** Many fast laptops draw with the graphics built into the processor. Core count says nothing about that. */
+const sharedGraphics = () => {
+  if (shared !== null) return shared
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2'), info = gl?.getExtension('WEBGL_debug_renderer_info'), name = gl && String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
+    shared = !name || /intel(?!.*\barc\b)|radeon\(tm\) graphics|vega \d|swiftshader|llvmpipe|basic render/i.test(name)
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  } catch { shared = true }
+  return shared
 }
 export const activeTier = (): Tier => { const q = settings.get().quality; return q === 'auto' ? detectTier() : q }

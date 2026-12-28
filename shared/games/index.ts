@@ -5,10 +5,16 @@ import { cell, gene, heart } from './biology'
 import { leap, molecule } from './chemistry'
 import { drone, slope } from './mathematics'
 import { arc, circuit, field, lens, orbit } from './physics'
+import { kidney, reader } from './life'
+import { photo, vault } from './modern'
+import { bank, beam, loop, pendulum } from './motion'
+import { battery, dose } from './reactions'
+import { area, conic } from './space'
 import type { Difficulty, Level, TopicGame } from './types'
 
 export * from './types'
-export const TOPIC_GAMES: TopicGame[] = [arc, orbit, field, circuit, lens, molecule, leap, slope, drone, cell, heart, gene]
+/** The weekly cup counts through this list, so new games go at the end. */
+export const TOPIC_GAMES: TopicGame[] = [arc, orbit, field, circuit, lens, molecule, leap, slope, drone, cell, heart, gene, loop, bank, pendulum, beam, photo, vault, battery, dose, conic, area, reader, kidney]
 export const gameById = new Map(TOPIC_GAMES.map((g) => [g.id, g]))
 export const levelOf = (gameId: string, levelId: string) => gameById.get(gameId)?.levels.find((l) => l.id === levelId)
 
