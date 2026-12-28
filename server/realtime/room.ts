@@ -37,6 +37,8 @@ export class Room {
   private busy = false
   private host: number
   private order = 0
+  /** Players who left a ranked match while it ran, first to leave first. They finish behind everybody who stayed. */
+  private quitters: Player[] = []
 
   constructor(readonly code: string, readonly mode: Mode, readonly subject: string, readonly title: string, readonly ranked: boolean, readonly teams: boolean, readonly classroom: boolean, host: Person, private readonly hooks: RoomHooks, private readonly timing: Timing, private readonly now: () => number) {
     this.host = host.id
@@ -82,8 +84,14 @@ export class Room {
   }
 
   leave(id: number) {
-    if (!this.people.delete(id)) return
-    if (!this.people.size) return this.hooks.closed(this.code)
+    const p = this.people.get(id)
+    if (!p) return
+    this.people.delete(id)
+    if (this.ranked && (this.phase === 'round' || this.phase === 'reveal')) this.quitters.push(p)
+    if (!this.people.size) {
+      if (this.playing && this.quitters.length > 1) void this.end()
+      return this.hooks.closed(this.code)
+    }
     if (id === this.host) {
       if (this.classroom) { this.all({ t: 'error', message: 'The teacher has closed the room.' }); this.people.clear(); this.hooks.closed(this.code); return }
       this.host = [...this.people.values()].sort((a, b) => Number(b.online) - Number(a.online) || a.joined - b.joined)[0].id
@@ -124,13 +132,16 @@ export class Room {
     this.busy = true
     try {
       this.seed = `${this.code}-${this.now()}`
-      this.answers = []
+      this.answers = []; this.quitters = []
       if (this.mode === 'arena') this.list = await this.hooks.questions(this.subject, ROUNDS.arena, this.seed)
       if (this.mode === 'arena' && this.list.length < ROUNDS.arena) return this.all({ t: 'error', message: 'There are not enough questions for that choice yet.' })
       for (const p of this.people.values()) Object.assign(p, { score: 0, right: 0 })
       this.phase = 'countdown'; this.endsAt = this.now() + this.timing.countdown
       this.tell()
       this.all({ t: 'count', endsAt: this.endsAt, now: this.now() })
+    } catch (error) {
+      console.error('A match could not start:', error)
+      this.all({ t: 'error', message: 'The match could not start. Please try again.' })
     } finally { this.busy = false }
   }
 
@@ -201,9 +212,9 @@ export class Room {
 
   private async end() {
     this.phase = 'over'
-    const base = this.players.map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, team: p.team, score: p.score, right: p.right, xp: 0, ratingChange: 0, place: 0 }))
+    const base = [...this.players, ...this.quitters].map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, team: p.team, score: p.score, right: p.right, xp: 0, ratingChange: 0, place: 0 }))
     this.table = base
-    const teams = this.teamScores(), value = (p: Standing) => (teams ? teams[p.team!] : p.score)
+    const teams = this.teamScores(), gone = new Map(this.quitters.map((p, i) => [p.id, i - this.quitters.length])), value = (p: Standing) => gone.get(p.id) ?? (teams ? teams[p.team!] : p.score)
     this.table = base.map((p) => ({ ...p, place: 1 + new Set(base.filter((q) => value(q) > value(p)).map((q) => (teams ? q.team : q.id))).size })).sort((a, b) => a.place - b.place || b.score - a.score)
     try {
       const paid = await this.hooks.finished({ mode: this.mode, subject: this.subject, ranked: this.ranked, classroomHost: this.classroom ? this.host : null, table: this.table, answers: this.answers })

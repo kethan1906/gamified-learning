@@ -7,7 +7,8 @@ export const config = {
   port: Number(process.env.PORT || 3001),
   /** A postgres:// address, or a file for SQLite. */
   databaseUrl: process.env.DATABASE_URL || process.env.DATABASE_PATH || (existsSync('data/btr-bites.db') ? 'data/btr-bites.db' : 'data/jeeverse.db'),  // the first name is from before the rename
-  secureCookie: process.env.COOKIE_SECURE === 'true',
+  /** On Render the site is always served over HTTPS, so the safe choice is the default there. */
+  secureCookie: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === 'true' : Boolean(process.env.RENDER),
   trustProxy: Number(process.env.TRUST_PROXY || 0),
   adminToken: process.env.ADMIN_TOKEN || undefined,
   ai: process.env.AI_API_KEY ? { key: process.env.AI_API_KEY, url: process.env.AI_BASE_URL || 'https://api.groq.com/openai/v1', model: process.env.AI_MODEL || 'openai/gpt-oss-120b' } : undefined,

@@ -66,7 +66,13 @@ export const createAuth = (db: Db, secureCookie: boolean) => {
     async register(name: string, email: string, password: string, role: Role = 'student', exam: Exam = 'jee') {
       const passwordHash = await hashPassword(password)
       if (await db.get('SELECT 1 AS n FROM users WHERE email = ?', email)) throw new HttpError(409, 'That email already has an account.')
-      return db.insert('INSERT INTO users (name, email, password_hash, role, exam, friend_code, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', name, email, passwordHash, role, exam, friendCode(), new Date().toISOString())
+      try {
+        return await db.insert('INSERT INTO users (name, email, password_hash, role, exam, friend_code, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', name, email, passwordHash, role, exam, friendCode(), new Date().toISOString())
+      } catch (error) {
+        // Two requests with the same email can both pass the check above; the database lets one in.
+        if (await db.get('SELECT 1 AS n FROM users WHERE email = ?', email)) throw new HttpError(409, 'That email already has an account.')
+        throw error
+      }
     },
 
     async login(email: string, password: string) {

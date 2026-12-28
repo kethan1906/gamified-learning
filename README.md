@@ -108,6 +108,12 @@ A Node web service with build command `npm ci --include=dev && npm run build`, s
 | `ADMIN_TOKEN` | A long random text. Enter it on `/admin` to make your account an admin |
 | `AI_API_KEY` | Optional. A Groq key turns on AI answers to doubts (`AI_BASE_URL` and `AI_MODEL` choose another service) |
 
+On Render the server refuses to start without `DATABASE_URL` (or `DATABASE_PATH` on a persistent disk). A deploy that does not start leaves the previous version running.
+
+`/api/health` is for Render's health check and does not touch the database, so a sleeping free database can stay asleep. `/api/ready` says whether the database answers and which kind it is: open it after every deploy and look for `"database":"postgres","works":true`.
+
+**Going back:** in Render, open the service, then Events, and choose Rollback on an earlier deploy. Migrations only add tables and columns.
+
 The tables are created on the first start. The free plan sleeps when nobody is there, which also ends open rooms.
 
 To rebuild the car model: `python3 dev/car.py` (needs numpy, scipy and manifold3d). To replay all missions with bots: `npm run dev`, then `python3 dev/play.py vr1 medium 5 20` or `python3 dev/lab.py` (needs Python Playwright).

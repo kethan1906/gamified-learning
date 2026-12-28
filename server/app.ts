@@ -45,9 +45,9 @@ const missionSave = z.object({
   solved: z.array(z.object({ question: z.string().regex(/^[a-z]+\d-q\d$/), day })).max(80),
 })
 
-interface AppOptions { secureCookie?: boolean; trustProxy?: number; rateLimits?: boolean; clientDir?: string; now?: () => Date; adminToken?: string; ai?: AiConfig; fetcher?: typeof fetch; online?: (userId: number) => boolean }
+interface AppOptions { secureCookie?: boolean; trustProxy?: number; rateLimits?: boolean; clientDir?: string; now?: () => Date; adminToken?: string; ai?: AiConfig; fetcher?: typeof fetch; online?: (userId: number) => boolean; signOut?: (userId: number) => void }
 
-export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits = true, clientDir, now = () => new Date(), adminToken, ai, fetcher, online = () => false }: AppOptions = {}) => {
+export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits = true, clientDir, now = () => new Date(), adminToken, ai, fetcher, online = () => false, signOut = () => {} }: AppOptions = {}) => {
   const app = express()
   const auth = createAuth(db, secureCookie)
   const quizzes = createQuizService(db, now)
@@ -67,7 +67,14 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits
   const api = express.Router()
   app.use('/api', limit(3000), express.json({ limit: '400kb' }), api)
 
+  // The host calls this every few seconds, so it leaves the database alone: a sleeping free database should stay asleep.
   api.get('/health', (_req, res) => void res.json({ status: 'ok' }))
+  /** Whether the database answers, and whether accounts will outlive a restart. For people and monitors, not for the host. */
+  let checked = 0, works = false
+  api.get('/ready', async (_req, res) => {
+    if (Date.now() - checked > 10_000) { checked = Date.now(); works = await db.get('SELECT 1 AS n').then(() => true, (error) => { console.error('The database does not answer:', error); return false }) }
+    res.status(works ? 200 : 503).json({ database: db.kind, works })
+  })
 
   const me = async (userId: number, req: Request): Promise<Me> => ({
     user: toUser((await db.get<UserRow>('SELECT * FROM users WHERE id = ?', userId))!), stats: await quizzes.stats(userId, zone(req)),
@@ -86,7 +93,9 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits
     res.json(await me(id, req))
   })
   api.post('/auth/logout', async (req, res) => {
+    const user = await auth.findUser(req)
     await auth.endSession(req, res)
+    if (user) signOut(user.id)
     res.sendStatus(204)
   })
 
@@ -108,6 +117,7 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits
   api.put('/me/password', limit(20), async (req, res) => {
     const body = parse(z.object({ current: anyPassword, next: newPassword }), req.body)
     await auth.changePassword(req, res.locals.user, body.current, body.next)
+    signOut(res.locals.user.id)
     res.sendStatus(204)
   })
   api.delete('/me/progress', async (_req, res) => {

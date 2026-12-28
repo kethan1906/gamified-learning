@@ -179,7 +179,8 @@ export const createRealtime = ({ db, quizzes, rewards, findUser, areFriends, now
   const upgrade = async (req: IncomingMessage, socket: import('node:stream').Duplex, head: Buffer) => {
     const refuse = (status: string) => { socket.write(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`); socket.destroy() }
     socket.on('error', () => socket.destroy())
-    if (new URL(req.url ?? '/', 'http://local').pathname !== '/ws') return refuse('404 Not Found')
+    // Compared as text: `new URL` throws on addresses such as `//`, and nothing above this would catch it.
+    if ((req.url ?? '').split('?')[0] !== '/ws') return refuse('404 Not Found')
     // The cookie travels with every socket, so another site must not be able to open one.
     const origin = req.headers.origin, host = (req.headers['x-forwarded-host'] as string | undefined) ?? req.headers.host
     try { if (origin && new URL(origin).host !== host && !(process.env.NODE_ENV !== 'production' && /^localhost(:|$)/.test(new URL(origin).host))) return refuse('403 Forbidden') } catch { return refuse('403 Forbidden') }
@@ -197,8 +198,10 @@ export const createRealtime = ({ db, quizzes, rewards, findUser, areFriends, now
   }, ARENA.tick)
 
   return {
-    attach(server: Server) { server.on('upgrade', (req, socket, head) => void upgrade(req, socket, head)) },
+    attach(server: Server) { server.on('upgrade', (req, socket, head) => void upgrade(req, socket, head).catch((error) => { console.error(error); socket.destroy() })) },
     online: (id: number) => lines.has(id),
+    /** After a sign-out or a new password: a socket is only checked when it opens, so it has to be closed by hand. */
+    signOut(id: number) { lines.get(id)?.close(4003, 'signed out') },
     stats: () => ({ online: lines.size, rooms: rooms.size, waiting: queue.size }),
     close() { clearInterval(timer); for (const l of lines.values()) l.terminate(); wss.close() },
   }

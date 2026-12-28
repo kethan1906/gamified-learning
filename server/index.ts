@@ -4,16 +4,22 @@ import { config } from './config'
 import { Db } from './db'
 import { createRealtime, type Realtime } from './realtime/server'
 
+// Render keeps the previous version running when a new one does not start. Losing every account at the next restart is worse.
+if (process.env.RENDER && !process.env.DATABASE_URL && !process.env.DATABASE_PATH) {
+  console.error('DATABASE_URL is not set. Render deletes local files at every restart, so all accounts would be lost. Set it to a PostgreSQL address.')
+  process.exit(1)
+}
+if (config.adminToken && config.adminToken.length < 24) console.warn('ADMIN_TOKEN is short enough to guess. Use at least 24 random characters.')
+
 const db = await Db.open(config.databaseUrl)
 let realtime: Realtime | null = null
-const app = createApp(db, { ...config, online: (id) => realtime?.online(id) ?? false })
+const app = createApp(db, { ...config, online: (id) => realtime?.online(id) ?? false, signOut: (id) => realtime?.signOut(id) })
 const { auth, quizzes, rewards, people } = app.services
 realtime = createRealtime({ db, quizzes, rewards, findUser: auth.findUser, areFriends: people.areFriends })
 const server = createServer(app)
 realtime.attach(server)
 server.listen(config.port, () => {
   console.log(`JEEVERSE is running on http://localhost:${config.port} with ${db.kind === 'postgres' ? 'PostgreSQL' : 'SQLite'}`)
-  if (db.kind === 'sqlite' && process.env.RENDER) console.warn('No DATABASE_URL is set. On Render this file is deleted at every deploy and restart, and all accounts with it.')
 })
 
 const stop = () => {

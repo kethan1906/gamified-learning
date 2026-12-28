@@ -47,7 +47,7 @@ const postgres = (url: string): Engine => {
   pg.types.setTypeParser(20, Number)      // COUNT and SUM of integers
   pg.types.setTypeParser(1700, Number)    // SUM and AVG of numerics
   const local = /@(localhost|127\.0\.0\.1)|host=\//.test(url)
-  const pool = new pg.Pool({ connectionString: url, max: 8, ssl: local || /sslmode=/.test(url) ? undefined : { rejectUnauthorized: true } })
+  const pool = new pg.Pool({ connectionString: url, max: 8, connectionTimeoutMillis: 15_000, keepAlive: true, ssl: local || /sslmode=/.test(url) ? undefined : { rejectUnauthorized: true } })
   pool.on('error', (error) => console.error('Idle database connection failed:', error.message))
   const over = (client: pg.Pool | pg.PoolClient): Connection => ({
     query: async (sql, params) => { const r = await client.query(numbered(sql), params); return { rows: r.rows, changes: r.rowCount ?? 0 } },
@@ -58,12 +58,16 @@ const postgres = (url: string): Engine => {
     lock: async (key) => { await active.getStore()!.query('SELECT pg_advisory_xact_lock(?)', [key]) },
     begin: async (work) => {
       const client = await pool.connect()
+      // The pool only listens while a connection is idle. Without this, a line that drops mid-transaction ends the process.
+      let broken: Error | undefined
+      const drop = (error: Error) => { broken = error }
+      client.on('error', drop)
       try {
         await client.query('BEGIN')
         const result = await work(over(client))
         await client.query('COMMIT')
         return result
-      } catch (error) { await client.query('ROLLBACK').catch(() => {}); throw error } finally { client.release() }
+      } catch (error) { await client.query('ROLLBACK').catch((e: Error) => { broken ??= e }); throw error } finally { client.off('error', drop); client.release(broken) }
     },
     close: () => pool.end(),
   }
