@@ -1,8 +1,10 @@
 /** Accounts and cookie sessions. Passwords are hashed with scrypt; only hashes of session tokens are stored. */
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import type { IncomingHttpHeaders } from 'node:http'
 import { promisify } from 'node:util'
 import type { NextFunction, Request, Response } from 'express'
-import type { User } from '../shared/types'
+import type { Exam } from '../shared/syllabus'
+import type { Role, User } from '../shared/types'
 import type { Db } from './db'
 import { HttpError } from './http'
 
@@ -24,10 +26,14 @@ export const verifyPassword = async (password: string, stored: string) => {
 /** Checked when an email is unknown, so that the response takes as long as for a wrong password. */
 const DUMMY_HASH = `${'00'.repeat(16)}:${'00'.repeat(64)}`
 
-interface UserRow { id: number; name: string; email: string; password_hash: string; on_leaderboard: number; created_at: string }
+export interface UserRow { id: number; name: string; email: string; password_hash: string; on_leaderboard: number; created_at: string; role: Role; exam: Exam; daily_goal: number; avatar: string; rating: number; friend_code: string | null }
 export const toUser = (row: UserRow): User => ({
   id: row.id, name: row.name, email: row.email, onLeaderboard: row.on_leaderboard === 1, createdAt: row.created_at,
+  role: row.role, exam: row.exam, dailyGoal: row.daily_goal, avatar: row.avatar, rating: row.rating,
 })
+
+/** Short, easy to read aloud: no 0, O, 1, I or L. */
+export const friendCode = (length = 8) => Array.from(randomBytes(length), (b) => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b % 31]).join('')
 
 declare module 'express-serve-static-core' {
   interface Locals { user: UserRow }
@@ -36,17 +42,17 @@ declare module 'express-serve-static-core' {
 export const createAuth = (db: Db, secureCookie: boolean) => {
   const cookieOptions = { httpOnly: true, sameSite: 'strict', secure: secureCookie, path: '/' } as const
 
-  const tokenOf = (req: Request) => req.headers.cookie?.split('; ').find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1)
+  const tokenOf = (req: { headers: IncomingHttpHeaders }) => req.headers.cookie?.split('; ').find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1)
 
-  const startSession = (res: Response, userId: number) => {
+  const startSession = async (res: Response, userId: number) => {
     const token = randomBytes(32).toString('hex')
     const maxAge = SESSION_DAYS * 86_400_000
-    db.run('DELETE FROM sessions WHERE expires_at < ?', new Date().toISOString())
-    db.run('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)', sha256(token), userId, new Date(Date.now() + maxAge).toISOString())
+    await db.run('DELETE FROM sessions WHERE expires_at < ?', new Date().toISOString())
+    await db.run('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)', sha256(token), userId, new Date(Date.now() + maxAge).toISOString())
     res.cookie(COOKIE, token, { ...cookieOptions, maxAge })
   }
 
-  const findUser = (req: Request) => {
+  const findUser = async (req: { headers: IncomingHttpHeaders }) => {
     const token = tokenOf(req)
     return token ? db.get<UserRow>(
       'SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?', sha256(token), new Date().toISOString(),
@@ -57,15 +63,14 @@ export const createAuth = (db: Db, secureCookie: boolean) => {
     startSession,
     findUser,
 
-    async register(name: string, email: string, password: string) {
+    async register(name: string, email: string, password: string, role: Role = 'student', exam: Exam = 'jee') {
       const passwordHash = await hashPassword(password)
-      if (db.get('SELECT 1 FROM users WHERE email = ?', email)) throw new HttpError(409, 'That email already has an account.')
-      const { lastInsertRowid } = db.run('INSERT INTO users (name, email, password_hash, created_at) VALUES (?, ?, ?, ?)', name, email, passwordHash, new Date().toISOString())
-      return Number(lastInsertRowid)
+      if (await db.get('SELECT 1 AS n FROM users WHERE email = ?', email)) throw new HttpError(409, 'That email already has an account.')
+      return db.insert('INSERT INTO users (name, email, password_hash, role, exam, friend_code, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', name, email, passwordHash, role, exam, friendCode(), new Date().toISOString())
     },
 
     async login(email: string, password: string) {
-      const user = db.get<UserRow>('SELECT * FROM users WHERE email = ?', email)
+      const user = await db.get<UserRow>('SELECT * FROM users WHERE email = ?', email)
       const valid = await verifyPassword(password, user?.password_hash ?? DUMMY_HASH)
       if (!user || !valid) throw new HttpError(401, 'Wrong email or password.')
       return user.id
@@ -74,18 +79,18 @@ export const createAuth = (db: Db, secureCookie: boolean) => {
     /** Signs out every other device as well. */
     async changePassword(req: Request, user: UserRow, current: string, next: string) {
       if (!(await verifyPassword(current, user.password_hash))) throw new HttpError(400, 'Current password is wrong.')
-      db.run('UPDATE users SET password_hash = ? WHERE id = ?', await hashPassword(next), user.id)
-      db.run('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', user.id, sha256(tokenOf(req)!))
+      await db.run('UPDATE users SET password_hash = ? WHERE id = ?', await hashPassword(next), user.id)
+      await db.run('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', user.id, sha256(tokenOf(req)!))
     },
 
-    endSession(req: Request, res: Response) {
+    async endSession(req: Request, res: Response) {
       const token = tokenOf(req)
-      if (token) db.run('DELETE FROM sessions WHERE token_hash = ?', sha256(token))
+      if (token) await db.run('DELETE FROM sessions WHERE token_hash = ?', sha256(token))
       res.clearCookie(COOKIE, cookieOptions)
     },
 
-    requireUser(req: Request, res: Response, next: NextFunction) {
-      const user = findUser(req)
+    async requireUser(req: Request, res: Response, next: NextFunction) {
+      const user = await findUser(req)
       if (!user) throw new HttpError(401, 'Please sign in.')
       res.locals.user = user
       next()

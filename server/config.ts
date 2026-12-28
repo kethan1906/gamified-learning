@@ -5,8 +5,11 @@ if (existsSync('.env')) process.loadEnvFile('.env')
 
 export const config = {
   port: Number(process.env.PORT || 3001),
-  databasePath: process.env.DATABASE_PATH || (existsSync('data/btr-bites.db') ? 'data/btr-bites.db' : 'data/jeeverse.db'),  // the first name is from before the rename
+  /** A postgres:// address, or a file for SQLite. */
+  databaseUrl: process.env.DATABASE_URL || process.env.DATABASE_PATH || (existsSync('data/btr-bites.db') ? 'data/btr-bites.db' : 'data/jeeverse.db'),  // the first name is from before the rename
   secureCookie: process.env.COOKIE_SECURE === 'true',
   trustProxy: Number(process.env.TRUST_PROXY || 0),
+  adminToken: process.env.ADMIN_TOKEN || undefined,
+  ai: process.env.AI_API_KEY ? { key: process.env.AI_API_KEY, url: process.env.AI_BASE_URL || 'https://api.groq.com/openai/v1', model: process.env.AI_MODEL || 'openai/gpt-oss-120b' } : undefined,
   clientDir: path.resolve(import.meta.dirname, '../dist'),
 }
