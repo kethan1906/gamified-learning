@@ -25,11 +25,12 @@ export default function AppLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
   useEffect(() => { setMenuOpen(false); window.scrollTo(0, 0) }, [pathname])
 
-  const link = ({ to, icon: Icon, label }: (typeof NAV)[number]) => (
-    <NavLink key={to} to={to} className={({ isActive }) => `nav-tab max-md:rounded-lg ${isActive ? 'active' : ''}`}><Icon size={17} aria-hidden />{label}</NavLink>
+  /** On a wide screen the account links are icons, so that everything stays on one line. */
+  const link = ({ to, icon: Icon, label }: (typeof NAV)[number], small = false) => (
+    <NavLink key={to} to={to} title={small ? label : undefined} className={({ isActive }) => `nav-tab max-md:rounded-lg ${isActive ? 'active' : ''}`}><Icon size={small ? 20 : 17} aria-hidden /><span className={small ? 'md:sr-only' : ''}>{label}</span></NavLink>
   )
-  const links = NAV.map(link), account = [...ACCOUNT, ...(user.role === 'admin' ? [{ to: '/admin', icon: Shield, label: 'Admin' }] : [])].map(link)
-  const exit = <button type="button" className="nav-tab" onClick={() => signOut.mutate()}><LogOut size={17} aria-hidden />Sign out</button>
+  const links = NAV.map((n) => link(n)), account = [...ACCOUNT, ...(user.role === 'admin' ? [{ to: '/admin', icon: Shield, label: 'Admin' }] : [])].map((n) => link(n, true))
+  const exit = <button type="button" className="nav-tab" title="Sign out" onClick={() => signOut.mutate()}><LogOut size={20} aria-hidden /><span className="md:sr-only">Sign out</span></button>
 
   return (
     <>

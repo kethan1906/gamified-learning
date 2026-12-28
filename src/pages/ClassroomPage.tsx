@@ -77,7 +77,7 @@ function Report({ classId, student, onClose }: { classId: number; student: numbe
   )
 }
 
-const Progress = ({ a }: { a: ClassAssignment }) => <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">{a.progress.map((p) => <li key={p.id} className="flex items-center justify-between gap-3"><span className="truncate">{p.name}</span><span className="flex items-center gap-1 tabular-nums">{p.have >= a.goal && <Check size={16} aria-label="Done" />}{p.have}/{a.goal}</span></li>)}</ul>
+const Progress = ({ a }: { a: ClassAssignment }) => <ul className="mt-3 grid gap-x-10 gap-y-1.5 sm:grid-cols-2">{a.progress.map((p) => <li key={p.id} className="flex items-center justify-between gap-3"><span className="truncate">{p.name}</span><span className="flex items-center gap-1 tabular-nums">{p.have >= a.goal && <Check size={16} aria-label="Done" />}{p.have}/{a.goal}</span></li>)}</ul>
 
 export default function ClassroomPage() {
   const id = Number(useParams().id), client = useQueryClient(), navigate = useNavigate(), room = useQuery({ queryKey: ['classroom', id], queryFn: () => api.classroom(id), refetchInterval: 30_000 }), [adding, setAdding] = useState(false), [student, setStudent] = useState<number | null>(null), [sure, setSure] = useState<string | null>(null)

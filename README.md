@@ -14,15 +14,17 @@ JEEVERSE teaches JEE and NEET topics as 3D games. You calculate the launch, the 
 | Part | State |
 | --- | --- |
 | Syllabus index | 64 units and 166 topics from the official JEE Main 2027 and NEET documents, in `shared/syllabus.ts` |
-| Topic games | 12 new games with 5 or 6 levels each, and the 4 original games. Together they cover **19 of 166 topics**. Every other topic has a designed game that is not built, and the site says so |
+| Topic games | 24 games with 5 or 6 levels each, and the 4 original games. Together they cover **31 of 166 topics**. Every other topic has a designed game that is not built, and the site says so |
 | Multiplayer | Rooms with codes, quick match with ratings, teams, classrooms, a shared 3D arena, game duels, reconnecting, a weekly cup |
 | Practice and tests | Practice per unit, unit and subject tests, full mocks in the pattern of JEE Main (75 questions) and NEET (180) |
 | Question bank | 96 written questions, about 80 rules that compute new numbers each time, and fact tables. In a full mock some rules can appear in related forms |
 | Previous-year questions | The tools are ready (import, source, year). **No questions are included**, because none may be shown without a verified source |
+| Topic pages | All 166 topics have goals, a short explanation and one question that checks it, by class 11 and 12. They were written for this site, not copied from a textbook, and have not been reviewed by a teacher |
+| Classrooms | A teacher makes a classroom, students join with its code. Assignments (a game, a topic or questions), teams, live matches, a report for each student. Progress is counted from what students did |
 | Lessons | Key ideas and formulas for every unit. A video can be linked per unit in the admin pages; none is linked yet |
 | Revision | Missed questions return after 1, 3, 7, 16 and 35 days |
 | Doubts | Search over the notes. With an AI key, an answer written from them |
-| Admin | Questions, import, lessons, hiding games, student reports |
+| Admin | Accounts (role, suspend, temporary password), activity, classrooms, a log of every change, questions, import, lessons, topic texts, hiding games, student reports |
 
 ### The topic games
 
@@ -40,12 +42,25 @@ JEEVERSE teaches JEE and NEET topics as 3D games. You calculate the launch, the 
 | Cell Explorer | Organelles | Which structure does each job |
 | Heart Voyage | Circulation | The route of a red blood cell |
 | Gene Garden | Inheritance | The genes of two parents |
+| Loop Master | Work and energy | How high a coaster has to start |
+| Banked Curve | Laws of motion | The tilt of a road |
+| Clock Tower | Oscillations | The length of a pendulum |
+| Beam Bender | Moving charges | The magnetic field around a beam |
+| Light Catcher | Photoelectric effect | Light and stopping voltage |
+| Vault Logic | Logic gates | Which gates open a vault |
+| Battery Builder | Electrochemistry | The two electrodes |
+| Dose Timer | Kinetics | When to give a dose, and how much |
+| Cone Slicer | Conic sections | The angle of the cut |
+| Land Surveyor | Area under a curve | Where a plot of land ends |
+| Gene Reader | Gene expression | The message and its amino acids |
+| Kidney Run | Excretion | What each part of a nephron does |
 
 ### How the new parts work
 
 - **Scores are judged on the server.** The rules of a topic game are pure functions in `shared/games`. The browser sends only what the player set, and the server works out the result with the same code. The four original games are real-time and still score in the browser, so they pay no leaderboard XP.
 - **Add a topic game:** write its rules in `shared/games`, register it in `shared/games/index.ts`, and add a scene in `src/topic/scenes`. The tests then check that every level, and 450 made-up ones, can be solved.
 - **Multiplayer** is a WebSocket at `/ws` on the same server (`server/realtime`). The server moves the players, runs the clock and holds the answers. Rooms live in memory, so this version runs as **one process**; the file explains what to change for more. A restart ends running matches.
+- **Permissions** are checked in `server/classrooms.ts` and `server/admin.ts`, not in the pages. A teacher reads only their own classrooms and the students in them. Other people get "not found".
 - **Storage** is PostgreSQL when `DATABASE_URL` is set and SQLite otherwise. The same tests run on both.
 - **Tile pictures** come from the games: `npm run dev`, then `python3 dev/covers.py`.
 
@@ -301,6 +316,11 @@ Errors are JSON: `{"error": "message"}`. Every route below the first four needs 
 | `GET` | `/api/leaderboard?period=all\|week` | Top 20 and your own position |
 | `GET`, `POST` | `/api/notifications`, `/api/notifications/read` | List, or mark all as read |
 | `GET`, `POST` | `/api/missions` | JEEVERSE save: read, or merge new runs into it |
+| `GET`, `POST` | `/api/topics/:id`, `/api/topics/:id/check` | A topic page, and its question |
+| `GET` | `/api/plays?before=` | Your game history |
+| `GET`, `POST` | `/api/classrooms`, `/api/classrooms/join` | Your classrooms, make one, or join one |
+| `GET`, `PATCH` | `/api/classrooms/:id` | One classroom; its teacher can change it |
+| `GET` | `/api/assignments` | Open work from all your classrooms |
 | `GET`, `POST` | `/api/games` | Game records, or save `{game, value}` |
 
 ## Implementation Details
@@ -314,6 +334,8 @@ Errors are JSON: `{"error": "message"}`. Every route below the first four needs 
 | `attempts` | One row per quiz taken: score, XP, and the user's local date for streaks |
 | `answers` | Each answer in an attempt |
 | `mastered` | Questions a user has answered correctly at least once |
+| `classrooms`, `classroom_members`, `assignments` | Classes of a teacher, their students and teams, and work that is set |
+| `topic_progress`, `topic_edits`, `audit_log` | Finished topics, texts changed by an admin, and what admins changed |
 | `badges`, `notifications`, `game_results` | Rewards, messages and game records |
 | `mission_runs`, `mission_questions` | JEEVERSE runs and solved questions |
 
@@ -330,7 +352,7 @@ Totals such as XP and streaks are calculated from `attempts`, not stored twice.
 ## Testing
 
 ```bash
-npm test          # 129 tests
+npm test
 npm run lint
 npm run build     # type check and production build
 ```
@@ -341,7 +363,8 @@ The tests run the real API against an in-memory SQLite database. They cover acco
 
 - The three original NEET papers and the daily quiz draw on the 96 written questions only.
 - Game results are measured in the browser and could be faked. They give no XP and appear only on the player's own page.
-- There is no email service, so accounts have no address verification or password reset.
+- There is no email service, so addresses are not verified. An admin can set a temporary password for somebody who forgot theirs.
+- Anybody can choose "teacher" when signing up. A teacher sees only students who joined with the classroom code.
 - The leaderboard refreshes every 30 seconds instead of updating live.
 - A guest's topic game scores stay on the device and do not move to a new account.
 - 3D performance was tested without a graphics card. Frame rates on real phones have not been measured.

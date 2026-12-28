@@ -55,7 +55,7 @@ export class Room {
   info(you: number): RoomInfo {
     return {
       code: this.code, mode: this.mode, subject: this.subject, title: this.title, ranked: this.ranked, teams: this.teams, classroom: this.classroom, phase: this.phase, round: Math.max(0, this.round), rounds: ROUNDS[this.mode], you,
-      players: [...this.people.values()].map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, rating: p.rating, team: p.team, ready: p.ready, online: p.online, score: p.score, host: p.id === this.host })),
+      players: [...this.people.values()].map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, rating: p.rating, team: this.classroom && p.id === this.host ? null : p.team, ready: p.ready, online: p.online, score: p.score, host: p.id === this.host })),
     }
   }
   private all(message: ServerMessage) { for (const id of this.people.keys()) this.hooks.send(id, message) }
