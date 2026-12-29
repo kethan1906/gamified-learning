@@ -1,7 +1,6 @@
 /** Molecules, glassware and stations for the chemistry scenes. */
 import * as THREE from 'three'
 import type { Picks, Slot } from '../../../shared/games/kit'
-import type { Verdict } from '../../../shared/games/types'
 import { BAD, bake, clear, ease, glow, GOOD, HOT, mat, vec, type Diorama, type Scene, type V } from '../diorama'
 import { group, rig, steel } from './rig'
 
@@ -82,7 +81,7 @@ export const stations = (d: Diorama, data: Picks, o: { gap: number; y?: number; 
   const scene = rig(d, { view: { target: [0, y, 0], yaw: o.yaw ?? 0.2, pitch: o.pitch ?? 0.16, dist: wide, span: Math.max(6, n * o.gap * 0.6), max: wide * 1.6 }, seconds: each * n,
     set: (move) => { at = -1; const changed = move.findIndex((k, i) => old.length > 0 && k !== old[i]); move.forEach((k, i) => { if (k !== old[i]) { parts[i].set(k); tags[i].set(data.slots[i].options[k] ?? '?') } paint(lamps[i], null) }); if (n > 1 && changed >= 0) d.focus(X(changed), y, 0, near * 1.5); old = [...move] },
     go: (t, s, _dt, move) => { const p = Math.min(n - 1e-6, t * n), i = Math.floor(p); if (i !== at) { if (at >= 0) parts[at].go(1, move[at] === data.slots[at].answer, move[at], s); at = i; if (n > 1) d.focus(X(i), y, 0, near * 1.35) } const right = move[i] === data.slots[i].answer; parts[i].go(p - i, right, move[i], s); if (p - i > 0.75) paint(lamps[i], right ? GOOD : BAD) },
-    end: (move: number[], _v: Verdict) => { parts.forEach((q, i) => q.go(1, move[i] === data.slots[i].answer, move[i], each)); data.slots.forEach((q, i) => paint(lamps[i], move[i] === q.answer ? GOOD : BAD)); d.home() }, tick: (dt, time) => parts.forEach((q) => q.tick?.(dt, time)) })
+    end: (move) => { parts.forEach((q, i) => q.go(1, move[i] === data.slots[i].answer, move[i], each)); data.slots.forEach((q, i) => paint(lamps[i], move[i] === q.answer ? GOOD : BAD)); d.home() }, tick: (dt, time) => parts.forEach((q) => q.tick?.(dt, time)) })
   return scene
 }
 /** Small stand with a rod, for apparatus. */

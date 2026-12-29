@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { Picks, Slot } from '../../../shared/games/kit'
 import { twistE, type Twist } from '../../../shared/games/organic'
-import { Arrow, burst, clear, ease, glow, GOOD, HOT, mat, tube, vec, type Diorama, type SceneMaker } from '../diorama'
+import { Arrow, bake, burst, clear, ease, glow, GOOD, HOT, mat, tube, vec, type Diorama, type SceneMaker } from '../diorama'
 import { ATOM, drop, flame, molecule, pulse, stations, type Molecule, type Station } from './atoms'
 import { ball, box, group, rig, rod, steel } from './rig'
 
@@ -73,6 +73,7 @@ export const twistScene: SceneMaker<Twist> = (d, data) => {
 export const lifeScene: SceneMaker<Picks> = (d, data) => stations(d, data, { gap: 6.6, dist: 13, y: 2.6, foot: 2.8, build: (slot, g): Station => {
   const model = group(d, [0, 2.6, 0], g), part = group(d, undefined, model), kind = slot.look, ink = ['#e8532f', '#3f8fe0', '#f0c419', '#3fb950', '#a65fd0']
   if (kind === 'dna') { for (let i = -4; i <= 4; i++) { const a = i * 0.55, y = i * 0.52, p = vec(Math.cos(a) * 1.25, y, Math.sin(a) * 1.25); for (const s of [1, -1]) ball(d, 0.24, mat(s > 0 ? '#e8b23c' : '#c3cbd4'), [p.x * s, y, p.z * s], model); if (!i) { ball(d, 0.3, glow(HOT, 0.8), [0.75, 0, 0], model); continue } for (const s of [1, -1]) { const o = rod(d, 0.13, 1.15, mat(ink[(i + 8 + (s > 0 ? 0 : 1)) % 4]), [p.x * s * 0.5, y, p.z * s * 0.5], model, 'x'); o.rotation.y = -a } } } else if (kind === 'sugar') { for (const x of [-1.35, 1.35]) { const r = d.mesh(new THREE.TorusGeometry(0.85, 0.13, 10, 6), mat('#f0c419'), [x, 0, 0], model); r.rotation.z = Math.PI / 6; for (let i = 0; i < 6; i++) ball(d, 0.2, mat(i ? ATOM.C[0] : ATOM.O[0]), [x + Math.cos(i * Math.PI / 3 + Math.PI / 6) * 0.85, Math.sin(i * Math.PI / 3 + Math.PI / 6) * 0.85, 0], model) } } else for (let i = 0; i < 9; i++) { if (i === 4) continue; const a = i * 1.5; ball(d, 0.38, mat(ink[i % 5]), [Math.cos(a) * 0.95, (i - 4) * 0.42, Math.sin(a) * 0.95], model) }
+  bake(model)
   const shapes = [() => new THREE.SphereGeometry(0.42, 24, 16), () => new THREE.BoxGeometry(0.62, 0.62, 0.62), () => new THREE.ConeGeometry(0.45, 0.8, 24)], home = kind === 'dna' ? vec(-0.5, 0, 0) : kind === 'sugar' ? vec(0, 0, 0) : vec(0.95, 0, 0), heat = slot.label.startsWith('Boiling') ? flame(d, [0, 0, 0], g) : null
   return { set: (k) => { while (part.children.length) drop(part.children[0]); if (k >= 0) d.mesh(shapes[k % 3](), glow(ink[(k + 1) % 5], 0.35), undefined, part); part.position.set(0, 2.6, 0.6) }, go: (t, right, _k, s) => { const e = ease(Math.min(1, t * 1.8)); part.position.lerpVectors(vec(0, 2.6, 0.6), home, right ? e : 0.7 * pulse(Math.min(1, t * 1.4))); part.rotation.z = right ? 0 : t * 4; heat?.flicker(s, 1.4); if (heat && right) model.scale.set(1 + 0.4 * e, 1 - 0.25 * e, 1 + 0.4 * e) }, tick: (dt) => { model.rotation.y += dt * 0.4 } }
 } })

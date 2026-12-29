@@ -26,5 +26,7 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   ...Object.fromEntries((['grams', 'react', 'formula', 'orbital', 'hotel', 'ladder', 'mos', 'boiling', 'hess', 'gibbs'] as const).map((id) => [id, () => import('./matterlab').then((m) => m[`${id}Scene`])])),
   ...Object.fromEntries((['vapour', 'icy', 'pushpull', 'steady', 'trade', 'ions', 'rates', 'hill', 'titre'] as const).map((id) => [id, () => import('./solutions').then((m) => m[`${id}Scene`])])),
   ...Object.fromEntries((['trends', 'pblock', 'dion', 'rare', 'seats', 'split', 'cleaner', 'ash', 'salts'] as const).map((id) => [id, () => import('./elements').then((m) => m[`${id}Scene`])])),
+  ...Object.fromEntries((['venn', 'machine', 'spin', 'roots', 'warp', 'crossing', 'podium', 'pascal', 'stairs', 'match'] as const).map((id) => [id, () => import('./algebra').then((m) => m[`${id}Scene`])])),
+  ...Object.fromEntries((['bridge', 'biggest', 'unwind', 'flow', 'laser', 'hoop', 'skybridge', 'evened', 'factory'] as const).map((id) => [id, () => import('./calculus').then((m) => m[`${id}Scene`])])),
 }
 export const sceneFor = (game: string) => SCENES[game]() as Promise<SceneMaker<unknown>>

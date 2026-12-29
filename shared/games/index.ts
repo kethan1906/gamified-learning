@@ -18,6 +18,8 @@ import { boiling, formula, gibbs, grams, hess, hotel, ladder, mos, orbital, reac
 import { hill, icy, ions, pushpull, rates, steady, titre, trade, vapour } from './solutions'
 import { ash, cleaner, dion, pblock, rare, salts, seats, split, trends } from './elements'
 import { auction, depot, dye, flip, isomers, life, route, shelter, traffic, twist } from './organic'
+import { crossing, machine, match, pascal, podium, roots, spin, stairs, venn, warp } from './algebra'
+import { biggest, bridge, evened, factory, flow, hoop, laser, skybridge, unwind } from './calculus'
 import { battery, dose } from './reactions'
 import { area, conic } from './space'
 import type { Difficulty, Level, TopicGame } from './types'
@@ -29,7 +31,8 @@ export const TOPIC_GAMES: TopicGame[] = [arc, orbit, field, circuit, lens, molec
   piston, squeeze, engine, swarm, blend, bounce, strings, beats, balance, flux, volts, capbank, puller, loads, jockey, coil, meter, magsort, induce, radio, grid, rescue,
   mirror, fibre, scope, slits, polar, ewave, foil, bind, rect, zener, gauge, tube,
   grams, react, formula, orbital, hotel, ladder, mos, boiling, hess, gibbs, vapour, icy, pushpull, steady, trade, ions, rates, hill, titre,
-  trends, pblock, dion, rare, seats, split, cleaner, ash, salts, isomers, shelter, twist, depot, traffic, flip, auction, route, dye, life]
+  trends, pblock, dion, rare, seats, split, cleaner, ash, salts, isomers, shelter, twist, depot, traffic, flip, auction, route, dye, life,
+  venn, machine, spin, roots, warp, crossing, podium, pascal, stairs, match, bridge, biggest, unwind, flow, laser, hoop, skybridge, evened, factory]
 /** Games that belong to no single topic. */
 export const ACTION_GAMES: TopicGame[] = [dropzone as unknown as TopicGame]
 export const gameById = new Map([...TOPIC_GAMES, ...ACTION_GAMES].map((g) => [g.id, g]))
