@@ -26,9 +26,9 @@ const Answer = ({ d }: { d: Doubt }) => (
 )
 
 export default function Doubts({ unit, topic, examples, empty }: { unit?: string; topic?: string; examples?: string[]; empty?: React.ReactNode }) {
-  const { user } = useMe(), place = topic ?? unit ?? '', turns = useStore(talk).turns.filter((t) => t.owner === user.id && t.place === place), [text, setText] = useState(''), [help, setHelp] = useState<Help>('answer'), end = useRef<HTMLDivElement>(null), box = useRef<HTMLTextAreaElement>(null)
+  const { user } = useMe(), place = topic ?? unit ?? '', turns = useStore(talk).turns.filter((t) => t.owner === user.id && t.place === place), [text, setText] = useState(''), [help, setHelp] = useState<Help>('answer'), latest = useRef<HTMLDivElement>(null), box = useRef<HTMLTextAreaElement>(null)
   const waiting = turns.some((t) => !t.reply && !t.error), ready = text.trim().length > 4 && !waiting, last = turns.at(-1)
-  useEffect(() => { if (last) end.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [last?.id, last?.reply]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (last) latest.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }, [last?.id, last?.reply]) // eslint-disable-line react-hooks/exhaustive-deps
   const send = (question: string, how = help) => {
     const id = ++count, change = (part: Partial<Turn>) => talk.set((s) => ({ turns: s.turns.map((t) => (t.id === id ? { ...t, ...part } : t)) }))
     talk.set((s) => ({ turns: [...s.turns, { id, owner: user.id, place, question, help: how }] })); setText('')
@@ -38,10 +38,9 @@ export default function Doubts({ unit, topic, examples, empty }: { unit?: string
     <div className="grid gap-5">
       {turns.length === 0 && empty}
       {turns.length > 0 && <div className="thread" aria-live="polite">{turns.map((t) => (
-        <div key={t.id} className="grid gap-4"><p className="ask-me">{t.question}</p>
+        <div key={t.id} ref={t === last ? latest : undefined} className="grid scroll-mt-24 gap-4"><p className="ask-me">{t.question}</p>
           <div className="answer"><Logo size={34} />{t.reply ? <Answer d={t.reply} /> : t.error ? <div className="notice grid justify-items-start gap-3" role="alert">{t.error}<Button small onClick={() => { talk.set((s) => ({ turns: s.turns.filter((x) => x.id !== t.id) })); send(t.question, t.help) }}><RotateCcw size={16} aria-hidden />Ask again</Button></div> : <div role="status"><span className="dots" aria-hidden><i /><i /><i /></span><span className="hint ml-3">Reading the notes and writing an answer</span></div>}</div></div>
       ))}</div>}
-      {last && <div ref={end} className="-mt-5" />}
       {examples && turns.length === 0 && <ul className="grid gap-2 sm:grid-cols-2" aria-label="Example questions">{examples.map((q) => <li key={q}><button type="button" className="mini-next w-full cursor-pointer text-left text-[15px]" onClick={() => { setText(q); box.current?.focus() }}>{q}</button></li>)}</ul>}
       <form className="grid gap-2.5" onSubmit={(e) => { e.preventDefault(); if (ready) send(text.trim()) }}>
         <div className="composer"><label htmlFor={`doubt-${place}`} className="sr-only">Your doubt</label><textarea ref={box} id={`doubt-${place}`} rows={2} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (ready) send(text.trim()) } }} placeholder={turns.length ? 'Ask another. Each question is answered on its own.' : 'What is not clear? Write one full question.'} />

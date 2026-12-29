@@ -17,10 +17,12 @@ describe('answers of the AI helper', () => {
     expect(html('1. one\n2. two')).toContain('<ol start="1"><li class="whitespace-pre-line">one</li>')
     expect(html('```py\na = 1\n```')).toContain('<pre><code>a = 1</code></pre>')
     expect(html('$$v^{2} = u_0 + \\frac{1}{2}at$$')).toContain('v<sup>2</sup> = u<sub>0</sub> + 1/2at')
+    expect(html('*Range*: 2 * 3 * 4\n\n---\n\nend')).toContain('<em>Range</em>: 2 * 3 * 4</p><hr/><p')
+    expect(html('| a | b |\n|---|:-:|\n| 1 | **2** |')).toContain('<td>1</td><td><strong>2</strong></td>')
     expect(html('a file_name stays')).toContain('file_name')
   })
   it('ends for unfinished input', () => {
-    for (const text of ['$$', '\\[ x', '- ', '1.', '#', '```', '**a', '$$a\nb', '1. a\n- b\n2. c', '']) expect(html(text)).toContain('class="rich"')
+    for (const text of ['$$', '\\[ x', '- ', '1.', '#', '```', '**a', '$$a\nb', '1. a\n- b\n2. c', '| a |', '| a |\n|--|', '--', '*', '***', '']) expect(html(text)).toContain('class="rich"')
   })
 })
 

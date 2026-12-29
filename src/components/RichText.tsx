@@ -9,13 +9,15 @@ const plainTex = (s: string) => {
 }
 /** Raised and lowered parts. A lowered part is only read inside formulas, because an underscore in text is just an underscore. */
 const raised = (s: string, formula: boolean): ReactNode[] => s.split(formula ? /(\^\{[^}]*\}|\^-?\w+|_\{[^}]*\}|_\w)/ : /(\^\{[^}]*\}|\^\(?-?\w+\)?)/).map((x, i) => (i % 2 ? (x[0] === '^' ? <sup key={i}>{x.slice(1).replace(/^[{(]|[})]$/g, '')}</sup> : <sub key={i}>{x.slice(1).replace(/^\{|\}$/g, '')}</sub>) : <Fragment key={i}>{x}</Fragment>))
-const inline = (s: string): ReactNode[] => s.split(/(\*\*[^*]+\*\*|`[^`]+`|\\\(.+?\\\)|\$[^$\n]+\$)/).map((x, i) => {
+const inline = (s: string): ReactNode[] => s.split(/(\*\*[^*]+\*\*|(?<![\w*])\*[^\s*](?:[^*\n]*[^\s*])?\*(?![\w*])|`[^`]+`|\\\(.+?\\\)|\$[^$\n]+\$)/).map((x, i) => {
   if (i % 2 === 0) return <Fragment key={i}>{raised(x, false)}</Fragment>
   if (x.startsWith('**')) return <strong key={i}>{raised(x.slice(2, -2), false)}</strong>
+  if (x[0] === '*') return <em key={i}>{raised(x.slice(1, -1), false)}</em>
   if (x[0] === '`') return <code key={i}>{x.slice(1, -1)}</code>
   return <span key={i} className="font-semibold">{raised(plainTex(x.replace(/^(\\\(|\$)|(\\\)|\$)$/g, '')), true)}</span>
 })
 
+const ROW = /^\s*\|.*\|\s*$/, LINE = /^\s*\|[\s:|-]+\|\s*$/
 const BULLET = /^\s*[-*•]\s+/, NUMBER = /^\s*\d+[.)]\s+/
 const blocks = (text: string) => {
   const out: ReactNode[] = [], lines = text.split('\n')
@@ -24,9 +26,11 @@ const blocks = (text: string) => {
     if (!line) { i++; continue }
     const formula = line.match(/^(?:\$\$|\\\[)(.*?)(?:\$\$|\\\])?$/)
     if (formula) { let body = formula[1]; if (!/(\$\$|\\\])$/.test(line.slice(2))) { i++; while (i < lines.length && !/(\$\$|\\\])\s*$/.test(lines[i])) body += ` ${lines[i++]}`; body += ` ${(lines[i] ?? '').replace(/(\$\$|\\\])\s*$/, '')}` } i++; out.push(<p key={i} className="formula">{raised(plainTex(body.trim()), true)}</p>); continue }
+    if (/^([-*_])\1{2,}$/.test(line)) { out.push(<hr key={i} />); i++; continue }
+    if (ROW.test(line) && LINE.test(lines[i + 1] ?? '')) { const cells = (r: string) => r.trim().slice(1, -1).split('|').map((c) => inline(c.trim())), head = cells(line), rows: ReactNode[][] = []; i += 2; while (i < lines.length && ROW.test(lines[i])) rows.push(cells(lines[i++])); out.push(<div key={i} className="overflow-x-auto"><table className="plain"><thead><tr>{head.map((c, k) => <th key={k}>{c}</th>)}</tr></thead><tbody>{rows.map((r, k) => <tr key={k}>{r.map((c, n) => <td key={n}>{c}</td>)}</tr>)}</tbody></table></div>); continue }
     if (/^#{1,4}\s/.test(line)) { out.push(<h3 key={i}>{inline(line.replace(/^#+\s/, ''))}</h3>); i++; continue }
     if (kind) { const items: string[] = [], first = Number(line.match(/^\d+/)?.[0] ?? 1); while (i < lines.length && lines[i].trim()) { if (kind.test(lines[i])) items.push(lines[i].replace(kind, '')); else if (/^\s*[-*•\d]/.test(lines[i]) && (BULLET.test(lines[i]) || NUMBER.test(lines[i]))) break; else items[items.length - 1] += `\n${lines[i].trim()}`; i++ } const rows = items.map((x, k) => <li key={k} className="whitespace-pre-line">{inline(x)}</li>); out.push(kind === NUMBER ? <ol key={i} start={first}>{rows}</ol> : <ul key={i}>{rows}</ul>); continue }
-    const part: string[] = []; while (i < lines.length && lines[i].trim() && !BULLET.test(lines[i]) && !NUMBER.test(lines[i]) && !/^\s*(#{1,4}\s|\$\$|\\\[)/.test(lines[i])) part.push(lines[i++].trim())
+    const part: string[] = []; while (i < lines.length && lines[i].trim() && !BULLET.test(lines[i]) && !NUMBER.test(lines[i]) && !/^\s*(#{1,4}\s|\$\$|\\\[)/.test(lines[i]) && !/^\s*([-*_])\1{2,}\s*$/.test(lines[i]) && !(ROW.test(lines[i]) && LINE.test(lines[i + 1] ?? ''))) part.push(lines[i++].trim())
     if (part.length) out.push(<p key={`p${i}`} className="whitespace-pre-line">{inline(part.join('\n'))}</p>); else i++
   }
   return out
