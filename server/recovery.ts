@@ -34,13 +34,19 @@ export const createRecovery = ({ db, auth, now, mail, google, site, secureCookie
   const letter = async (address: string) => {
     const user = await db.get<UserRow>('SELECT * FROM users WHERE email = ? AND disabled = 0', address), at = now()
     if (!user) return
-    const recent = await db.all<{ created_at: string }>('SELECT created_at FROM password_resets WHERE user_id = ? AND created_at > ? ORDER BY created_at DESC', user.id, new Date(at.getTime() - 86_400_000).toISOString())
-    // Nobody can fill a mailbox, or use up the day's mails, by pressing the button again and again.
-    if (recent.length >= PER_DAY || (recent[0] && at.getTime() - Date.parse(recent[0].created_at) < 60_000)) return
-    const token = random()
-    await db.run('DELETE FROM password_resets WHERE created_at < ?', new Date(at.getTime() - 86_400_000).toISOString())
-    await db.run('UPDATE password_resets SET used = 1 WHERE user_id = ?', user.id)
-    await db.run('INSERT INTO password_resets (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)', sha256(token), user.id, new Date(at.getTime() + MINUTES * 60_000).toISOString(), at.toISOString())
+    // One at a time for each account, so that two requests at the same moment send one mail.
+    const token = await db.transaction(async () => {
+      await db.lock(user.id)
+      const recent = await db.all<{ created_at: string }>('SELECT created_at FROM password_resets WHERE user_id = ? AND created_at > ? ORDER BY created_at DESC', user.id, new Date(at.getTime() - 86_400_000).toISOString())
+      // Nobody can fill a mailbox, or use up the day's mails, by pressing the button again and again.
+      if (recent.length >= PER_DAY || (recent[0] && at.getTime() - Date.parse(recent[0].created_at) < 60_000)) return null
+      const token = random()
+      await db.run('DELETE FROM password_resets WHERE created_at < ?', new Date(at.getTime() - 86_400_000).toISOString())
+      await db.run('UPDATE password_resets SET used = 1 WHERE user_id = ?', user.id)
+      await db.run('INSERT INTO password_resets (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)', sha256(token), user.id, new Date(at.getTime() + MINUTES * 60_000).toISOString(), at.toISOString())
+      return token
+    })
+    if (!token) return
     // After the # so that the token never reaches a server log or another site.
     await send(user.email, 'Choose a new JEEVERSE password', `Hello ${user.name},\n\nOpen this link to choose a new password. It works once, for ${MINUTES} minutes:\n\n${site}/reset-password#${token}\n\nDid you not ask for this? Then ignore this email. Your password stays as it is.\n\nJEEVERSE`)
   }
