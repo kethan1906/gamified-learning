@@ -36,7 +36,7 @@ function Question({ whole, q, n, response, solution, locked, saved, onAnswer, on
   const number = Number(text.replace(',', '.').replace('−', '-')), valid = text.trim() !== '' && Number.isFinite(number)
   return (
     <article className="grid gap-4">
-      <div className="flex flex-wrap items-center gap-2"><strong className="text-lg">Question {n}</strong><span className={clsx('badge capitalize', q.difficulty)}>{q.difficulty}</span><span className="badge">{unitById.get(q.unit)!.name}</span>{q.source && <span className="badge">{q.source}</span>}<span className="flex-1" /><button type="button" className="chip" aria-pressed={saved} aria-label={saved ? 'Remove bookmark' : 'Bookmark this question'} onClick={onSave}><Bookmark size={17} fill={saved ? 'currentColor' : 'none'} aria-hidden /></button></div>
+      <div className="flex flex-wrap items-center gap-2"><strong className="text-lg">Question {n}</strong><span className={clsx('badge capitalize', q.difficulty)}>{q.difficulty}</span><span className="badge min-w-0 !whitespace-normal">{unitById.get(q.unit)!.name}</span>{q.source && <span className="badge">{q.source}</span>}<span className="flex-1" /><button type="button" className="chip" aria-pressed={saved} aria-label={saved ? 'Remove bookmark' : 'Bookmark this question'} onClick={onSave}><Bookmark size={17} fill={saved ? 'currentColor' : 'none'} aria-hidden /></button></div>
       <h2 className="whitespace-pre-line text-[20px] font-semibold !leading-snug !tracking-[-0.01em]">{q.prompt}</h2>
       {q.options ? <div className="grid gap-3" role="radiogroup" aria-label="Options" onKeyDown={arrows}>{q.options.map((o, i) => {
         const right = solution?.answer === i, wrong = solution && value === i && !right
