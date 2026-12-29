@@ -17,5 +17,7 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   area: () => import('./area').then((m) => m.areaScene),
   reader: () => import('./reader').then((m) => m.readerScene),
   kidney: () => import('./kidney').then((m) => m.kidneyScene),
+  ...Object.fromEntries((['scales', 'shop', 'ring', 'dock', 'ramp', 'buffer', 'yard'] as const).map((id) => [id, () => import('./mechanics').then((m) => m[`${id}Scene`])])),
+  ...Object.fromEntries((['crane', 'span', 'race', 'skate', 'weigh', 'kepler', 'wire', 'venturi', 'bead', 'bath', 'wall'] as const).map((id) => [id, () => import('./bodies').then((m) => m[`${id}Scene`])])),
 }
 export const sceneFor = (game: string) => SCENES[game]() as Promise<SceneMaker<unknown>>
