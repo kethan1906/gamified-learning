@@ -19,5 +19,8 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   kidney: () => import('./kidney').then((m) => m.kidneyScene),
   ...Object.fromEntries((['scales', 'shop', 'ring', 'dock', 'ramp', 'buffer', 'yard'] as const).map((id) => [id, () => import('./mechanics').then((m) => m[`${id}Scene`])])),
   ...Object.fromEntries((['crane', 'span', 'race', 'skate', 'weigh', 'kepler', 'wire', 'venturi', 'bead', 'bath', 'wall'] as const).map((id) => [id, () => import('./bodies').then((m) => m[`${id}Scene`])])),
+  ...Object.fromEntries((['piston', 'squeeze', 'engine', 'swarm', 'blend', 'bounce', 'strings', 'beats'] as const).map((id) => [id, () => import('./heat').then((m) => m[`${id}Scene`])])),
+  ...Object.fromEntries((['balance', 'flux', 'volts', 'capbank', 'puller', 'loads', 'jockey', 'coil', 'meter', 'magsort', 'induce', 'radio', 'grid', 'rescue'] as const).map((id) => [id, () => import('./electric').then((m) => m[`${id}Scene`])])),
+  ...Object.fromEntries((['mirror', 'fibre', 'scope', 'slits', 'polar', 'ewave', 'foil', 'bind', 'rect', 'zener', 'gauge', 'tube'] as const).map((id) => [id, () => import('./light').then((m) => m[`${id}Scene`])])),
 }
 export const sceneFor = (game: string) => SCENES[game]() as Promise<SceneMaker<unknown>>

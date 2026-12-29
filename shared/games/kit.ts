@@ -31,3 +31,21 @@ export const lab = <D>(g: Lab<D>) => {
   })
 }
 export { step }
+
+/* ---------- choosing instead of setting ---------- */
+export interface Slot { label: string; options: string[]; answer: number; why: string }
+export interface Picks { slots: Slot[]; note?: string[] }
+type PickLevel<D> = [title: string, difficulty: Difficulty, data: D, brief: string, hint: string]
+export interface Chooser<D extends Picks> extends Pick<Lab<D>, 'id' | 'name' | 'topic' | 'tagline' | 'run' | 'goals' | 'ideas' | 'how' | 'formulas'> { good: string; levels: PickLevel<D>[]; make: (r: Rng, difficulty: Difficulty) => [data: D, brief: string, hint: string] }
+/** A game of decisions: every slot has one right option, and each decision changes what happens in the scene. */
+export const chooser = <D extends Picks>(g: Chooser<D>) => {
+  const level = (id: string, [title, difficulty, data, brief, hint]: PickLevel<D>): Level<D> => ({ id, title, difficulty, data, brief, hint, given: data.note ?? [], solution: data.slots.map((s) => s.answer) })
+  return game<D>({
+    id: g.id, name: g.name, topic: g.topic, tagline: g.tagline, run: g.run, goals: g.goals, how: g.how, formulas: g.formulas, ideas: g.ideas.map(([title, text]) => ({ title, text })), levels: g.levels.map((l, i) => level(`${g.id}-${i + 1}`, l)),
+    make: (r, difficulty) => { const [data, brief, hint] = g.make(r, difficulty); return level(`${g.id}-x`, ['New round', difficulty, data, brief, hint]) },
+    controls: (d) => d.slots.map((s): Control => ({ kind: 'pick', label: s.label, options: s.options, start: -1 })),
+    judge: (d, move) => { const right = d.slots.filter((s, i) => s.answer === move[i]).length, n = d.slots.length; return verdict(right === n ? 100 : right / n * 75, [g.good, right ? `${right} of ${n} are right` : 'None of these is right yet'], d.slots.map((s, i) => `${s.label}: ${s.options[s.answer]}. ${s.why}${move[i] === s.answer ? '' : ` You chose ${s.options[move[i]]}.`}`).concat(n === 1 ? ['One decision, one result.'] : [])) },
+  })
+}
+/** Slots for sorting things into the same few groups. */
+export const sortInto = (options: string[], items: [name: string, group: number, why: string][]): Slot[] => items.map(([label, answer, why]) => ({ label, options, answer, why }))
