@@ -13,6 +13,7 @@
     "build": "tsc --noEmit && vite build",
     "start": "tsx server/index.ts",
     "seed": "tsx server/seed.ts",
+    "live": "tsx scripts/live.ts",
     "catalogue": "tsx scripts/catalogue.ts",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",

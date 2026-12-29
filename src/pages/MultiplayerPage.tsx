@@ -23,9 +23,9 @@ function FriendsPanel({ m }: { m: Match }) {
   const act = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSuccess: refresh, onError: (e) => toast.error(e.message) })
   return (
     <Panel title="Friends">
-      <QueryState query={friends}>{(f) => <div className="grid gap-5">
-        <div className="flex items-center justify-between gap-3"><div><span className="hint">Your friend code</span><p className="code">{f.code}</p></div><Button small onClick={() => copy(f.code, 'Friend code')}><Copy size={16} aria-hidden />Copy</Button></div>
-        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); add.mutate() }}><input className="input uppercase" aria-label="Friend code" placeholder="Friend's code" value={code} maxLength={12} onChange={(e) => setCode(e.target.value)} /><Button small type="submit" busy={add.isPending} disabled={code.trim().length < 6}>Add</Button></form>
+      <QueryState query={friends}>{(f) => <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><span className="hint">Your friend code</span><p className="code">{f.code}</p></div><Button small onClick={() => copy(f.code, 'Friend code')}><Copy size={16} aria-hidden />Copy</Button></div>
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); add.mutate() }}><input className="input min-w-0 flex-1 uppercase" aria-label="Friend code" placeholder="Friend's code" value={code} maxLength={12} onChange={(e) => setCode(e.target.value)} /><Button small type="submit" busy={add.isPending} disabled={code.trim().length < 6}>Add</Button></form>
         {f.incoming.map((x) => <div key={x.id} className="caption flex items-center justify-between gap-3"><span><strong>{x.name}</strong> wants to be friends</span><Button small variant="primary" onClick={() => act.mutate(() => api.acceptFriend(x.id))}>Accept</Button></div>)}
         {f.friends.length > 0 ? <ul className="grid gap-3">{f.friends.map((x) => <li key={x.id} className="flex items-center gap-3"><Avatar value={x.avatar} /><span className="min-w-0 flex-1"><strong className="block truncate">{x.name}</strong><span className="hint">{x.online ? 'Online' : 'Offline'}, rating {x.rating}</span></span>{m.room?.phase === 'lobby' && !m.room.players.some((p) => p.id === x.id) && <Button small variant="primary" onClick={() => { m.send({ t: 'invite', friend: x.id }); toast.success(`${x.name} was invited`) }}>Invite</Button>}<button type="button" className="chip !px-3" aria-label={`Remove ${x.name}`} onClick={() => setGoing(x)}><UserMinus size={16} /></button></li>)}</ul> : <Empty icon={Users} title="No friends yet"><p>Swap codes with a friend. Then you can invite each other into a room.</p></Empty>}
         <Confirm open={Boolean(going)} title={`Remove ${going?.name ?? 'this friend'}?`} action="Remove" onNo={() => setGoing(null)} onYes={() => { const { id } = going!; setGoing(null); act.mutate(() => api.removeFriend(id)) }}><p>You no longer see each other's progress. You can add each other again with a code.</p></Confirm>
@@ -73,7 +73,7 @@ function Setup({ m }: { m: Match }) {
 function Classes() {
   const list = useQuery({ queryKey: ['classes'], queryFn: api.classes })
   if (!list.data?.length) return null
-  return <Panel title="Your classes"><div className="grid gap-4">{list.data.map((c) => { const mean = c.players.length ? Math.round(c.players.reduce((s, p) => s + p.score, 0) / c.players.length) : 0; return <details key={c.id} className="caption"><summary className="cursor-pointer"><strong>{c.subject}</strong>, {MODES[c.mode as Mode].name}, {new Date(c.at).toLocaleString()}. {c.players.length} students, average {mean}</summary><table className="plain mt-3"><thead><tr><th>Place</th><th>Student</th><th>Score</th></tr></thead><tbody>{c.players.map((p) => <tr key={p.name + p.place}><td>{p.place}</td><td>{p.name}</td><td>{p.score}</td></tr>)}</tbody></table></details> })}</div></Panel>
+  return <Panel title="Your classes"><div className="grid gap-4">{list.data.map((c) => { const mean = c.players.length ? Math.round(c.players.reduce((s, p) => s + p.score, 0) / c.players.length) : 0; return <details key={c.id} className="caption"><summary className="cursor-pointer"><strong>{c.subject}</strong>, {MODES[c.mode as Mode].name}, {new Date(c.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}. {c.players.length} student{c.players.length === 1 ? '' : 's'}, average {mean}</summary><table className="plain mt-3"><thead><tr><th>Place</th><th>Student</th><th>Score</th></tr></thead><tbody>{c.players.map((p) => <tr key={p.name + p.place}><td>{p.place}</td><td>{p.name}</td><td>{p.score}</td></tr>)}</tbody></table></details> })}</div></Panel>
 }
 
 export default function MultiplayerPage() {
@@ -84,6 +84,9 @@ export default function MultiplayerPage() {
   const forClass = Number(params.get('class'))
   useEffect(() => { if (forClass && line === 'open' && !asked.current) { asked.current = true; send({ t: 'create', mode: params.get('mode') === 'arena' ? 'arena' : 'duel', subject: params.get('subject') ?? '', teams: params.get('teams') === '1', classroom: true, classId: forClass }); setParams({}, { replace: true }) } }, [forClass, line, send, params, setParams])
   const inside = room && room.phase !== 'lobby'
+  // Some networks and browsers block live connections. After a while, say so instead of trying in silence.
+  const [stuck, setStuck] = useState(false)
+  useEffect(() => { if (line !== 'lost') return setStuck(false); const t = setTimeout(() => setStuck(true), 12_000); return () => clearTimeout(t) }, [line])
   useEffect(() => { if (error && !inside) toast.error(error.text) }, [error, inside])
   useEffect(() => { if (over) for (const k of ['me', 'matches', 'dashboard', 'learning', 'leaderboard', 'notifications', 'classes', 'classroom', 'plays', 'shop', 'revision']) void client.invalidateQueries({ queryKey: [k] }) }, [over, client])
   if (inside) return <MatchView m={m} />
@@ -91,9 +94,9 @@ export default function MultiplayerPage() {
     <>
       <PageHeader title="Multiplayer" intro="Being right counts for most of the points. Speed adds a little, and guessing adds nothing." />
       {line === 'replaced' && <p className="notice">Multiplayer is open in another tab. Close it there, then reload this page.</p>}
-      {line === 'lost' && <p className="notice">Trying to reach the match server.</p>}
+      {line === 'lost' && <p className="notice" role="status">Trying to reach the match server.{stuck && ' Some school and office networks block live matches. Try another network or mobile data. The rest of JEEVERSE works without it.'}</p>}
       {invite && <div className="caption flex flex-wrap items-center justify-between gap-3"><span><strong>{invite.from}</strong> invites you to {invite.title}</span><span className="flex gap-2"><Button small variant="primary" onClick={() => { send({ t: 'join', code: invite.code }); dismiss() }}>Join</Button><Button small onClick={dismiss}>Not now</Button></span></div>}
-      <div className="grid items-start gap-6 lg:grid-cols-[8fr_5fr]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,8fr)_minmax(0,5fr)]">
         <div className="grid gap-6">{room ? <Room m={m} room={room} /> : <Setup m={m} />}{user.role !== 'student' && <Classes />}
           <Panel title="Your last matches"><QueryState query={history}>{(list) => (list.length ? <ul className="recent wide">{list.map((x) => <li key={x.id}><span><strong>{x.subject}</strong><span className="hint block">{x.players.map((p) => `${p.name} ${p.score}`).join(', ')}</span></span><span className="hint">{new Date(x.at).toLocaleDateString()}</span><b>{x.place === 1 ? 'Won' : `Number ${x.place}`}{x.ratingChange ? ` (${x.ratingChange > 0 ? '+' : '−'}${Math.abs(x.ratingChange)})` : ''}</b></li>)}</ul> : <p className="soft">Your finished matches will be listed here.</p>)}</QueryState></Panel></div>
         <FriendsPanel m={m} />

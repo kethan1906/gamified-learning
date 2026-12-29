@@ -46,6 +46,11 @@
 - The arrow keys did nothing in the options of a question.
 - "A bead slides down a smooth track" had two possible answers, because a bead on a wire needs less height. It is a block now.
 - "The inputs of a OR gate" is "an OR gate" now.
+- On Multiplayer, at window widths near 1040, the Friends card was narrower than its content. The page did not overflow, so earlier checks missed it. A new check looks for anything that sticks out of its card: 30 pages at 13 widths, nothing left.
+- On a 320 px phone, a long chapter name stuck out of the question card.
+- "1 students" is "1 student" now.
+- When a network blocks live connections, Multiplayer said "Trying to reach the match server." for ever. After 12 seconds it now says what to do.
+- `npm run live` (and the "Live check" action on GitHub) checks the live site from outside, the match server's line included.
 
 ## Limits that remain
 
