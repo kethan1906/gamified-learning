@@ -304,6 +304,8 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits
 
   if (clientDir && existsSync(path.join(clientDir, 'index.html'))) {
     app.use('/assets', express.static(path.join(clientDir, 'assets'), { immutable: true, maxAge: '1y' }))
+    // The browser must always ask for the newest service worker, or an old one could keep an old version alive.
+    app.get('/sw.js', (_req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(clientDir, 'sw.js')))
     app.use(express.static(clientDir))
     app.get('/{*path}', (_req, res) => res.sendFile(path.join(clientDir, 'index.html')))
   }
