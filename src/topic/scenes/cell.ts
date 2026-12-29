@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { cellNumbers, PARTS, type CellTask, type PartId } from '../../../shared/games/biology'
 import { play } from '../../jeeverse/core/audio'
-import { BAD, burst, clear, GOOD, HOT, mat, tube, vec, type SceneMaker, type V } from '../diorama'
+import { BAD, bake, burst, clear, GOOD, HOT, mat, tube, vec, type SceneMaker, type V } from '../diorama'
 
 export const cellScene: SceneMaker<CellTask> = (d, data) => {
   const plant = data.kind === 'plant', numbers = cellNumbers(data), where = new Map<PartId, { group: THREE.Group; label: ReturnType<typeof d.label>; at: THREE.Vector3 }>()
@@ -65,6 +65,8 @@ export const cellScene: SceneMaker<CellTask> = (d, data) => {
   }
   d.plate(plant ? 8.4 : 6.6, plant ? -4.9 : -5.1)
   d.look({ target: [0, -0.2, 0], yaw: plant ? 0.15 : 0.1, pitch: 0.24, dist: plant ? 23 : 20, span: 8.5, min: 5 })
+  // Hundreds of ribosomes, pores and proteins: one mesh for each kind.
+  for (const g of [...d.root.children]) if (g.userData.tap) bake(g)
   const names = (on: boolean) => numbers.forEach((id, i) => where.get(id)!.label.set(on ? `${i + 1}. ${PARTS[id][0]}` : String(i + 1)))
   names(false)
 

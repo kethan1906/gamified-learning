@@ -1,5 +1,5 @@
 /** A match on the whole screen: the arena, or a duel on the workbench. */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { LogOut, Wifi, WifiOff } from 'lucide-react'
 import '../jeeverse/ui/jeeverse.css'
@@ -64,8 +64,8 @@ function ArenaView({ m, room, leave }: { m: Match; room: RoomInfo; leave: () => 
 
 function DuelView({ m, room, leave }: { m: Match; room: RoomInfo; leave: () => void }) {
   const left = useClock(m.ends), game = gameById.get(room.subject)!, l = m.level, teacher = room.classroom && room.players.find((p) => p.id === room.you)?.host
-  const [level, setLevel] = useState(() => l && seededLevel(game, l.seed, l.difficulty)), seed = l?.seed
-  useEffect(() => { if (l) setLevel(seededLevel(game, l.seed, l.difficulty)) }, [seed]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Worked out while rendering, not afterwards: the workbench makes its answer slots from the first level it is given.
+  const seed = l?.seed, difficulty = l?.difficulty, level = useMemo(() => (seed && difficulty ? seededLevel(game, seed, difficulty) : null), [game, seed, difficulty])
   const { move } = m, judge = useCallback(async (values: number[]) => ({ verdict: (await move(values)).verdict }), [move])
   const done = m.verdict?.done ?? l?.done ?? false, tries = m.verdict?.tries ?? l?.tries ?? 0, mine = m.solution?.gained.find(([id]) => id === room.you)
   const top = <><button type="button" className="icon" aria-label="Leave the match" onClick={leave}><LogOut size={19} /></button><h1>{game.name}<small>{l ? `Level ${l.round + 1} of ${room.rounds}` : 'Get ready'}</small></h1><span className="fill" /><Line m={m} />{left !== null && <span className={clsx('timer num', left < 15 && 'low')}>{left > 60 ? `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : Math.ceil(left)}</span>}</>

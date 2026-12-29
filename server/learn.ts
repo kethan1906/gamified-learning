@@ -2,10 +2,11 @@
 import { finalScore, gameById, legalMove, levelXp, LIVE, REVEAL_AFTER, seededLevel, TOPIC_GAMES, type Level, type TopicGame } from '../shared/games'
 import { rng } from '../shared/random'
 import { CHAPTER_UNIT, EXAMS, topicById, UNITS, unitById, unitsFor } from '../shared/syllabus'
-import type { Cup, Dashboard, GameProgress, Learning, Mission, MoveResult, PlayState, UnitDetail, UnitProgress } from '../shared/types'
+import type { Cup, Dashboard, GameProgress, Learning, Mission, MoveResult, PlayState, TopicCheck, TopicDetail, UnitDetail, UnitProgress } from '../shared/types'
 import { CHAPTERS } from './content'
 import { available } from './content/bank'
 import { LESSONS } from './content/lessons'
+import { TOPIC_LESSONS } from './content/topics'
 import type { UserRow } from './auth'
 import { localDay, previousDay } from './days'
 import type { Db } from './db'
@@ -14,6 +15,8 @@ import type { QuizService } from './quizService'
 import { masteryOf, type Rewards } from './rewards'
 
 const CUP_ROUNDS = 5
+/** Week of 4 January 2027. Before it there were twelve games, and a cup must not change its game while it runs. */
+const NEW_POOL = 2975
 const CUP_TRIES = 3
 interface PlayRow { id: number; user_id: number; game: string; level: string; tries: number; hints: number; score: number; solved: number }
 const state = (p: PlayRow): PlayState => ({ id: p.id, tries: p.tries, hints: p.hints, score: p.score, solved: p.solved === 1 })
@@ -21,7 +24,7 @@ const state = (p: PlayRow): PlayState => ({ id: p.id, tries: p.tries, hints: p.h
 /** Weeks run Monday to Sunday in India, where the exams are. */
 export const cupOf = (at: Date) => {
   const india = new Date(at.getTime() + 5.5 * 3_600_000), monday = Math.floor((india.getTime() / 86_400_000 + 3) / 7)
-  const start = new Date((monday * 7 - 3) * 86_400_000), id = start.toISOString().slice(0, 10), game = TOPIC_GAMES[monday % TOPIC_GAMES.length]
+  const start = new Date((monday * 7 - 3) * 86_400_000), id = start.toISOString().slice(0, 10), pool = monday < NEW_POOL ? 12 : TOPIC_GAMES.length, game = TOPIC_GAMES[monday % pool]
   return { id, game, endsAt: new Date(start.getTime() + 7 * 86_400_000 - 5.5 * 3_600_000).toISOString() }
 }
 export const cupLevel = (cup: { id: string; game: TopicGame }, round: number) => seededLevel(cup.game, `cup|${cup.id}|${round}`, ([1, 1, 2, 2, 3] as const)[round])
@@ -48,6 +51,12 @@ export const createLearning = (db: Db, quizzes: QuizService, rewards: Rewards, n
     if (edit) return { notes: JSON.parse(edit.notes) as string[], formulas: JSON.parse(edit.formulas) as string[], video: edit.video }
     const chapter = CHAPTERS.find((c) => CHAPTER_UNIT[c.source.id] === unit)?.source
     return { notes: chapter?.notes ?? LESSONS[unit]?.notes ?? [], formulas: chapter?.formulas ?? LESSONS[unit]?.formulas ?? [], video: null }
+  }
+
+  /** Topic lessons written in the admin pages replace the built-in text. */
+  const topicText = async (id: string) => {
+    const edit = await db.get<{ goals: string; body: string }>('SELECT goals, body FROM topic_edits WHERE topic = ?', id), l = TOPIC_LESSONS.get(id)!
+    return edit ? { goals: JSON.parse(edit.goals) as string[], text: JSON.parse(edit.body) as string[] } : { goals: l.goals, text: l.text }
   }
 
   const findPlay = async (userId: number, id: number) => {
@@ -79,13 +88,41 @@ export const createLearning = (db: Db, quizzes: QuizService, rewards: Rewards, n
 
   return {
     units, hidden, lesson,
-    async learning(userId: number): Promise<Learning> { return { units: await units(userId), games: await games(userId), hidden: await hidden() } },
+    async learning(userId: number): Promise<Learning> { return { units: await units(userId), games: await games(userId), hidden: await hidden(), topics: (await db.all<{ topic: string }>('SELECT topic FROM topic_progress WHERE user_id = ? AND right_at IS NOT NULL', userId)).map((t) => t.topic) } },
 
     async unit(userId: number, id: string): Promise<UnitDetail> {
       if (!unitById.has(id)) throw new HttpError(404, 'That unit is not in the syllabus.')
       const extra = (await db.get<{ n: number; pyq: number }>('SELECT COUNT(*) AS n, COUNT(source) AS pyq FROM custom_questions WHERE unit = ? AND live = 1', id))!
       return { id, ...(await lesson(id)), questions: available(id) + extra.n, pyqs: extra.pyq, chapter: CHAPTERS.find((c) => CHAPTER_UNIT[c.source.id] === id)?.source.id ?? null, progress: (await units(userId)).find((u) => u.id === id)! }
     },
+
+    async topic(userId: number, id: string): Promise<TopicDetail> {
+      const l = TOPIC_LESSONS.get(id), row = await db.get<{ tries: number; right_at: string | null }>('SELECT tries, right_at FROM topic_progress WHERE user_id = ? AND topic = ?', userId, id)
+      if (!l) throw new HttpError(404, 'That topic is not in the syllabus.')
+      const edit = await topicText(id), done = Boolean(row?.right_at)
+      return { id, goals: edit.goals, text: edit.text, question: l.question, options: l.options, tries: row?.tries ?? 0, done, answer: done ? l.answer : null, why: done ? l.why : null }
+    },
+    /** The check question of a topic. Right the first time is worth most, and it is paid once. */
+    checkTopic(userId: number, id: string, choice: number, zone: string): Promise<TopicCheck> {
+      return db.transaction(async () => {
+        await db.lock(userId)
+        const l = TOPIC_LESSONS.get(id)
+        if (!l) throw new HttpError(404, 'That topic is not in the syllabus.')
+        const row = await db.get<{ tries: number; right_at: string | null }>('SELECT tries, right_at FROM topic_progress WHERE user_id = ? AND topic = ?', userId, id), tries = (row?.tries ?? 0) + 1, right = choice === l.answer
+        if (row?.right_at) return { right, xp: 0, newBadges: [], why: l.why }
+        const day = today(zone)
+        await db.run('INSERT INTO topic_progress (user_id, topic, tries, right_at) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, topic) DO UPDATE SET tries = excluded.tries, right_at = excluded.right_at', userId, id, tries, right ? now().toISOString() : null)
+        if (tries === 1 || right) await rewards.evidence(userId, id.split('.')[0], 'topic', id, right ? 1 : 0, 1, day)
+        const xp = right ? await rewards.pay(userId, `topic:${id}`, 'topic', tries === 1 ? 10 : tries === 2 ? 6 : 3, day) : 0
+        return { right, xp, newBadges: right ? await quizzes.awardBadges(userId, await quizzes.streakOf(userId, day)) : [], why: right ? l.why : null }
+      })
+    },
+    async editTopic(id: string, to: { goals: string[]; text: string[] } | null) {
+      if (!TOPIC_LESSONS.has(id)) throw new HttpError(404, 'That topic is not in the syllabus.')
+      await db.run('DELETE FROM topic_edits WHERE topic = ?', id)
+      if (to) await db.run('INSERT INTO topic_edits (topic, goals, body, edited_at) VALUES (?, ?, ?, ?)', id, JSON.stringify(to.goals), JSON.stringify(to.text), now().toISOString())
+    },
+    topicText,
 
     async start(userId: number, gameId: string, levelId: string): Promise<PlayState> {
       if (!gameById.get(gameId)?.levels.some((l) => l.id === levelId) || (await hidden()).includes(gameId)) throw new HttpError(404, 'That level does not exist.')

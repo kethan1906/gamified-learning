@@ -13,9 +13,9 @@ if (config.adminToken && config.adminToken.length < 24) console.warn('ADMIN_TOKE
 
 const db = await Db.open(config.databaseUrl)
 let realtime: Realtime | null = null
-const app = createApp(db, { ...config, online: (id) => realtime?.online(id) ?? false, signOut: (id) => realtime?.signOut(id) })
-const { auth, quizzes, rewards, people } = app.services
-realtime = createRealtime({ db, quizzes, rewards, findUser: auth.findUser, areFriends: people.areFriends })
+const app = createApp(db, { ...config, online: (id) => realtime?.online(id) ?? false, signOut: (id) => realtime?.signOut(id), live: () => { const s = realtime?.stats(); return { online: s?.online ?? 0, rooms: s?.rooms ?? 0 } } })
+const { auth, quizzes, rewards, people, classrooms } = app.services
+realtime = createRealtime({ db, quizzes, rewards, findUser: auth.findUser, areFriends: people.areFriends, classes: classrooms })
 const server = createServer(app)
 realtime.attach(server)
 server.listen(config.port, () => {

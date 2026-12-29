@@ -75,7 +75,8 @@ export class Stage {
   /** When frames stay slower than about 42 fps for a while, draw fewer pixels instead of dropping frames. */
   private adapt(dt: number) {
     if (dt <= 0 || dt > 0.25) return
-    this.slow = this.slow * 0.97 + (dt > 0.024 ? 0.03 : 0)
+    // Very long frames count for more, so a weak device settles in a second and not in ten.
+    this.slow = Math.min(1, this.slow * 0.97 + (dt > 0.045 ? 0.09 : dt > 0.024 ? 0.03 : 0))
     if (this.slow > 0.75 && this.scale > 0.55) { this.scale *= 0.85; this.slow = 0; this.resize(); this.draw(0) }
   }
 

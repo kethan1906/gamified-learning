@@ -1,5 +1,6 @@
 /** The studio every topic game is staged in: one block of colour, soft light, and a camera the player can turn. */
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Verdict } from '../../shared/games/types'
 import type { SubjectId } from '../../shared/syllabus'
 import { disposeTree, Stage } from '../jeeverse/core/stage'
@@ -220,6 +221,29 @@ export class Trail {
 export const tube = (points: THREE.Vector3[], radius: number, material: THREE.Material, closed = false, tension = 0.5) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, closed, 'catmullrom', tension), Math.max(24, points.length * 12), radius, 14, closed), material)
 /** Straight pipes with a ball at every corner. */
 export const pipe = (points: THREE.Vector3[], radius: number, material: THREE.Material) => { const g = new THREE.Group(); points.forEach((p, i) => { const ball = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 8), material); ball.position.copy(p); g.add(ball); if (!i) return; const a = points[i - 1], rod = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, a.distanceTo(p), 12), material); rod.position.copy(a).lerp(p, 0.5); rod.quaternion.setFromUnitVectors(UP, p.clone().sub(a).normalize()); rod.castShadow = true; g.add(rod) }); return g }
+/**
+ * Join the still parts of a group into one mesh per look, so that a crowded scene is drawn in a few calls. Whatever a
+ * scene moves by itself must be left out. The group itself may still move.
+ */
+export const bake = (group: THREE.Object3D) => {
+  group.updateMatrixWorld(true)
+  const home = group.matrixWorld.clone().invert(), looks = new Map<string, THREE.Mesh[]>()
+  group.traverse((o) => {
+    const m = o as THREE.Mesh, look = m.material as THREE.MeshStandardMaterial
+    if (!m.isMesh || (o as THREE.InstancedMesh).isInstancedMesh || !look.isMeshStandardMaterial || look.map || look.vertexColors) return
+    const key = [look.color.getHexString(), look.roughness, look.metalness, look.opacity, look.transparent, look.side, look.depthWrite, look.emissive.getHexString(), look.emissiveIntensity, m.castShadow, m.userData.clear].join()
+    looks.set(key, [...(looks.get(key) ?? []), m])
+  })
+  for (const list of looks.values()) {
+    if (list.length < 2) continue
+    const parts = list.map((m) => { const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone(); for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name); return g.applyMatrix4(home.clone().multiply(m.matrixWorld)) })
+    const joined = new THREE.Mesh(mergeGeometries(parts), list[0].material)
+    joined.castShadow = list[0].castShadow; joined.receiveShadow = true; joined.userData = { ...list[0].userData }
+    parts.forEach((g) => g.dispose())
+    for (const m of list) { m.geometry.dispose(); if (m.material !== joined.material) (m.material as THREE.Material).dispose(); m.removeFromParent() }
+    group.add(joined)
+  }
+}
 export const ease = (t: number) => t * t * (3 - 2 * t)
 /** A little burst for a hit. */
 export const burst = (d: Diorama, at: THREE.Vector3, color: string, size: number) => {

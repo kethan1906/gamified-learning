@@ -1,13 +1,20 @@
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
+import { Link } from 'react-router-dom'
+import { gameById, levelOf } from '../../shared/games'
 import { BADGES } from '../../shared/progression'
-import { Element, PageHeader, Panel, QueryState, symbolOf } from '../components/ui'
+import { Button, Element, PageHeader, Panel, QueryState, symbolOf } from '../components/ui'
 import AvatarShop from '../components/AvatarShop'
 import LevelMeter from '../components/ui/LevelMeter'
 import { useMe } from '../hooks/useMe'
 import { api } from '../lib/api'
 
 const date = (value: string) => new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+
+function GameHistory() {
+  const list = useInfiniteQuery({ queryKey: ['plays'], queryFn: ({ pageParam }) => api.plays(pageParam || undefined), initialPageParam: 0, getNextPageParam: (last) => (last.length === 30 ? last.at(-1)!.id : undefined) }), all = list.data?.pages.flat() ?? []
+  return <Panel title="Game history">{list.isPending ? <p className="soft">Loading...</p> : all.length ? <><ul className="recent">{all.map((p) => <li key={p.id}><Link className="link" to={`/play/${p.game}?level=${p.level}`}>{gameById.get(p.game)?.name ?? p.game}</Link><span className="hint">{levelOf(p.game, p.level)?.title}, {p.solved ? `solved in ${p.tries} tr${p.tries === 1 ? 'y' : 'ies'}` : 'not solved'}, {date(p.at)}</span><b className="tabular-nums">{p.score}</b></li>)}</ul>{list.hasNextPage && <Button small className="mt-4" busy={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>Show older games</Button>}</> : <p className="soft">Every game you play will be listed here.</p>}</Panel>
+}
 
 export default function ProfilePage() {
   const { user, stats } = useMe()
@@ -35,6 +42,7 @@ export default function ProfilePage() {
           })}
         </ul>
       </Panel>
+      <GameHistory />
       <QueryState query={progress}>
         {({ history, accuracy }) => (
           <div className="grid items-start gap-6 lg:grid-cols-[5fr_7fr]">

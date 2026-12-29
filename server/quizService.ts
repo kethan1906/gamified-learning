@@ -176,7 +176,7 @@ export const createQuizService = (db: Db, now: () => Date = () => new Date()) =>
     /** Clears learning progress and rewards. The account and game records stay. */
     reset(userId: number) {
       return db.transaction(async () => {
-        for (const table of ['attempts', 'mastered', 'badges', 'notifications', 'mission_runs', 'mission_questions', 'xp_events', 'coin_spends', 'plays', 'evidence', 'papers', 'saved_questions', 'cup_entries']) await db.run(`DELETE FROM ${table} WHERE user_id = ?`, userId)
+        for (const table of ['attempts', 'mastered', 'badges', 'notifications', 'mission_runs', 'mission_questions', 'xp_events', 'coin_spends', 'plays', 'evidence', 'papers', 'saved_questions', 'cup_entries', 'topic_progress']) await db.run(`DELETE FROM ${table} WHERE user_id = ?`, userId)
         await db.run("UPDATE users SET avatar = 'sun:none' WHERE id = ?", userId)
       })
     },

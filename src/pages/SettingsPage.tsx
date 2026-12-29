@@ -48,6 +48,7 @@ export default function SettingsPage() {
           </form>
           <div className="rule mt-6 grid gap-5 pt-5">
             <div className="grid gap-2"><strong>Exam</strong><div className="flex gap-2" role="group" aria-label="Exam">{(['jee', 'neet'] as const).map((e) => <button key={e} type="button" className="toggle" aria-pressed={user.exam === e} onClick={() => update.mutate({ exam: e })}>{e.toUpperCase()}</button>)}</div></div>
+            <div className="grid gap-2"><strong>Class</strong><div className="flex gap-2" role="group" aria-label="Class">{([11, 12] as const).map((n) => <button key={n} type="button" className="toggle" aria-pressed={user.classLevel === n} onClick={() => update.mutate({ classLevel: user.classLevel === n ? null : n })}>Class {n}</button>)}</div></div>
             <div className="grid gap-2"><strong>Daily goal</strong><div className="flex flex-wrap gap-2" role="group" aria-label="Daily goal">{DAILY_GOALS.map((g) => <button key={g} type="button" className="toggle" aria-pressed={user.dailyGoal === g} onClick={() => update.mutate({ dailyGoal: g })}>{g} XP</button>)}</div></div>
             <SwitchRow id="board" label="Show me on the leaderboard" hint="Other learners see your name, level and XP." checked={user.onLeaderboard} disabled={update.isPending} onChange={(onLeaderboard) => update.mutate({ onLeaderboard })} />
           </div>

@@ -1,7 +1,7 @@
 /** Shapes of the API responses. */
 import type { Verdict } from './games/types'
 import type { BadgeId, Difficulty } from './progression'
-import type { Exam, SubjectId } from './syllabus'
+import type { ClassLevel, Exam, SubjectId } from './syllabus'
 
 export type QuizKind = 'chapter' | 'paper' | 'daily'
 export type GameId = 'tic-tac-toe' | 'reaction' | 'sudoku'
@@ -9,7 +9,7 @@ export type GameId = 'tic-tac-toe' | 'reaction' | 'sudoku'
 export type Role = 'student' | 'teacher' | 'admin'
 export interface User {
   id: number; name: string; email: string; onLeaderboard: boolean; createdAt: string
-  role: Role; exam: Exam; dailyGoal: number; avatar: string; rating: number
+  role: Role; exam: Exam; dailyGoal: number; avatar: string; rating: number; classLevel: ClassLevel | null
 }
 export interface Stats {
   xp: number; quizzes: number; averageScore: number | null; streak: number; dailyDone: boolean; badges: { id: BadgeId; earnedAt: string }[]
@@ -43,7 +43,9 @@ export interface GameStats {
 /** `mastery` is 0 to 100, and null until there is something to judge. */
 export interface UnitProgress { id: string; mastery: number | null; answers: number }
 export interface GameProgress { game: string; levels: Record<string, { best: number; solved: boolean; plays: number }> }
-export interface Learning { units: UnitProgress[]; games: GameProgress[]; hidden: string[] }
+export interface Learning { units: UnitProgress[]; games: GameProgress[]; hidden: string[]; topics: string[] }
+export interface TopicDetail { id: string; goals: string[]; text: string[]; question: string; options: string[]; tries: number; done: boolean; answer: number | null; why: string | null }
+export interface TopicCheck { right: boolean; xp: number; newBadges: BadgeId[]; why: string | null }
 export interface Mission { id: string; text: string; have: number; goal: number }
 export interface Dashboard {
   today: number; goal: number; xpWeek: { day: string; xp: number }[]; coins: number
@@ -83,6 +85,35 @@ export interface Cup {
   table: { rank: number; name: string; avatar: string; score: number; isYou: boolean }[]
 }
 export interface Doubt { answer: string | null; sources: { unit: string; name: string; text: string }[]; ai: boolean }
+
+/* ---------- classrooms ---------- */
+export type AssignmentKind = 'game' | 'topic' | 'practice'
+export interface ClassSummary { id: number; name: string; exam: Exam; teacher: string; students: number; assignments: number; archived: boolean }
+export interface Assignment { id: number; kind: AssignmentKind; target: string; goal: number; note: string; dueAt: string | null; createdAt: string; title: string; to: string }
+/** `have` is the student's own progress. Teachers get `finished` and one row for each student instead. */
+export interface ClassAssignment extends Assignment { have: number; finished: number; progress: { id: number; name: string; have: number }[] }
+export interface MyAssignment extends Assignment { classroom: string; classId: number; have: number }
+export interface ClassDetail {
+  id: number; name: string; exam: Exam; teacher: string; archived: boolean; teaching: boolean; code: string | null
+  board: { id: number; rank: number; name: string; avatar: string; team: 0 | 1 | null; xpWeek: number; isYou: boolean }[]
+  matches: { id: number; mode: string; subject: string; at: string; players: { name: string; score: number; place: number; team: 0 | 1 | null }[] }[]
+  assignments: ClassAssignment[]
+}
+export interface ClassReport {
+  id: number; name: string; avatar: string; joinedAt: string; lastSeen: string | null; xp: { day: string; xp: number }[]; topics: number
+  units: { id: string; mastery: number; answers: number; topics: number; of: number }[]
+  games: { game: string; title: string; score: number; solved: boolean; at: string }[]
+}
+export interface PlayRecord { id: number; game: string; level: string; score: number; solved: boolean; tries: number; at: string }
+
+/* ---------- account management ---------- */
+export interface AdminUser { id: number; name: string; email: string; role: Role; exam: Exam; disabled: boolean; createdAt: string; xp: number; lastSeen: string | null; rating: number }
+export interface AdminActivity {
+  days: { day: string; students: number; plays: number }[]
+  log: { id: number; admin: string; action: string; about: string; at: string }[]
+  classrooms: { id: number; name: string; teacher: string; students: number; assignments: number; matches: number; archived: boolean }[]
+  online: number; rooms: number
+}
 
 /* ---------- content management ---------- */
 export interface CustomQuestion { id: number; unit: string; exam: Exam | null; difficulty: Difficulty; prompt: string; options: string[] | null; answer: number; explanation: string; source: string | null; year: number | null; live: boolean }

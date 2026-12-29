@@ -18,6 +18,9 @@ const GamesPage = lazy(() => import('./pages/GamesPage'))
 const BreakPage = lazy(() => import('./pages/BreakPage'))
 const LearnPage = lazy(() => import('./pages/LearnPage'))
 const UnitPage = lazy(() => import('./pages/UnitPage'))
+const TopicPage = lazy(() => import('./pages/TopicPage'))
+const ClassroomsPage = lazy(() => import('./pages/ClassroomsPage'))
+const ClassroomPage = lazy(() => import('./pages/ClassroomPage'))
 const TestsPage = lazy(() => import('./pages/TestsPage'))
 const PaperPage = lazy(() => import('./pages/PaperPage'))
 const RevisePage = lazy(() => import('./pages/RevisePage'))
@@ -72,6 +75,9 @@ export default function App() {
         <Route path="/chapters/:id" element={<ChapterPage />} />
         <Route path="/quiz/:id" element={<QuizPage />} />
         <Route path="/learn/:id" element={<UnitPage />} />
+        <Route path="/topic/:id" element={<TopicPage />} />
+        <Route path="/classrooms" element={<ClassroomsPage />} />
+        <Route path="/classrooms/:id" element={<ClassroomPage />} />
         <Route path="/tests" element={<TestsPage />} />
         <Route path="/paper/:id" element={<PaperPage />} />
         <Route path="/revise" element={<RevisePage />} />

@@ -1,6 +1,6 @@
 import { Suspense, useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { BookOpen, ClipboardList, Flame, Gamepad2, House, LogOut, Menu, RotateCcw, Settings, Shield, Trophy, UserRound, Users, X } from 'lucide-react'
+import { BookOpen, ClipboardList, Flame, Gamepad2, House, LogOut, Menu, RotateCcw, School, Settings, Shield, Trophy, UserRound, Users, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useMe, useSignOut } from '../../hooks/useMe'
 import { Loading } from '../ui'
@@ -11,6 +11,7 @@ const NAV = [
   { to: '/games', icon: Gamepad2, label: 'Games' },
   { to: '/multiplayer', icon: Users, label: 'Multiplayer' },
   { to: '/learn', icon: BookOpen, label: 'Syllabus' },
+  { to: '/classrooms', icon: School, label: 'Classrooms' },
   { to: '/tests', icon: ClipboardList, label: 'Tests' },
   { to: '/revise', icon: RotateCcw, label: 'Revise' },
   { to: '/leaderboard', icon: Trophy, label: 'Leaderboard' },
@@ -24,11 +25,12 @@ export default function AppLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
   useEffect(() => { setMenuOpen(false); window.scrollTo(0, 0) }, [pathname])
 
-  const link = ({ to, icon: Icon, label }: (typeof NAV)[number]) => (
-    <NavLink key={to} to={to} className={({ isActive }) => `nav-tab max-md:rounded-lg ${isActive ? 'active' : ''}`}><Icon size={17} aria-hidden />{label}</NavLink>
+  /** On a wide screen the account links are icons, so that everything stays on one line. */
+  const link = ({ to, icon: Icon, label }: (typeof NAV)[number], small = false) => (
+    <NavLink key={to} to={to} title={small ? label : undefined} className={({ isActive }) => `nav-tab max-md:rounded-lg ${isActive ? 'active' : ''}`}><Icon size={small ? 20 : 17} aria-hidden /><span className={small ? 'md:sr-only' : ''}>{label}</span></NavLink>
   )
-  const links = NAV.map(link), account = [...ACCOUNT, ...(user.role === 'admin' ? [{ to: '/admin', icon: Shield, label: 'Admin' }] : [])].map(link)
-  const exit = <button type="button" className="nav-tab" onClick={() => signOut.mutate()}><LogOut size={17} aria-hidden />Sign out</button>
+  const links = NAV.map((n) => link(n)), account = [...ACCOUNT, ...(user.role === 'admin' ? [{ to: '/admin', icon: Shield, label: 'Admin' }] : [])].map((n) => link(n, true))
+  const exit = <button type="button" className="nav-tab" title="Sign out" onClick={() => signOut.mutate()}><LogOut size={20} aria-hidden /><span className="md:sr-only">Sign out</span></button>
 
   return (
     <>

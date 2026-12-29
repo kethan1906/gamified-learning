@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { TOPIC_GAMES } from '../../shared/games'
 import { SUBJECT_NAMES, UNITS, unitById } from '../../shared/syllabus'
 import type { CustomQuestion } from '../../shared/types'
+import { Activity, People } from '../components/AdminPeople'
 import { Button, PageHeader, Panel, QueryState } from '../components/ui'
 import { useMe } from '../hooks/useMe'
 import { api } from '../lib/api'
@@ -41,13 +42,25 @@ function Lessons({ unit }: { unit: string }) {
   return <Panel title="Lesson"><form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); save.mutate() }}><label className="grid gap-1"><strong>Key ideas, one per line</strong><textarea className="input" rows={8} value={notes} onChange={(e) => setNotes(e.target.value)} /></label><label className="grid gap-1"><strong>Formulas, one per line</strong><textarea className="input" rows={5} value={formulas} onChange={(e) => setFormulas(e.target.value)} /></label><label className="grid gap-1"><strong>Video address</strong><input className="input" placeholder="https://www.youtube.com/watch?v=..." value={video} onChange={(e) => setVideo(e.target.value)} /></label><div className="flex gap-3"><Button type="submit" variant="primary" busy={save.isPending}>Save lesson</Button><Button onClick={() => { if (confirm('Replace this lesson with the built-in one?')) reset.mutate() }}>Use the built-in lesson</Button></div></form></Panel>
 }
 
+function TopicText({ unit }: { unit: string }) {
+  const topics = unitById.get(unit)!.topics, [id, setId] = useState(topics[0].id), client = useQueryClient(), detail = useQuery({ queryKey: ['admin-topic', id], queryFn: () => api.adminTopic(id) }), [goals, setGoals] = useState(''), [text, setText] = useState(''), d = detail.data
+  useEffect(() => { if (d) { setGoals(d.goals.join('\n')); setText(d.text.join('\n')) } }, [d])
+  const refresh = () => { for (const k of ['admin-topic', 'topic', 'admin-activity']) void client.invalidateQueries({ queryKey: [k] }) }, save = useMutation({ mutationFn: (back: boolean) => (back ? api.resetTopic(id) : api.saveTopic(id, { goals: lines(goals), text: lines(text) })), onSuccess: (_r, back) => { toast.success(back ? 'The built-in text is back' : 'Topic saved'); refresh() }, onError: (e) => toast.error(e.message) })
+  return <Panel title="Topic pages"><form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); save.mutate(false) }}><label className="grid gap-1"><strong>Topic</strong><select className="input" value={id} onChange={(e) => setId(e.target.value)}>{topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label><label className="grid gap-1"><strong>Goals, one per line</strong><textarea className="input" rows={3} value={goals} onChange={(e) => setGoals(e.target.value)} /></label><label className="grid gap-1"><strong>Explanation, one paragraph per line</strong><textarea className="input" rows={7} value={text} onChange={(e) => setText(e.target.value)} /></label><div className="flex gap-3"><Button type="submit" variant="primary" busy={save.isPending}>Save topic</Button><Button onClick={() => save.mutate(true)}>Use the built-in text</Button></div></form></Panel>
+}
+
+const TABS = [['people', 'People'], ['activity', 'Activity'], ['content', 'Content']] as const
 function Manage() {
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>('people')
+  return <><PageHeader title="Admin"><div className="flex gap-2" role="group" aria-label="Section">{TABS.map(([k, text]) => <button key={k} type="button" className="toggle" aria-pressed={tab === k} onClick={() => setTab(k)}>{text}</button>)}</div></PageHeader>{tab === 'people' ? <People /> : tab === 'activity' ? <Activity /> : <Content />}</>
+}
+
+function Content() {
   const client = useQueryClient(), [unit, setUnit] = useState('laws'), [draft, setDraft] = useState<Draft | null>(null), [text, setText] = useState(''), overview = useQuery({ queryKey: ['admin'], queryFn: api.adminOverview }), questions = useQuery({ queryKey: ['admin-questions', unit], queryFn: () => api.adminQuestions(unit) })
   const refresh = () => { for (const k of ['admin', 'admin-questions', 'learning', 'unit']) void client.invalidateQueries({ queryKey: [k] }) }, act = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSuccess: refresh, onError: (e) => toast.error(e.message) })
   const load = () => { let list: unknown; try { list = JSON.parse(text) } catch { return toast.error('That is not valid JSON.') } act.mutate(async () => { const r = await api.importQuestions(list); toast.success(`${r.added} questions added`); setText('') }) }
   return (
     <>
-      <PageHeader title="Admin" />
       <QueryState query={overview}>{(o) => <>
         <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">{[['Accounts', o.users], ['Games played', o.plays], ['Papers', o.papers], ['Matches', o.matches]].map(([k, v]) => <div key={k} className="panel !p-4"><span className="soft">{k}</span><p className="text-3xl font-extrabold tabular-nums">{v}</p></div>)}</section>
         <p className="hint">Questions: {o.questions.written} written, {o.questions.templates} computed rules, {o.questions.facts} from fact tables, {o.questions.custom} added here. Database: {o.database === 'postgres' ? 'PostgreSQL' : 'SQLite file'}. AI answers: {o.ai ? 'on' : 'off, no key is set'}.</p>
@@ -62,6 +75,7 @@ function Manage() {
         </Panel>
         <Lessons unit={unit} />
       </div>
+      <TopicText key={unit} unit={unit} />
       <Panel title="Add many questions"><p className="soft mb-3">Paste a JSON list. Everything is checked first, and nothing is saved if one question has a mistake.</p><textarea className="input font-mono text-sm" rows={6} aria-label="Questions as JSON" placeholder={EXAMPLE} value={text} onChange={(e) => setText(e.target.value)} /><Button className="mt-3" busy={act.isPending} disabled={!text.trim()} onClick={load}>Check and add</Button></Panel>
     </>
   )
