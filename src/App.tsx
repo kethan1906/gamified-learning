@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect, useRef } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import AppLayout from './components/layout/AppLayout'
 import Footer from './components/layout/Footer'
@@ -34,6 +34,7 @@ const PlayPage = lazy(() => import('./pages/PlayPage'))
 const LeaderboardPage = lazy(() => import('./pages/LeaderboardPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const QuizPage = lazy(() => import('./pages/QuizPage'))
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 
 function RequireUser() {
@@ -70,7 +71,30 @@ function Start() {
   return session.data ? <Navigate to="/home" replace /> : <LandingPage />
 }
 
+/**
+ * After a move to another page the focus goes to its heading. Without this a screen reader says nothing, and the Tab key
+ * goes on from a link that is gone. A field that a page focuses by itself keeps the focus.
+ */
+function useHeadingFocus() {
+  const { pathname } = useLocation(), last = useRef(pathname)
+  useEffect(() => {
+    if (last.current === pathname) return
+    last.current = pathname
+    let tries = 0
+    const old = document.querySelector('h1'), timer = setInterval(() => {
+      const h = document.querySelector('h1'), here = document.activeElement
+      if (++tries > 60) return clearInterval(timer)
+      if (!h || (h === old && tries < 8)) return
+      clearInterval(timer)
+      if (here && /^(INPUT|TEXTAREA|SELECT)$/.test(here.tagName)) return
+      h.tabIndex = -1; h.focus({ preventScroll: true })
+    }, 50)
+    return () => clearInterval(timer)
+  }, [pathname])
+}
+
 export default function App() {
+  useHeadingFocus()
   return (
     <Routes>
       <Route path="/" element={<Start />} />
@@ -86,6 +110,7 @@ export default function App() {
       <Route element={<Anyone />}>
         <Route path="/games" element={<GamesPage />} />
         <Route path="/learn" element={<LearnPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
       </Route>
       <Route element={<RequireUser />}>
         <Route path="/home" element={<HomePage />} />

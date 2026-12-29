@@ -11,6 +11,7 @@
   p { text-wrap: pretty; }
   a { color: inherit; }
   :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
+  h1[tabindex='-1']:focus { outline: none; }
   ::selection { background: var(--brand); color: #fff; }
 }
 

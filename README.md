@@ -31,7 +31,7 @@ It started as a hackathon prototype with a frontend only. The server, the databa
 | Search | Every page, chapter, topic and game, with Ctrl K or / |
 | Question bank | 96 written questions, about 80 rules that compute new numbers each time, and fact tables |
 | Revision | Missed questions come back after 1, 3, 7, 16 and 35 days. Questions can be bookmarked |
-| Accounts | Email and password with a reset link by email, or Google |
+| Accounts | Email and password with a reset link by email, or Google. A privacy page, and deleting the account in Settings |
 | Progress | XP, levels, coins, badges, day streaks, mastery per unit, game history |
 | Leaderboard | All time or the last 7 days, everyone or friends. Students can hide themselves |
 | Weekly cup | One game a week, five rounds that are the same for everybody, three tries each |
@@ -361,7 +361,7 @@ Set `TEST_DATABASE_URL` to an empty PostgreSQL database to run the same tests th
 - [Running, releasing, backing up and recovering](docs/OPERATIONS.md)
 - [Plan for downloadable apps](docs/APPS.md)
 - [Game quality tracker](docs/GAMES.md)
-- [Report of Stage 1](docs/STAGE-1.md)
+- [Report of Stage 1](docs/STAGE-1.md), [testing report](docs/TESTING.md) and [what only a person can check](docs/MANUAL-CHECKS.md)
 
 
 ## Known limits

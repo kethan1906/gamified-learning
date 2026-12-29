@@ -14,7 +14,7 @@ export interface User {
   hasPassword: boolean; google: boolean
 }
 /** What this server can do besides email and password. */
-export interface SignInOptions { email: boolean; google: boolean }
+export interface SignInOptions { email: boolean; google: boolean; contact: string | null }
 export interface Stats {
   xp: number; quizzes: number; averageScore: number | null; streak: number; dailyDone: boolean; badges: { id: BadgeId; earnedAt: string }[]
 }
@@ -143,7 +143,7 @@ export interface AdminInsight {
   papers: { kind: PaperKind; started: number; finished: number; percent: number | null }[]
   games: { game: string; plays: number; players: number; solved: number }[]
   doubts: { asked: number; answered: number }
-  health: { database: string; databaseMs: number; schema: number; upSince: string; memoryMb: number; version: string; errors: number; lastError: string | null; ai: boolean; mail: boolean; google: boolean }
+  health: { database: string; databaseMs: number; schema: number; upSince: string; memoryMb: number; version: string; errors: number; lastError: string | null; ai: boolean; mail: boolean; google: boolean; googleCallback: string; problems: string[] }
 }
 
 /* ---------- content management ---------- */

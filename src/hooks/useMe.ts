@@ -36,3 +36,6 @@ export const useSignOut = () => {
     onSuccess: () => switchSession(client, null),
   })
 }
+
+/** After the account is gone: forget everything that was loaded for it. */
+export const useSignedOut = () => { const client = useQueryClient(); return () => switchSession(client, null) }

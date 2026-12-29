@@ -58,7 +58,7 @@ describe('forgotten password', () => {
   })
   test('says so when emails are not set up, and logs a mail that failed', async () => {
     await request(make({ mail: undefined })).post('/api/auth/forgot').send({ email: asha.email }).expect(503)
-    expect((await request(make({ mail: undefined, google: undefined })).get('/api/auth/options')).body).toEqual({ email: false, google: false })
+    expect((await request(make({ mail: undefined, google: undefined })).get('/api/auth/options')).body).toEqual({ email: false, google: false, contact: null })
     const log = vi.spyOn(console, 'error').mockImplementation(() => {}), app = make(); mailWorks = false
     await request(app).post('/api/auth/register').send(asha); expect((await forgot(app)).status).toBe(200)
     expect(log).toHaveBeenCalled(); expect(JSON.stringify(log.mock.calls)).not.toContain(asha.email); log.mockRestore()
@@ -86,7 +86,7 @@ describe('Google', () => {
     const app = make(); await request(app).post('/api/auth/register').send(asha)
     expect(await visit(request.agent(app))).toBe('/login?google=exists')
     // The owner of the mailbox proves it with a link. From then on Google may join.
-    await request(app).post('/api/auth/forgot').send({ email: asha.email }); await new Promise((f) => setTimeout(f, 60))
+    await request(app).post('/api/auth/forgot').send({ email: asha.email }); await new Promise((f) => setTimeout(f, 250))
     await request(app).post('/api/auth/reset').send({ token: token(), password: 'second-password' }).expect(204)
     const a = request.agent(app); expect(await visit(a)).toBe('/home'); expect((await a.get('/api/session')).body.user).toMatchObject({ hasPassword: true, google: true })
   })

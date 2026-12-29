@@ -10,13 +10,13 @@ import { HttpError, parse } from './http'
 /** A small Google Apps Script in the owner's Gmail (docs/gmail-sender.gs). Render's free plan blocks the usual mail ports, but not HTTPS. */
 export interface MailConfig { url: string; secret: string }
 export interface GoogleConfig { id: string; secret: string }
-interface Options { db: Db; auth: Auth; now: () => Date; mail?: MailConfig; google?: GoogleConfig; /** The address of the site. Never taken from a request, which could be forged. */ site: string; secureCookie: boolean; fetcher?: typeof fetch; signOut: (userId: number) => void; limit: (max: number) => RequestHandler; email: z.ZodType<string>; password: z.ZodType<string> }
+interface Options { db: Db; auth: Auth; now: () => Date; mail?: MailConfig; google?: GoogleConfig; /** The address of the site. Never taken from a request, which could be forged. */ site: string; secureCookie: boolean; fetcher?: typeof fetch; signOut: (userId: number) => void; limit: (max: number) => RequestHandler; contact?: string; email: z.ZodType<string>; password: z.ZodType<string> }
 
 const MINUTES = 30, PER_DAY = 5, COOKIE = 'jeeverse_google', WAIT = 10 * 60_000
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex'), random = () => randomBytes(32).toString('base64url')
 const claims = z.object({ iss: z.enum(['https://accounts.google.com', 'accounts.google.com']), aud: z.string(), sub: z.string().min(1).max(255), exp: z.number(), nonce: z.string(), email: z.email().transform((e) => e.toLowerCase()), email_verified: z.literal(true), name: z.string().optional() })
 
-export const createRecovery = ({ db, auth, now, mail, google, site, secureCookie, fetcher = fetch, signOut, limit, email, password }: Options) => {
+export const createRecovery = ({ db, auth, now, mail, google, site, secureCookie, fetcher = fetch, signOut, limit, contact, email, password }: Options) => {
   const router = Router(), callback = `${site}/api/auth/google/callback`
   /** Sign-ins that have left for Google. They live a few minutes; after a restart the student just presses the button again. */
   const waiting = new Map<string, { nonce: string; verifier: string; userId: number | null; until: number }>()
@@ -29,7 +29,7 @@ export const createRecovery = ({ db, auth, now, mail, google, site, secureCookie
     if (!answer?.ok) throw new Error(`The mail script refused: ${String(answer?.error ?? `status ${res.status}`).slice(0, 120)}`)
   }
 
-  router.get('/auth/options', (_req, res) => void res.json({ email: Boolean(mail), google: Boolean(google) } satisfies SignInOptions))
+  router.get('/auth/options', (_req, res) => void res.json({ email: Boolean(mail), google: Boolean(google), contact: contact ?? null } satisfies SignInOptions))
 
   const letter = async (address: string) => {
     const user = await db.get<UserRow>('SELECT * FROM users WHERE email = ? AND disabled = 0', address), at = now()
@@ -111,5 +111,12 @@ export const createRecovery = ({ db, auth, now, mail, google, site, secureCookie
     const to = await enter(req, res).catch((error: Error) => { console.error('Google sign-in failed:', error.message.slice(0, 200)); return '/login?google=failed' })
     res.redirect(to)
   })
-  return router
+  return Object.assign(router, {
+    /** For the admin page: the address that has to be entered at Google, and a mail that shows whether the settings work. */
+    callback,
+    async test(to: string) {
+      if (!mail) throw new HttpError(409, 'Set MAIL_SCRIPT_URL and MAIL_SCRIPT_SECRET on the server first.')
+      await send(to, 'JEEVERSE can send emails', 'This is a test from the admin page of JEEVERSE. Links for forgotten passwords will arrive the same way.').catch((error: Error) => { throw new HttpError(502, `The mail was not sent. ${error.name === 'TimeoutError' ? 'The mail script did not answer in time.' : error.message}`) })
+    },
+  })
 }

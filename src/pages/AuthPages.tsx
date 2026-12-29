@@ -80,6 +80,7 @@ export function RegisterPage() {
         <fieldset className="grid grid-cols-2 gap-2.5"><legend className="mb-1.5 text-[15px] font-semibold">Preparing for</legend>{(['jee', 'neet'] as const).map((e) => <label key={e} className="choice"><input type="radio" value={e} {...register('exam')} />{e.toUpperCase()}</label>)}</fieldset>
         <fieldset className="grid grid-cols-2 gap-2.5"><legend className="mb-1.5 text-[15px] font-semibold">I am a</legend>{(['student', 'teacher'] as const).map((r) => <label key={r} className="choice"><input type="radio" value={r} {...register('role')} />{r === 'student' ? 'Student' : 'Teacher'}</label>)}</fieldset>
         <Button type="submit" variant="primary" className="mt-1" busy={signUp.isPending}>Create account</Button>
+        <p className="hint">See <Link className="link" to="/privacy">what is stored about you</Link> and how to delete it. If you are under 18, ask a parent or guardian first.</p>
       </form>
     </AuthShell>
   )
