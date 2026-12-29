@@ -19,7 +19,8 @@ import { Visual } from './ui/visuals'
 type Screen =
   | { at: 'lobby' } | { at: 'missions' } | { at: 'awards' } | { at: 'settings' } | { at: 'history' }
   | { at: 'brief'; mission: MissionId } | { at: 'play'; mission: MissionId; setup: number[]; take: number } | { at: 'results'; mission: MissionId; setup: number[]; result: Result; reward: Reward }
-export interface JeeverseProps { user?: { id: number; name: string } | null; links?: React.ReactNode; signIn?: string; more?: React.ReactNode }
+export interface JeeverseProps { user?: { id: number; name: string } | null; links?: React.ReactNode; signIn?: string; more?: React.ReactNode; /** One game by itself, without the lobby around it. */ only?: Only }
+interface Only { game: GameKey; about: string; onBack: () => void; link: React.ReactNode }
 
 const STORY: Record<GameKey, string> = {
   velocity: 'Hold a velocity to the metre per second, then prove that the long road and the short road have the same displacement.',
@@ -92,6 +93,27 @@ function Lobby({ game, setGame, go, user, links, signIn, more }: { game: GameKey
   )
 }
 
+const Paint = () => { const { level } = useProgress(), paint = useStore(settings).paint; return <div className="given paint" role="group" aria-label="Car paint">{PAINTS.map((c) => { const locked = level < c.level; return <button key={c.id} type="button" disabled={locked} aria-pressed={paint === c.id} aria-label={locked ? `${c.name}, unlocks at level ${c.level}` : c.name} title={locked ? `Level ${c.level}` : c.name} onClick={() => settings.set((s) => ({ ...s, paint: c.id }))} style={{ width: 32, height: 32, borderRadius: 10, background: c.color, outline: paint === c.id ? '3px solid var(--ink)' : undefined, outlineOffset: 2, display: 'grid', placeItems: 'center' }}>{locked && <Lock size={13} aria-hidden />}</button> })}</div> }
+
+/** The start of one game, in the same form as the other games of the syllabus. */
+function Intro({ only, go }: { only: Only; go: (s: Screen) => void }) {
+  const p = useProgress(), g = GAMES.find((x) => x.id === only.game)!, lesson = LESSONS[g.id], upNext = g.missions.find((m) => p.unlocked[m] && !p.best[m]?.medal) ?? g.missions[0]
+  return (
+    <div className="tg">
+      <header className="bar-top" style={{ zIndex: 5 }}><button type="button" className="icon" aria-label="Back" onClick={only.onBack}><ArrowLeft size={20} /></button><span className="fill" /><button type="button" className="icon" aria-label="Achievements" onClick={() => go({ at: 'awards' })}><Award size={20} /></button><button type="button" className="icon" aria-label="History" onClick={() => go({ at: 'history' })}><History size={20} /></button><button type="button" className="icon" aria-label="Settings" onClick={() => go({ at: 'settings' })}><Settings2 size={20} /></button>{only.link}</header>
+      <main className="intro"><div>
+        <div><p className="dim" style={{ marginBottom: 10, fontSize: 15.5 }}>{only.about}</p><h1>{g.name}</h1></div>
+        <p className="lead">{STORY[g.id]}</p>
+        <button type="button" className="go" style={{ minWidth: 190, minHeight: 54, justifySelf: 'start' }} onClick={() => go({ at: 'brief', mission: upNext })}>{g.missions.some((m) => p.best[m]) ? 'Continue' : 'Play'}</button>
+        <section><h3>Levels</h3><ol className="pick">{g.missions.map((m, i) => { const best = p.best[m], open = p.unlocked[m]; return <li key={m}><button type="button" className={m === upNext ? 'now' : ''} disabled={!open} onClick={() => go({ at: 'brief', mission: m })}><strong>{i + 1}. {MISSIONS[m].title}</strong><span><span>{open ? MISSIONS[m].concept : `Bronze in level ${i} unlocks it`}</span>{best?.medal ? <span className="done"><MedalIcon medal={best.medal} size={20} />{best.score}</span> : !open && <Lock size={16} aria-hidden />}</span></button></li> })}</ol></section>
+        {(g.id === 'velocity' || g.id === 'acceleration') && <section><h3>Car paint</h3><Paint /></section>}
+        {lesson.cards.slice(0, 3).map((c) => <section key={c.title} className="idea"><h3>{c.title}</h3><p>{c.text}</p></section>)}
+        <section><h3>Worth knowing by heart</h3><dl className="maths-list">{lesson.formulas.map((f) => <div key={f.math} style={{ display: 'contents' }}><dt>{f.math}</dt><dd>{f.means}</dd></div>)}</dl></section>
+      </div></main>
+    </div>
+  )
+}
+
 const Head = ({ title, onBack, children }: { title: string; onBack: () => void; children?: React.ReactNode }) => <header><button type="button" className="icon" aria-label="Back" onClick={onBack}><ArrowLeft size={20} /></button><h2>{title}</h2><span className="fill" />{children}</header>
 
 function Missions({ game, go }: { game: GameKey; go: (s: Screen) => void }) {
@@ -135,16 +157,16 @@ function Brief({ mission, onBack, onStart }: { mission: MissionId; onBack: () =>
 
 function Awards({ onBack }: { onBack: () => void }) {
   const p = useProgress()
-  return <div className="sheet solid"><Head title="Achievements" onBack={onBack}><span className="dim num">{p.achievements.length} of {ACHIEVEMENTS.length}</span></Head><div className="scroll"><div className="awards">{ACHIEVEMENTS.map((a) => { const has = p.achievements.includes(a.id); return <div key={a.id} className={has ? '' : 'off'}><b style={{ fontSize: 17, color: has ? 'var(--gold)' : undefined }}>{a.name}</b><p className="dim">{a.how}</p></div> })}</div></div></div>
+  return <div className="sheet solid"><Head title="Achievements" onBack={onBack}><span className="dim num">{p.achievements.length} of {ACHIEVEMENTS.length}</span></Head><div className="scroll stack"><section className="box stack" style={{ maxWidth: 560 }}><b>Level {p.level}, {p.rank}. {p.into} of {p.span} XP to the next.</b><span className="bar"><i style={{ width: `${(p.into / p.span) * 100}%` }} /></span>{p.daily.map((d) => <span key={d.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><span className={d.done ? 't-good' : 'dim'}>Today: {d.text.toLowerCase()}</span><span className="num">{d.have}/{d.goal}</span></span>)}</section><div className="awards">{ACHIEVEMENTS.map((a) => { const has = p.achievements.includes(a.id); return <div key={a.id} className={has ? '' : 'off'}><b style={{ fontSize: 17, color: has ? 'var(--gold)' : undefined }}>{a.name}</b><p className="dim">{a.how}</p></div> })}</div></div></div>
 }
 function Past({ onBack }: { onBack: () => void }) {
   const runs = useSave().runs
   return <div className="sheet solid"><Head title="History" onBack={onBack}><span className="dim num">{runs.length} runs</span></Head><div className="scroll">{runs.length ? <div className="missions">{[...runs].reverse().slice(0, 60).map((r) => <div key={r.id} className="mission"><MedalIcon medal={r.score >= 85 ? 'gold' : r.score >= 70 ? 'silver' : r.score >= 50 ? 'bronze' : null} size={36} /><span><strong>{MISSIONS[r.mission].title}</strong><span className="dim num">{new Date(r.at).toLocaleString()}</span></span><span className="num" style={{ textAlign: 'right' }}><b style={{ fontSize: 22 }}>{r.score}</b><br /><span className="dim">{r.time.toFixed(1)} s</span></span></div>)}</div> : <p>No runs yet. Your finished missions will be listed here.</p>}</div></div>
 }
 
-export default function Jeeverse({ user, links, signIn, more }: JeeverseProps) {
+export default function Jeeverse({ user, links, signIn, more, only }: JeeverseProps) {
   const [screen, setScreen] = useState<Screen>({ at: 'lobby' })
-  const [game, setGame] = useState<GameKey>(() => GAMES.find((g) => g.id === new URLSearchParams(location.search).get('game'))?.id ?? 'velocity')
+  const [game, setGame] = useState<GameKey>(() => only?.game ?? GAMES.find((g) => g.id === new URLSearchParams(location.search).get('game'))?.id ?? 'velocity')
   const room = useRef<Showroom | null>(null)
   const known = user === undefined ? undefined : user?.id ?? null, name = user?.name
   useEffect(() => { if (known !== undefined) void connect(known === null ? null : { id: known, name: name! }) }, [known, name])
@@ -166,13 +188,14 @@ export default function Jeeverse({ user, links, signIn, more }: JeeverseProps) {
   return (
     <div className="jv" style={{ '--night': WORLD_COLORS[game] } as React.CSSProperties}>
       {menu && <Backdrop game={game} view={room} />}
-      {screen.at === 'lobby' && <Lobby game={game} setGame={setGame} go={go} user={user} links={links} signIn={signIn} more={more} />}
+      {screen.at === 'lobby' && only && <Intro only={only} go={go} />}
+      {screen.at === 'lobby' && !only && <Lobby game={game} setGame={setGame} go={go} user={user} links={links} signIn={signIn} more={more} />}
       {screen.at === 'missions' && <Missions game={game} go={go} />}
       {screen.at === 'awards' && <Awards onBack={() => go({ at: 'lobby' })} />}
       {screen.at === 'history' && <Past onBack={() => go({ at: 'lobby' })} />}
       {screen.at === 'settings' && <div className="sheet solid"><Head title="Settings" onBack={() => go({ at: 'lobby' })} /><div className="scroll"><SettingsPanel /><p className="dim" style={{ marginTop: 18 }}>The car is an original JEEVERSE design. Trees made with EZ-Tree by Daniel Greenheck, MIT.</p></div></div>}
-      {screen.at === 'brief' && <Brief key={screen.mission} mission={screen.mission} onBack={() => go({ at: 'missions' })} onStart={(setup) => { setGame(gameOf(screen.mission).id); setScreen({ at: 'play', mission: screen.mission, setup, take: 0 }) }} />}
-      {screen.at === 'play' && <Play key={screen.take} mission={screen.mission} setup={screen.setup} onDone={finish} onQuit={() => go({ at: 'missions' })} onRestart={() => setScreen({ ...screen, take: screen.take + 1 })} />}
+      {screen.at === 'brief' && <Brief key={screen.mission} mission={screen.mission} onBack={() => go({ at: only ? 'lobby' : 'missions' })} onStart={(setup) => { setGame(gameOf(screen.mission).id); setScreen({ at: 'play', mission: screen.mission, setup, take: 0 }) }} />}
+      {screen.at === 'play' && <Play key={screen.take} mission={screen.mission} setup={screen.setup} onDone={finish} onQuit={() => go({ at: only ? 'lobby' : 'missions' })} onRestart={() => setScreen({ ...screen, take: screen.take + 1 })} />}
       {screen.at === 'results' && <Results mission={screen.mission} result={screen.result} reward={screen.reward} next={after(screen.mission)} onRetry={() => go({ at: 'brief', mission: screen.mission })} onNext={() => go({ at: 'brief', mission: after(screen.mission)! })} onHome={() => go({ at: 'lobby' })} />}
     </div>
   )

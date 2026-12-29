@@ -1,5 +1,6 @@
 /** The player's save. Guests keep it on the device; signed-in players also keep it on the server. */
-import { deriveProgress, EMPTY_SAVE, mergeSaves, type MissionId, type Progress, type Save } from '../../../shared/jeeverse'
+import type { GameProgress } from '../../../shared/types'
+import { deriveProgress, EMPTY_SAVE, GAMES, medalFor, mergeSaves, type MissionId, type Progress, type Save } from '../../../shared/jeeverse'
 import { Store, useStore } from './store'
 
 interface LocalSave extends Save { owner: number | null; name: string }
@@ -52,5 +53,7 @@ export const recordRun = (mission: MissionId, score: number, time: number) =>
   change({ runs: [{ id: id(), mission, score: Math.round(score), time: Math.round(time * 100) / 100, day: today(), at: new Date().toISOString() }], solved: [] })
 export const recordSolved = (question: string) => (store.get().solved.some((q) => q.question === question) ? null : change({ runs: [], solved: [{ question, day: today() }] }))
 
+/** Best scores in the same form as those of the other games. A mission counts as solved from bronze upwards. */
+export const missionGames = ({ runs }: Save): GameProgress[] => GAMES.map((g) => ({ game: g.id, levels: Object.fromEntries(g.missions.flatMap((m) => { const mine = runs.filter((r) => r.mission === m), best = Math.max(0, ...mine.map((r) => r.score)); return mine.length ? [[m, { best, solved: medalFor(best) !== null, plays: mine.length }]] : [] })) }))
 export const useSave = () => useStore(store)
 export const useProgress = () => deriveProgress(useSave(), today())

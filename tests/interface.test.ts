@@ -1,7 +1,8 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { gameById } from '../shared/games'
+import { gameById, gamesOf, LIVE } from '../shared/games'
+import { missionGames } from '../src/jeeverse/core/save'
 import RichText from '../src/components/RichText'
 import { progressOf } from '../src/lib/progress'
 
@@ -37,4 +38,12 @@ describe('progress of a topic', () => {
     expect(progressOf(solved(levels.length), { topics: [topic], hidden: [], units: [], games: [] } as never)(topic).status).toBe('finished')
   })
   it('does not offer a hidden game', () => expect(progressOf([], { topics: [], hidden: ['mirror'], units: [], games: [] } as never)(topic)).toMatchObject({ game: null, to: `/topic/${topic}` }))
+  it('counts medals of the driving, river and laboratory games as solved levels', () => {
+    const run = (mission: 'vr1' | 'vr4', score: number) => ({ id: `run-${mission}-${score}`, mission, score, time: 30, day: '2026-12-29', at: '2026-12-29T10:00:00.000Z' })
+    expect(progressOf(missionGames({ runs: [run('vr1', 40), run('vr1', 88), run('vr4', 30)], solved: [] }))('kinematics.motion-in-a-straight-line')).toMatchObject({ levels: 2, solved: 1, open: true, to: '/play/velocity' })
+  })
+  it('lists every game in a chapter, with one kind of address', () => {
+    expect(gamesOf('laws.newton-s-laws-and-momentum').map((g) => g.id)).toEqual(['dock', 'dropzone'])
+    for (const g of Object.values(LIVE)) expect(g.to).toBe(`/play/${g.id}`)
+  })
 })

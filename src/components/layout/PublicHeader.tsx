@@ -5,7 +5,7 @@ import { useSession } from '../../hooks/useMe'
 import Logo from '../ui/Logo'
 import ThemeButton from '../ui/ThemeButton'
 
-const LINKS = [['/learn', 'Subjects'], ['/games', 'Games'], ['/missions', 'Driving and lab']] as const, HOME = { from: '/home' }
+const LINKS = [['/learn', 'Subjects'], ['/games', 'Games']] as const, HOME = { from: '/home' }
 export default function PublicHeader() {
   const { data } = useSession(), menu = useRef<HTMLDialogElement>(null), close = () => menu.current?.close()
   return (
