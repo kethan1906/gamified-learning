@@ -59,5 +59,5 @@ export const symbolOf = (name: string) => {
 const SYMBOLS: Record<string, string> = { physics: 'Ph', chemistry: 'Ch', biology: 'Bi', mathematics: 'Ma', neet: 'Ne' }
 /** `count` is the number of chapters or papers, shown where an element has its atomic number. */
 export function SubjectBanner({ id, name, count }: { id: string; name: string; count?: number }) {
-  return <div className="banner"><Element symbol={SYMBOLS[id] ?? symbolOf(name)} number={count} className={id} />{name}</div>
+  return <div className="subject-banner"><Element symbol={SYMBOLS[id] ?? symbolOf(name)} number={count} className={id} />{name}</div>
 }

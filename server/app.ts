@@ -3,7 +3,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import express, { type Request, type Response } from 'express'
-import { rateLimit } from 'express-rate-limit'
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
 import helmet from 'helmet'
 import { z } from 'zod'
 import { LOG_MAX } from '../shared/dropzone/sim'
@@ -47,9 +47,9 @@ const missionSave = z.object({
   solved: z.array(z.object({ question: z.string().regex(/^[a-z]+\d-q\d$/), day })).max(80),
 })
 
-interface AppOptions { secureCookie?: boolean; trustProxy?: number; rateLimits?: boolean; clientDir?: string; now?: () => Date; adminToken?: string; ai?: AiConfig; fetcher?: typeof fetch; online?: (userId: number) => boolean; signOut?: (userId: number) => void; live?: () => { online: number; rooms: number } }
+interface AppOptions { secureCookie?: boolean; trustProxy?: number; addressHeader?: string; rateLimits?: boolean; clientDir?: string; now?: () => Date; adminToken?: string; ai?: AiConfig; fetcher?: typeof fetch; online?: (userId: number) => boolean; signOut?: (userId: number) => void; live?: () => { online: number; rooms: number } }
 
-export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits = true, clientDir, now = () => new Date(), adminToken, ai, fetcher, online = () => false, signOut = () => {}, live = () => ({ online: 0, rooms: 0 }) }: AppOptions = {}) => {
+export const createApp = (db: Db, { secureCookie = false, trustProxy, addressHeader, rateLimits = true, clientDir, now = () => new Date(), adminToken, ai, fetcher, online = () => false, signOut = () => {}, live = () => ({ online: 0, rooms: 0 }) }: AppOptions = {}) => {
   const app = express()
   const auth = createAuth(db, secureCookie)
   const quizzes = createQuizService(db, now)
@@ -60,7 +60,9 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits
   const classrooms = createClassrooms(db, quizzes, now)
   const doubts = createDoubts(learn, ai, fetcher)
   const zone = (req: Request) => validTimeZone(req.get('X-Time-Zone'))
-  const limit = (max: number) => rateLimit({ windowMs: 15 * 60_000, limit: max, skip: () => !rateLimits, message: { error: 'Too many requests. Try again in a few minutes.' } })
+  /** Whom a limit counts. With the address of a proxy instead, all students would share one limit. */
+  const address = (req: Request) => ipKeyGenerator((addressHeader && req.get(addressHeader)) || req.ip || 'unknown')
+  const limit = (max: number) => rateLimit({ windowMs: 15 * 60_000, limit: max, skip: () => !rateLimits, keyGenerator: address, message: { error: 'Too many requests. Try again in a few minutes.' } })
 
   if (trustProxy) app.set('trust proxy', trustProxy)
   // The CSP would force https for assets even on plain-http local runs without this override.
@@ -304,6 +306,8 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits
 
   if (clientDir && existsSync(path.join(clientDir, 'index.html'))) {
     app.use('/assets', express.static(path.join(clientDir, 'assets'), { immutable: true, maxAge: '1y' }))
+    // A page opened before a new version may ask for a file that is gone. It has to hear 404, not get the start page as a script.
+    app.use('/assets', (_req, res) => void res.sendStatus(404))
     // The browser must always ask for the newest service worker, or an old one could keep an old version alive.
     app.get('/sw.js', (_req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(clientDir, 'sw.js')))
     app.use(express.static(clientDir))

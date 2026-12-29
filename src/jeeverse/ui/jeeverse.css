@@ -151,7 +151,7 @@
 @media (max-width: 760px) {
   .jv .two, .jv .result { grid-template-columns: minmax(0, 1fr); overflow-y: auto; touch-action: pan-y; }
   .jv .result > .scroll, .jv .two > .scroll { overflow: visible; }
-  .jv .lobby .side { display: none; }
+  .jv .lobby .side, .jv .who .rank { display: none; }
   .jv .stats { grid-template-columns: repeat(2, auto); }
   .jv .task { top: auto; bottom: 26%; width: 80%; }
   .jv .chosen { max-width: calc(100% - 32px); bottom: 132px; width: max-content; }

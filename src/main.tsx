@@ -7,6 +7,7 @@ import { Toaster } from 'sonner'
 import '@fontsource-variable/hanken-grotesk/wght.css'
 import './styles/index.css'
 import App from './App'
+import Crash from './components/Crash'
 import './hooks/useInstall'
 import { queryClient } from './lib/queryClient'
 
@@ -17,11 +18,18 @@ const toastStyle = {
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => { /* the site works without it */ }) })
 
+// After a new version is released, a page that is still open asks for files of the old one. Loading it again gets the new ones.
+addEventListener('vite:preloadError', (event) => {
+  const last = Number(sessionStorage.getItem('jeeverse-reloaded') ?? 0)
+  if (Date.now() - last < 30_000) return
+  event.preventDefault(); sessionStorage.setItem('jeeverse-reloaded', String(Date.now())); location.reload()
+})
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <MotionConfig reducedMotion="user">
-        <BrowserRouter><App /></BrowserRouter>
+        <BrowserRouter><Crash><App /></Crash></BrowserRouter>
       </MotionConfig>
       <Toaster position="bottom-right" toastOptions={{ style: toastStyle }} />
     </QueryClientProvider>

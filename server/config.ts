@@ -10,6 +10,8 @@ export const config = {
   /** On Render the site is always served over HTTPS, so the safe choice is the default there. */
   secureCookie: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === 'true' : Boolean(process.env.RENDER),
   trustProxy: Number(process.env.TRUST_PROXY || 0),
+  // Render has several proxies of its own, so counting them gives a shared address. Cloudflare in front of it always sets this header itself.
+  addressHeader: process.env.RENDER ? 'cf-connecting-ip' : undefined,
   adminToken: process.env.ADMIN_TOKEN || undefined,
   ai: process.env.AI_API_KEY ? { key: process.env.AI_API_KEY, url: process.env.AI_BASE_URL || 'https://api.groq.com/openai/v1', model: process.env.AI_MODEL || 'openai/gpt-oss-120b' } : undefined,
   clientDir: path.resolve(import.meta.dirname, '../dist'),

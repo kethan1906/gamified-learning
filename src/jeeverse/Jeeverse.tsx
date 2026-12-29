@@ -62,7 +62,7 @@ function Lobby({ game, setGame, go, user, links, signIn, more }: { game: GameKey
     <div className="lobby">
       <header>
         <button type="button" className="who" onClick={() => go({ at: 'history' })} aria-label={`${user?.name ?? save.name}, level ${p.level}. Open history`}>
-          <span className="lvl num">{p.level}</span><span style={{ display: 'grid', textAlign: 'left', width: 158, whiteSpace: 'nowrap' }}><b style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.name ?? save.name}</b><span className="bar"><i style={{ width: `${(p.into / p.span) * 100}%` }} /></span><small className="dim num">{p.rank}, {p.into}/{p.span} XP</small></span>
+          <span className="lvl num">{p.level}</span><span style={{ display: 'grid', textAlign: 'left', width: 158, whiteSpace: 'nowrap' }}><b style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.name ?? save.name}</b><span className="bar"><i style={{ width: `${(p.into / p.span) * 100}%` }} /></span><small className="dim num"><span className="rank">{p.rank}, </span>{p.into}/{p.span} XP</small></span>
         </button>
         <span className="who num streak" style={{ padding: '10px 14px' }} title="Days in a row"><Flame size={18} aria-hidden />{p.streak}</span>
         <span className="fill" />
