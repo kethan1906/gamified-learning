@@ -22,5 +22,9 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   ...Object.fromEntries((['piston', 'squeeze', 'engine', 'swarm', 'blend', 'bounce', 'strings', 'beats'] as const).map((id) => [id, () => import('./heat').then((m) => m[`${id}Scene`])])),
   ...Object.fromEntries((['balance', 'flux', 'volts', 'capbank', 'puller', 'loads', 'jockey', 'coil', 'meter', 'magsort', 'induce', 'radio', 'grid', 'rescue'] as const).map((id) => [id, () => import('./electric').then((m) => m[`${id}Scene`])])),
   ...Object.fromEntries((['mirror', 'fibre', 'scope', 'slits', 'polar', 'ewave', 'foil', 'bind', 'rect', 'zener', 'gauge', 'tube'] as const).map((id) => [id, () => import('./light').then((m) => m[`${id}Scene`])])),
+  ...Object.fromEntries((['isomers', 'shelter', 'twist', 'depot', 'traffic', 'flip', 'auction', 'route', 'dye', 'life'] as const).map((id) => [id, () => import('./organic').then((m) => m[`${id}Scene`])])),
+  ...Object.fromEntries((['grams', 'react', 'formula', 'orbital', 'hotel', 'ladder', 'mos', 'boiling', 'hess', 'gibbs'] as const).map((id) => [id, () => import('./matterlab').then((m) => m[`${id}Scene`])])),
+  ...Object.fromEntries((['vapour', 'icy', 'pushpull', 'steady', 'trade', 'ions', 'rates', 'hill', 'titre'] as const).map((id) => [id, () => import('./solutions').then((m) => m[`${id}Scene`])])),
+  ...Object.fromEntries((['trends', 'pblock', 'dion', 'rare', 'seats', 'split', 'cleaner', 'ash', 'salts'] as const).map((id) => [id, () => import('./elements').then((m) => m[`${id}Scene`])])),
 }
 export const sceneFor = (game: string) => SCENES[game]() as Promise<SceneMaker<unknown>>
