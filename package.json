@@ -13,6 +13,7 @@
     "build": "tsc --noEmit && vite build",
     "start": "tsx server/index.ts",
     "seed": "tsx server/seed.ts",
+    "catalogue": "tsx scripts/catalogue.ts",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "build:static": "vite build --config vite.static.config.ts && node -e \"require('fs').renameSync('dist-static/play.html','dist-static/index.html')\""

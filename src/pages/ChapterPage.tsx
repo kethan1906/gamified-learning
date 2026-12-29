@@ -7,7 +7,7 @@ import { api } from '../lib/api'
 export default function ChapterPage() {
   const { id = '' } = useParams(), chapter = useQuery({ queryKey: ['chapter', id], queryFn: () => api.chapter(id) })
   return (
-    <QueryState query={chapter}>
+    <QueryState query={chapter} page="This chapter did not open">
       {(c) => (
         <>
           <PageHeader title={c.title} crumbs={[['Subjects', '/learn'], [`${c.subjectName} quizzes`, `/subjects/${c.subjectId}`]]} intro={c.bestScore === null ? 'Read the notes, then test yourself.' : `Your best score is ${c.bestScore} of ${c.questions}.`}><Link to={`/quiz/${c.id}`} className="btn btn-primary">Take the quiz</Link></PageHeader>

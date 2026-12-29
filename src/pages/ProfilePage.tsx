@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import clsx from 'clsx'
 import { Link } from 'react-router-dom'
-import { gameById, levelOf } from '../../shared/games'
+import { infoById, levelInfo } from '../../shared/games/catalogue'
 import { BADGES } from '../../shared/progression'
 import { Button, PageHeader, Panel, QueryState } from '../components/ui'
 import Avatar from '../components/ui/Avatar'
@@ -15,7 +15,7 @@ const date = (value: string) => new Date(value).toLocaleDateString(undefined, { 
 
 function GameHistory() {
   const list = useInfiniteQuery({ queryKey: ['plays'], queryFn: ({ pageParam }) => api.plays(pageParam || undefined), initialPageParam: 0, getNextPageParam: (last) => (last.length === 30 ? last.at(-1)!.id : undefined) }), all = list.data?.pages.flat() ?? []
-  return <Panel title="Game history">{list.isPending ? <div className="skeleton h-28" role="status" aria-label="Loading" /> : all.length ? <><ul className="recent">{all.map((p) => <li key={p.id}><Link className="topic-link" to={`/play/${p.game}?level=${p.level}`}>{gameById.get(p.game)?.name ?? p.game}</Link><span className="hint">{levelOf(p.game, p.level)?.title}, {p.solved ? `solved in ${p.tries} tr${p.tries === 1 ? 'y' : 'ies'}` : 'not solved'}, {date(p.at)}</span><b className="tabular-nums">{p.score}</b></li>)}</ul>{list.hasNextPage && <Button small className="mt-4" busy={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>Show older games</Button>}</> : <p className="soft">Every game you play will be listed here.</p>}</Panel>
+  return <Panel title="Game history">{list.isPending ? <div className="skeleton h-28" role="status" aria-label="Loading" /> : all.length ? <><ul className="recent">{all.map((p) => <li key={p.id}><Link className="topic-link" to={`/play/${p.game}?level=${p.level}`}>{infoById.get(p.game)?.name ?? p.game}</Link><span className="hint">{levelInfo(p.game, p.level)?.title}, {p.solved ? `solved in ${p.tries} tr${p.tries === 1 ? 'y' : 'ies'}` : 'not solved'}, {date(p.at)}</span><b className="tabular-nums">{p.score}</b></li>)}</ul>{list.hasNextPage && <Button small className="mt-4" busy={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>Show older games</Button>}</> : <p className="soft">Every game you play will be listed here.</p>}</Panel>
 }
 
 export default function ProfilePage() {

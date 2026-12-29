@@ -1,6 +1,7 @@
 /** One supply of questions for practice, tests, revision and multiplayer, whatever they were made from. */
 import type { Difficulty } from '../../shared/progression'
 import { rng, type Rng } from '../../shared/random'
+import { MOCKS } from '../../shared/tests'
 import { CHAPTER_UNIT, topicById, unitById, unitsFor, type Exam, type SubjectId } from '../../shared/syllabus'
 import { CHAPTERS } from '.'
 import type { Db } from '../db'
@@ -67,15 +68,18 @@ const fromRow = (c: CustomRow): BankQuestion => ({ id: `custom-${c.id}`, unit: c
 export const previousYear = async (db: Db, unit: string) => (await db.all<CustomRow>('SELECT * FROM custom_questions WHERE unit = ? AND live = 1 AND source IS NOT NULL ORDER BY year DESC, id', unit)).map(fromRow)
 
 /** `count` different questions from the units, spread evenly over them. The same seed gives the same set. */
-export const draw = async (db: Db, unitIds: string[], count: number, seed: string, options: { numeric?: number; choiceOnly?: boolean } = {}): Promise<BankQuestion[]> => {
+export const draw = async (db: Db, unitIds: string[], count: number, seed: string, options: { numeric?: number; choiceOnly?: boolean; exam?: Exam } = {}): Promise<BankQuestion[]> => {
   const r: Rng = rng(seed), extra = await db.all<CustomRow>(`SELECT * FROM custom_questions WHERE live = 1 AND unit IN (${unitIds.map(() => '?').join()}) ORDER BY id`, ...unitIds)
+  const fits = (c: CustomRow) => (!options.exam || !c.exam || c.exam === options.exam) && (options.numeric === undefined || c.options !== null)
   const piles = r.shuffle(unitIds).map((unit) => r.shuffle<Maker>([
     ...MAKERS.filter((m) => m.unit === unit),
-    ...extra.filter((c) => c.unit === unit).map((c) => ({ unit, key: `custom-${c.id}`, numeric: false, make: () => fromRow(c) })),
+    ...extra.filter((c) => c.unit === unit && fits(c)).map((c) => ({ unit, key: `custom-${c.id}`, numeric: false, make: () => fromRow(c) })),
   ]))
   const chosen: Maker[] = [], numericWanted = options.numeric ?? 0
-  const has = (m: Maker) => m.numeric && typeof m.make(seed, true).answer === 'number' && m.make(seed, true).options === null
-  const numbers = piles.flat().filter(has).slice(0, 0 + numericWanted)
+  // Since 2026 the numerical answers of JEE (Main) are whole numbers, so a rule is used there only if this draw of it gives one.
+  const has = (m: Maker) => { const q = m.make(seed, true); return m.numeric && q.options === null && Number.isInteger(q.answer) }
+  const typed = extra.filter((c) => numericWanted && c.options === null && Number.isInteger(c.answer) && (!options.exam || !c.exam || c.exam === options.exam)).map((c): Maker => ({ unit: c.unit, key: `custom-${c.id}`, numeric: true, make: () => fromRow(c) }))
+  const numbers = r.shuffle([...typed, ...piles.flat().filter(has)]).slice(0, numericWanted)
   while (chosen.length < count - numbers.length && piles.some((p) => p.length)) for (const pile of piles) {
     const next = pile.pop()
     if (next && !numbers.includes(next) && chosen.length < count - numbers.length) chosen.push(next)
@@ -91,15 +95,20 @@ export const draw = async (db: Db, unitIds: string[], count: number, seed: strin
 }
 
 export const available = (unit: string) => MAKERS.filter((m) => m.unit === unit).length
-export const isRight = (q: BankQuestion, response: number) => (q.options ? response === q.answer : Math.abs(response - q.answer) <= Math.max(0.011, Math.abs(q.answer) * 0.01))
+/** A whole number has to be hit exactly, or round to it, as in the exam. Other numbers may be off by 1%, for rounding on the way. */
+export const isRight = (q: BankQuestion, response: number) => (q.options ? response === q.answer : Number.isInteger(q.answer) ? Math.abs(response - q.answer) < 0.5 : Math.abs(response - q.answer) <= Math.max(0.011, Math.abs(q.answer) * 0.01))
 
 export interface Pattern { id: string; title: string; exam: Exam; minutes: number; right: number; wrong: number; sections: { subject: SubjectId; count: number; numeric: number }[] }
-/** Structure of the real papers: JEE (Main) Paper 1, 75 questions in 3 hours; NEET (UG), 180 questions in 3 hours. */
+/**
+ * Structure of the real papers, checked on 29 December 2026.
+ * JEE (Main) 2027, Paper 1: NTA bulletin of 24 October 2026. 20 + 5 questions in each subject, 3 hours, +4 and −1 in both sections, whole-number answers.
+ * NEET (UG): 180 questions in 3 hours, +4 and −1, as in 2026. NTA has not published the bulletin for 2027 yet.
+ */
 export const PATTERNS: Pattern[] = [
-  { id: 'jee', title: 'JEE Main full mock', exam: 'jee', minutes: 180, right: 4, wrong: -1, sections: (['mathematics', 'physics', 'chemistry'] as const).map((subject) => ({ subject, count: 25, numeric: 5 })) },
-  { id: 'neet', title: 'NEET full mock', exam: 'neet', minutes: 180, right: 4, wrong: -1, sections: [{ subject: 'physics', count: 45, numeric: 0 }, { subject: 'chemistry', count: 45, numeric: 0 }, { subject: 'biology', count: 90, numeric: 0 }] },
-  { id: 'jee-short', title: 'JEE short mock', exam: 'jee', minutes: 36, right: 4, wrong: -1, sections: (['mathematics', 'physics', 'chemistry'] as const).map((subject) => ({ subject, count: 5, numeric: 1 })) },
-  { id: 'neet-short', title: 'NEET short mock', exam: 'neet', minutes: 20, right: 4, wrong: -1, sections: [{ subject: 'physics', count: 5, numeric: 0 }, { subject: 'chemistry', count: 5, numeric: 0 }, { subject: 'biology', count: 10, numeric: 0 }] },
+  { id: 'jee', title: MOCKS.jee.title, exam: 'jee', minutes: 180, right: 4, wrong: -1, sections: (['mathematics', 'physics', 'chemistry'] as const).map((subject) => ({ subject, count: 25, numeric: 5 })) },
+  { id: 'neet', title: MOCKS.neet.title, exam: 'neet', minutes: 180, right: 4, wrong: -1, sections: [{ subject: 'physics', count: 45, numeric: 0 }, { subject: 'chemistry', count: 45, numeric: 0 }, { subject: 'biology', count: 90, numeric: 0 }] },
+  { id: 'jee-short', title: MOCKS['jee-short'].title, exam: 'jee', minutes: 36, right: 4, wrong: -1, sections: (['mathematics', 'physics', 'chemistry'] as const).map((subject) => ({ subject, count: 5, numeric: 1 })) },
+  { id: 'neet-short', title: MOCKS['neet-short'].title, exam: 'neet', minutes: 20, right: 4, wrong: -1, sections: [{ subject: 'physics', count: 5, numeric: 0 }, { subject: 'chemistry', count: 5, numeric: 0 }, { subject: 'biology', count: 10, numeric: 0 }] },
 ]
 export const unitsOf = (exam: Exam, subject: SubjectId) => unitsFor(exam, subject).map((u) => u.id)
 export const unitName = (id: string) => unitById.get(id)?.name ?? topicById.get(id)?.topic.name ?? id

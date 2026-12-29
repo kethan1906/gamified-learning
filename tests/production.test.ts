@@ -52,7 +52,7 @@ describe('limits', () => {
   test('each visitor behind the proxies has a limit of their own', async () => {
     const app = createApp(db, { addressHeader: 'cf-connecting-ip' })
     const login = async (from: string) => (await request(app).post('/api/auth/login').set('cf-connecting-ip', from).send({ email: 'nobody@example.com', password: 'wrong-password' })).status
-    for (let i = 0; i < 20; i++) expect(await login('198.51.100.1')).toBe(401)
+    for (let i = 0; i < 10; i++) expect(await login('198.51.100.1')).toBe(401)
     expect(await login('198.51.100.1')).toBe(429)
     expect(await login('198.51.100.2')).toBe(401)
   })

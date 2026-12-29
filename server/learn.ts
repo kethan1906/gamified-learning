@@ -99,6 +99,7 @@ export const createLearning = (db: Db, quizzes: QuizService, rewards: Rewards, n
     async topic(userId: number, id: string): Promise<TopicDetail> {
       const l = TOPIC_LESSONS.get(id), row = await db.get<{ tries: number; right_at: string | null }>('SELECT tries, right_at FROM topic_progress WHERE user_id = ? AND topic = ?', userId, id)
       if (!l) throw new HttpError(404, 'That topic is not in the syllabus.')
+      await db.run('INSERT INTO topic_visits (user_id, topic, at) VALUES (?, ?, ?) ON CONFLICT (user_id, topic) DO UPDATE SET at = excluded.at', userId, id, now().toISOString())
       const edit = await topicText(id), done = Boolean(row?.right_at)
       return { id, goals: edit.goals, text: edit.text, question: l.question, options: l.options, tries: row?.tries ?? 0, done, answer: done ? l.answer : null, why: done ? l.why : null }
     },
@@ -153,7 +154,7 @@ export const createLearning = (db: Db, quizzes: QuizService, rewards: Rewards, n
       })
     },
 
-    async dashboard(user: UserRow, zone: string, recentPapers: Dashboard['recentPapers'], revisionDue: number): Promise<Dashboard> {
+    async dashboard(user: UserRow, zone: string, recentPapers: Dashboard['recentPapers'], revision: { due: number; saved: number }): Promise<Dashboard> {
       const day = today(zone), days: string[] = [day]
       while (days.length < 7) days.unshift(previousDay(days[0]))
       const xp = await db.all<{ day: string; xp: number }>('SELECT day, SUM(xp) AS xp FROM (SELECT day, xp FROM attempts WHERE user_id = ? AND day >= ? UNION ALL SELECT day, xp FROM xp_events WHERE user_id = ? AND day >= ?) AS earned GROUP BY day', user.id, days[0], user.id, days[0])
@@ -162,16 +163,29 @@ export const createLearning = (db: Db, quizzes: QuizService, rewards: Rewards, n
       const subjects = EXAMS[user.exam].subjects.map((id) => { const list = mine.filter((u) => u.subject === id).map((u) => known.get(u.id)!); return { id, mastery: Math.round(list.reduce((s, u) => s + (u.mastery ?? 0), 0) / list.length), touched: list.filter((u) => u.answers).length, units: list.length } })
       const weak = mine.map((u) => known.get(u.id)!).filter((u) => u.answers >= 4 && u.mastery! < 70).sort((a, b) => a.mastery! - b.mastery!).slice(0, 4).map((u) => ({ unit: u.id, mastery: u.mastery! }))
 
+      const recentTopics = await db.all<{ topic: string; at: string; done: string | null }>('SELECT v.topic, v.at, p.right_at AS done FROM topic_visits v LEFT JOIN topic_progress p ON p.user_id = v.user_id AND p.topic = v.topic WHERE v.user_id = ? ORDER BY v.at DESC LIMIT 5', user.id)
       // Next steps: mend what is weak, then finish what is started, then open something new with a game in it.
       const next: Dashboard['next'] = [], add = (n: Dashboard['next'][number]) => { if (next.length < 4 && !next.some((x) => x.to === n.to)) next.push(n) }
       const solved = (game: string) => Object.values(done.find((g) => g.game === game)?.levels ?? {}).filter((l) => l.solved).length
+      const last = recentTopics.map((t) => ({ ...t, at: topicById.get(t.topic) })).find((t) => t.at?.unit.exams.includes(user.exam))
+      if (last?.at) {
+        const { unit, topic } = last.at, after = last.done ? unit.topics[unit.topics.indexOf(topic) + 1] : undefined
+        if (!last.done) add({ unit: unit.id, kind: 'read', to: `/topic/${topic.id}`, title: topic.name, reason: 'Continue where you stopped' })
+        else if (after) add({ unit: unit.id, kind: 'read', to: `/topic/${after.id}`, title: after.name, reason: `Next after ${topic.name}` })
+      }
       for (const w of weak.slice(0, 2)) add({ unit: w.unit, kind: 'practice', to: `/learn/${w.unit}`, title: unitById.get(w.unit)!.name, reason: `Mastery is ${w.mastery}%. Read the key ideas, then practise.` })
       const live = Object.entries(LIVE).filter(([topic, g]) => g.topicGame && !off.has(g.id) && topicById.get(topic)!.unit.exams.includes(user.exam)).map(([topic, g]) => ({ unit: topicById.get(topic)!.unit, g }))
       for (const { unit, g } of live) { const n = solved(g.id); if (n && n < gameById.get(g.id)!.levels.length) add({ unit: unit.id, kind: 'game', to: g.to, title: g.name, reason: `${n} of ${gameById.get(g.id)!.levels.length} levels solved` }) }
       const fresh = live.filter(({ g }) => !solved(g.id))
       for (const { unit, g } of rng(`${user.id}|${day}`).shuffle(fresh)) add({ unit: unit.id, kind: 'game', to: g.to, title: g.name, reason: `New: ${unit.name.toLowerCase()} as a game` })
+      const before: string[] = [previousDay(days[0])]
+      while (before.length < 7) before.unshift(previousDay(before[0]))
+      const record = await db.all<{ day: string; source: string; n: number; good: number }>('SELECT day, source, COUNT(*) AS n, SUM(CASE WHEN score = 1 THEN 1 ELSE 0 END) AS good FROM evidence WHERE user_id = ? AND day >= ? GROUP BY day, source', user.id, before[0])
+      const span = (from: string, to: string) => { const rows = record.filter((r) => r.day >= from && r.day <= to), asked = rows.filter((r) => !['game', 'game-miss', 'cup'].includes(r.source)); return { answers: asked.reduce((s, r) => s + r.n, 0), right: asked.reduce((s, r) => s + r.good, 0), levels: rows.filter((r) => r.source === 'game').reduce((s, r) => s + r.n, 0) } }
+      const sources = new Set((await db.all<{ source: string }>('SELECT DISTINCT source FROM evidence WHERE user_id = ?', user.id)).map((s) => s.source))
+      const tried = { topic: sources.has('topic'), game: sources.has('game') || done.length > 0, practice: sources.has('practice'), test: sources.has('test') || recentPapers.some((p) => p.timed && p.submittedAt) }
       const recentGames = await db.all<{ game: string; level: string; score: number; at: string }>('SELECT game, level, score, played_at AS at FROM plays WHERE user_id = ? AND tries > 0 ORDER BY played_at DESC LIMIT 5', user.id)
-      return { today: xpWeek[6].xp, goal: user.daily_goal, xpWeek, coins: await rewards.coins(user.id, await quizzes.totalXp(user.id)), subjects, next, weak, recentGames, recentPapers, revisionDue, ...(await missions(user.id, day)) }
+      return { today: xpWeek[6].xp, goal: user.daily_goal, xpWeek, coins: await rewards.coins(user.id, await quizzes.totalXp(user.id)), subjects, next, weak, recentGames, recentPapers, revisionDue: revision.due, saved: revision.saved, recentTopics: recentTopics.map((t) => ({ topic: t.topic, at: t.at, done: t.done !== null })), week: span(days[0], day), lastWeek: span(before[0], before[6]), tried, ...(await missions(user.id, day)) }
     },
 
     async cup(userId: number): Promise<Cup> {

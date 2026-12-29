@@ -50,8 +50,9 @@ export function ErrorNotice({ error, onRetry }: { error: Error; onRetry?: () => 
 }
 
 /** Loading, error and content states of one query. `lines` gives a small skeleton for use inside a card. */
-export function QueryState<T>({ query, lines, children }: { query: UseQueryResult<T>; lines?: number; children: (data: T) => ReactNode }) {
+export function QueryState<T>({ query, lines, page, children }: { query: UseQueryResult<T>; lines?: number; /** The heading to show when the query is the whole page and fails. */ page?: string; children: (data: T) => ReactNode }) {
   if (query.isPending) return lines ? <div className="grid gap-3" role="status"><span className="sr-only">Loading</span>{Array.from({ length: lines }, (_, i) => <div key={i} className="skeleton h-9" />)}</div> : <Loading />
+  if (query.isError && page) return <><PageHeader title={page} /><ErrorNotice error={query.error} onRetry={() => query.refetch()} /></>
   if (query.isError) return <ErrorNotice error={query.error} onRetry={() => query.refetch()} />
   return children(query.data)
 }

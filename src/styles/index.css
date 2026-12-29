@@ -41,7 +41,7 @@
   .content { padding-bottom: 104px; } @media (min-width: 1024px) { .content { padding-bottom: 56px; } }
 
   .crumbs { @apply flex flex-wrap items-center gap-1.5; font-size: 14px; font-weight: 500; color: var(--ink-soft); }
-  .crumbs a { text-decoration: none; } .crumbs a:hover { color: var(--brand-ink); text-decoration: underline; text-underline-offset: 3px; } .crumbs svg { opacity: .6; }
+  .crumbs a { text-decoration: none; padding: 4px 0; min-height: 28px; display: inline-flex; align-items: center; } button.link { min-height: 28px; } .crumbs a:hover { color: var(--brand-ink); text-decoration: underline; text-underline-offset: 3px; } .crumbs svg { opacity: .6; }
 
   /* ---------- cards and text ---------- */
   .panel { @apply min-w-0; background: var(--surface); border: 1px solid var(--hair); border-radius: var(--r-l); padding: 24px; box-shadow: var(--shadow-1); }
@@ -100,7 +100,7 @@
   .bar-track { height: 8px; border-radius: 9px; background: var(--track); overflow: hidden; } .bar-fill { height: 100%; border-radius: inherit; background: var(--c, var(--brand)); }
   .mark { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 13px; color: var(--c); background: var(--tint); } .mark.small { width: 34px; height: 34px; border-radius: 10px; } .mark.large { width: 58px; height: 58px; border-radius: 17px; }
   .element { @apply relative grid shrink-0 place-items-center; width: 60px; height: 60px; border-radius: 15px; background: var(--tint, var(--sunken)); color: var(--c, var(--ink)); font-size: 22px; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
-  .element small { position: absolute; left: 8px; top: 7px; font-size: 11px; font-weight: 600; } .element.has-number { padding-top: 9px; } .element.mini { width: 40px; height: 40px; font-size: 15px; border-radius: 11px; }
+  .element small { position: absolute; left: 8px; top: 7px; font-size: 12px; font-weight: 600; } .element.has-number { padding-top: 9px; } .element.mini { width: 40px; height: 40px; font-size: 15px; border-radius: 11px; }
   .element.plain { background: var(--sunken); color: var(--ink); } .element.locked { background: none; color: var(--ink-soft); border: 1.5px dashed var(--field-line); } .element.reward { background: var(--gold); color: var(--on-gold); }
   .skeleton { border-radius: var(--r-m); background: linear-gradient(90deg, var(--sunken) 25%, color-mix(in srgb, var(--sunken) 55%, var(--surface)) 45%, var(--sunken) 65%); background-size: 300% 100%; animation: sheen 1.5s linear infinite; }
   .spinner { width: 22px; height: 22px; border: 3px solid var(--track); border-top-color: var(--brand); border-radius: 50%; animation: spin .8s linear infinite; }
@@ -166,6 +166,19 @@
   .marks { background: var(--highlight); color: #fff; border-radius: var(--r-l); padding: 26px 30px; display: flex; flex-wrap: wrap; gap: 20px 56px; align-items: end; } .marks strong { display: block; font-size: clamp(48px, 7vw, 76px); font-weight: 800; letter-spacing: -.05em; line-height: 1; } .marks strong small { font-size: .4em; opacity: .8; letter-spacing: -.02em; }
   .marks dl { display: flex; flex-wrap: wrap; gap: 14px 32px; } .marks dt { opacity: .85; font-size: 14.5px; } .marks dd { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
   table.plain { width: 100%; text-align: left; font-variant-numeric: tabular-nums; } table.plain th { font-size: 14px; color: var(--ink-soft); font-weight: 600; padding: 4px 12px 8px 0; white-space: nowrap; } table.plain td { padding: 11px 12px 11px 0; border-top: 1px solid var(--hair); }
+  .page-in { animation: page-in .16s ease-out; } @keyframes page-in { from { opacity: 0; } } @media (prefers-reduced-motion: reduce) { .page-in { animation: none; } }
+  .scroll-x { overflow-x: auto; } .wide-table { min-width: 720px; } .wide-table td { vertical-align: top; }
+  .step { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 50%; font-weight: 700; color: var(--brand-ink); background: var(--brand-tint); } .step.done { color: var(--on-state); background: var(--good); }
+  .save-state { @apply inline-flex items-center gap-1.5; font-size: 14px; font-weight: 600; color: var(--ink-soft); } .save-state.offline { color: var(--bad); }
+
+  /* ---------- search ---------- */
+  .find-button { @apply flex items-center gap-2.5; flex: 1 1 380px; max-width: 380px; min-height: 42px; padding: 0 10px 0 14px; font-size: 15px; color: var(--ink-soft); background: var(--surface); border: 1px solid var(--field-line); border-radius: var(--r-m); cursor: pointer; } .find-button:hover { color: var(--ink); border-color: var(--ink-soft); }
+  .find-button kbd { font: inherit; font-size: 13px; font-weight: 600; padding: 2px 7px; border-radius: 6px; background: var(--sunken); }
+  dialog.find { margin: 9dvh auto auto; width: min(620px, calc(100vw - 24px)); max-height: 78dvh; overflow: hidden; padding: 0; border: 1px solid var(--hair); border-radius: var(--r-l); color: var(--ink); background: var(--surface); box-shadow: var(--shadow-2); } dialog.find::backdrop { background: rgb(8 12 28 / .55); }
+  .find-field { display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 20px; border-bottom: 1px solid var(--hair); } .find-field input { flex: 1; min-width: 0; min-height: 40px; font-size: 17px; background: none; outline: none; } .find-field input::-webkit-search-cancel-button { display: none; }
+  .find ul { max-height: calc(78dvh - 66px); overflow-y: auto; padding: 8px; } .find-row { display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 8px 12px; border-radius: var(--r-m); cursor: pointer; } .find-row > svg { flex: none; color: var(--ink-soft); } .find-row.on { background: var(--brand-tint); }
+  .find-row strong { display: block; font-weight: 600; } .find-row span span { display: block; font-size: 14px; color: var(--ink-soft); }
+
   dialog.sheet { margin: auto auto 0; width: 100%; max-width: 100%; max-height: 82dvh; overflow-y: auto; border: 0; border-radius: var(--r-xl) var(--r-xl) 0 0; padding: 22px 18px max(22px, env(safe-area-inset-bottom)); color: var(--ink); background: var(--surface); } dialog.sheet::backdrop, dialog.box::backdrop { background: var(--overlay); }
   dialog.box { margin: auto; width: min(460px, calc(100vw - 32px)); border: 1px solid var(--hair); border-radius: var(--r-l); padding: 24px; color: var(--ink); background: var(--surface); box-shadow: var(--shadow-2); }
 
@@ -180,7 +193,7 @@
   @media (max-width: 480px) { .cup li { grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 8px; padding-left: 14px; font-size: 14px; } .cup li .btn { white-space: nowrap; padding-inline: 12px; } }
 
   /* The admin area looks different on purpose: what is done there touches other people. */
-  .admin-head { @apply flex flex-wrap items-center; gap: 14px 18px; padding: 20px 24px; border-radius: var(--r-l); background: #12162d; color: #fff; border: 1px solid #39427a; } .admin-head h1 { font-size: 26px; font-weight: 800; } .admin-head p { font-size: 14.5px; opacity: .85; } .admin-head > svg { color: var(--gold); } .admin-head .segments { background: rgb(255 255 255 / .12); } .admin-head .segments button { color: #cfd4ee; } .admin-head .segments button[aria-pressed="true"] { background: #fff; color: #12162d; }
+  .admin-head { @apply flex flex-wrap items-center; gap: 14px 18px; padding: 20px 24px; border-radius: var(--r-l); background: #12162d; color: #fff; border: 1px solid #39427a; } .admin-head h1 { font-size: 26px; font-weight: 800; } .admin-head p { font-size: 14.5px; opacity: .85; } .admin-head > svg { color: var(--gold); } .admin-head .segments { background: rgb(255 255 255 / .12); } .admin-head .segments button { color: #cfd4ee; } .app .admin-head .segments button[aria-pressed="true"], :root[data-theme='dark'] .admin-head .segments button[aria-pressed="true"] { background: #fff; color: #12162d; }
 
   /* ---------- doubts ---------- */
   .thread { display: grid; gap: 18px; } .ask-me { justify-self: end; max-width: min(86%, 60ch); background: var(--brand); color: #fff; border-radius: 18px 18px 5px 18px; padding: 11px 16px; white-space: pre-wrap; overflow-wrap: anywhere; }

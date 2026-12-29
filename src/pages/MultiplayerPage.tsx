@@ -5,7 +5,7 @@ import clsx from 'clsx'
 import { Check, Copy, UserMinus, Users } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { ACTION_GAMES, gameById, TOPIC_GAMES } from '../../shared/games'
+import { ACTION_LIST, infoById, TOPIC_LIST } from '../../shared/games/catalogue'
 import { MODES, type Mode, type RoomInfo } from '../../shared/match'
 import { EXAMS, SUBJECT_NAMES, topicById, unitsFor } from '../../shared/syllabus'
 import { Button, Confirm, Empty, PageHeader, Panel, QueryState } from '../components/ui'
@@ -53,14 +53,14 @@ function Room({ m, room }: { m: Match; room: RoomInfo }) {
 }
 
 function Setup({ m }: { m: Match }) {
-  const { user } = useMe(), [query] = useSearchParams(), [mode, setMode] = useState<Mode>(query.get('mode') === 'duel' ? 'duel' : 'arena'), [arena, setArena] = useState<string>(user.exam), [game, setGame] = useState(gameById.has(query.get('game') ?? '') ? query.get('game')! : TOPIC_GAMES[0].id), [teams, setTeams] = useState(false), [code, setCode] = useState(''), subject = mode === 'arena' ? arena : game, off = m.line !== 'open'
+  const { user } = useMe(), [query] = useSearchParams(), [mode, setMode] = useState<Mode>(query.get('mode') === 'duel' ? 'duel' : 'arena'), [arena, setArena] = useState<string>(user.exam), [game, setGame] = useState(infoById.has(query.get('game') ?? '') ? query.get('game')! : TOPIC_LIST[0].id), [teams, setTeams] = useState(false), [code, setCode] = useState(''), subject = mode === 'arena' ? arena : game, off = m.line !== 'open'
   if (m.waiting) return <Panel><div className="grid justify-items-center gap-4 py-8 text-center"><span className="spinner !h-10 !w-10" aria-hidden /><h2 className="text-2xl font-extrabold">Looking for {mode === 'duel' ? 'an opponent' : 'players'}</h2><p className="soft max-w-[46ch]">{m.waiting.players > 1 ? `${m.waiting.players} players are waiting. The match starts in a few seconds.` : 'You are the only one waiting for this choice right now. You can also open a room and send a friend the link.'}</p><Button onClick={() => m.send({ t: 'cancel' })}>Stop looking</Button></div></Panel>
   return (
     <Panel>
       <div className="mode-pick" role="group" aria-label="Kind of match">{(['arena', 'duel'] as const).map((k) => <button key={k} type="button" aria-pressed={mode === k} className={k} onClick={() => setMode(k)}><strong>{MODES[k].name}</strong><span>{MODES[k].text}</span></button>)}</div>
       <div className="mt-5 grid gap-4">
         {mode === 'arena' ? <label className="grid gap-1.5"><span className="font-semibold">Questions from</span><select className="input" value={arena} onChange={(e) => setArena(e.target.value)}>{(['jee', 'neet'] as const).map((e) => <option key={e} value={e}>{EXAMS[e].name}: all subjects</option>)}{(['physics', 'chemistry', 'mathematics', 'biology'] as const).map((s) => <option key={s} value={s}>{SUBJECT_NAMES[s]}</option>)}{EXAMS[user.exam].subjects.map((s) => <optgroup key={s} label={`${SUBJECT_NAMES[s]} chapters`}>{unitsFor(user.exam, s).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</optgroup>)}</select></label>
-          : <label className="grid gap-1.5"><span className="font-semibold">Game</span><select className="input" value={game} onChange={(e) => setGame(e.target.value)}>{EXAMS[user.exam].subjects.map((s) => <optgroup key={s} label={SUBJECT_NAMES[s]}>{[...TOPIC_GAMES, ...ACTION_GAMES].filter((g) => topicById.get(g.topic)!.unit.subject === s && topicById.get(g.topic)!.unit.exams.includes(user.exam)).map((g) => <option key={g.id} value={g.id}>{g.name}: {topicById.get(g.topic)!.topic.name}</option>)}</optgroup>)}</select></label>}
+          : <label className="grid gap-1.5"><span className="font-semibold">Game</span><select className="input" value={game} onChange={(e) => setGame(e.target.value)}>{EXAMS[user.exam].subjects.map((s) => <optgroup key={s} label={SUBJECT_NAMES[s]}>{[...TOPIC_LIST, ...ACTION_LIST].filter((g) => topicById.get(g.topic)!.unit.subject === s && topicById.get(g.topic)!.unit.exams.includes(user.exam)).map((g) => <option key={g.id} value={g.id}>{g.name}: {topicById.get(g.topic)!.topic.name}</option>)}</optgroup>)}</select></label>}
         <label className="flex items-center gap-2.5"><input type="checkbox" className="h-5 w-5 accent-[var(--brand)]" checked={teams} onChange={(e) => setTeams(e.target.checked)} />Two teams (in a room). A whole team that is right earns a bonus.</label>
         <div className="flex flex-wrap gap-3"><Button variant="primary" disabled={off} onClick={() => m.send({ t: 'quick', mode, subject })}>Quick match</Button><Button disabled={off} onClick={() => m.send({ t: 'create', mode, subject, teams, classroom: false })}>Open a private room</Button>{user.role !== 'student' && <Button disabled={off} onClick={() => m.send({ t: 'create', mode, subject, teams, classroom: true })}>Open a classroom</Button>}</div>
         <p className="hint">Quick matches change your rating ({user.rating}). Rooms do not.</p>

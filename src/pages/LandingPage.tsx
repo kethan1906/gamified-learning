@@ -1,7 +1,7 @@
 /** What JEEVERSE is, for somebody who has never seen it. Every number on it is counted from the syllabus and the games. */
 import { ArrowRight, Check, MessageCircleQuestion, Swords, Trophy, Zap } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { gameById, LIVE, TOPIC_GAMES } from '../../shared/games'
+import { infoById, LIVE, TOPIC_LIST } from '../../shared/games/catalogue'
 import { BADGES } from '../../shared/progression'
 import { SUBJECT_NAMES, UNITS, type SubjectId } from '../../shared/syllabus'
 import Footer from '../components/layout/Footer'
@@ -34,8 +34,8 @@ export default function LandingPage() {
         </section>
 
         <section className="border-y border-[var(--hair)] bg-surface py-16"><div className="shell grid gap-8">
-          <div className="grid gap-2"><h2 className="section-title">A game for every topic of JEE Main</h2><p className="soft max-w-[62ch]">{TOPIC_GAMES.length} topic games follow the official syllabus, chapter by chapter.</p></div>
-          <ul className="grid gap-5 md:grid-cols-3">{SUBJECTS.map(([s, game, text]) => { const n = count(s); return <li key={s}><Link to={`/learn?subject=${s}`} className={`tile h-full ${s}`}><img src={cover(game)} alt={`${gameById.get(game)!.name}, a ${SUBJECT_NAMES[s].toLowerCase()} game`} width="640" height="360" /><span className="grid content-start gap-3 p-5"><span className="flex items-center gap-3"><SubjectMark subject={s} /><span><strong className="block text-xl tracking-tight">{SUBJECT_NAMES[s]}</strong><span className="hint">{n.topics} topics, {n.live === n.topics ? 'all with a game' : `${n.live} with a game`}</span></span></span><span className="soft">{text}</span></span></Link></li> })}</ul>
+          <div className="grid gap-2"><h2 className="section-title">A game for every topic of JEE Main</h2><p className="soft max-w-[62ch]">{TOPIC_LIST.length} topic games follow the official syllabus, chapter by chapter.</p></div>
+          <ul className="grid gap-5 md:grid-cols-3">{SUBJECTS.map(([s, game, text]) => { const n = count(s); return <li key={s}><Link to={`/learn?subject=${s}`} className={`tile h-full ${s}`}><img src={cover(game)} alt={`${infoById.get(game)!.name}, a ${SUBJECT_NAMES[s].toLowerCase()} game`} width="640" height="360" /><span className="grid content-start gap-3 p-5"><span className="flex items-center gap-3"><SubjectMark subject={s} /><span><strong className="block text-xl tracking-tight">{SUBJECT_NAMES[s]}</strong><span className="hint">{n.topics} topics, {n.live === n.topics ? 'all with a game' : `${n.live} with a game`}</span></span></span><span className="soft">{text}</span></span></Link></li> })}</ul>
           <p className="soft flex flex-wrap items-center gap-3"><SubjectMark subject="biology" size="small" />Preparing for NEET? All {bio.topics} Biology topics have notes and practice, and {bio.live} have a game so far.</p>
         </div></section>
 

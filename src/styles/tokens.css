@@ -12,7 +12,7 @@
   /* Meaning */
   --good: #0c7a50; --good-tint: #dcf5e9; --warn: #8a5a00; --warn-tint: #fff0cc; --bad: #c02d3f; --bad-tint: #ffe6e8; --on-state: #ffffff;
   /* Subjects: `-c` for lines and text, `-tint` behind them, `-deep` behind white text and pictures */
-  --physics-c: #1f63e0; --physics-tint: #e4edff; --chemistry-c: #0b7d6c; --chemistry-tint: #d9f4ee; --mathematics-c: #7b3fd6; --mathematics-tint: #f1e6ff; --biology-c: #c02f63; --biology-tint: #ffe5ee;
+  --physics-c: #1f63e0; --physics-tint: #e4edff; --chemistry-c: #0a7565; --chemistry-tint: #d9f4ee; --mathematics-c: #7b3fd6; --mathematics-tint: #f1e6ff; --biology-c: #c02f63; --biology-tint: #ffe5ee;
   --physics-deep: #17365e; --chemistry-deep: #0d4b46; --mathematics-deep: #4b2d6e; --biology-deep: #5e2238;
   /* Shape and depth */
   --r-s: 8px; --r-m: 12px; --r-l: 18px; --r-xl: 26px; --r-full: 99px;

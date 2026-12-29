@@ -1,6 +1,6 @@
 import { BookOpen } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
-import { LIVE } from '../../shared/games'
+import { LIVE } from '../../shared/games/catalogue'
 import type { GameKey } from '../../shared/jeeverse'
 import { SUBJECT_NAMES, topicById } from '../../shared/syllabus'
 import { useSession } from '../hooks/useMe'

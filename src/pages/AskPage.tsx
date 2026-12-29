@@ -7,7 +7,7 @@ export default function AskPage() {
   const { user } = useMe()
   return (
     <div className="mx-auto grid w-full max-w-[820px] gap-6">
-      <PageHeader title="Ask a doubt" intro="Write it the way you would ask a friend. You get an answer from the notes of JEEVERSE, and the notes themselves." />
+      <PageHeader title="Ask a doubt" intro="Write it the way you would ask a friend. You get an answer from the notes of JEEVERSE, and the notes themselves. You can ask a follow-up such as “why?”." />
       <Doubts examples={EXAMPLES[user.exam]} />
     </div>
   )

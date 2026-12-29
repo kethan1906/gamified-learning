@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ShieldCheck } from 'lucide-react'
 import { toast } from 'sonner'
-import { ACTION_GAMES, TOPIC_GAMES } from '../../shared/games'
+import { ACTION_LIST, TOPIC_LIST } from '../../shared/games/catalogue'
 import { SUBJECT_NAMES, UNITS, unitById } from '../../shared/syllabus'
 import type { CustomQuestion } from '../../shared/types'
+import AdminOverview from '../components/AdminOverview'
 import { Activity, People } from '../components/AdminPeople'
 import { Button, PageHeader, Panel, QueryState, Segments, Sure, useTitle } from '../components/ui'
 import { useMe } from '../hooks/useMe'
@@ -50,11 +51,11 @@ function TopicText({ unit }: { unit: string }) {
   return <Panel title="Topic pages"><form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); save.mutate(false) }}><label className="grid gap-1"><strong>Topic</strong><select className="input" value={id} onChange={(e) => setId(e.target.value)}>{topics.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label><label className="grid gap-1"><strong>Goals, one per line</strong><textarea className="input" rows={3} value={goals} onChange={(e) => setGoals(e.target.value)} /></label><label className="grid gap-1"><strong>Explanation, one paragraph per line</strong><textarea className="input" rows={7} value={text} onChange={(e) => setText(e.target.value)} /></label><div className="flex flex-wrap items-center gap-3"><Button type="submit" variant="primary" busy={save.isPending}>Save topic</Button><Sure text="Use the built-in text" title="Use the built-in text?" action="Replace it" work={() => save.mutate(true)}><p>The text saved here for this topic is replaced.</p></Sure></div></form></Panel>
 }
 
-const TABS = [['people', 'People'], ['activity', 'Activity'], ['content', 'Content']] as const
+const TABS = [['overview', 'Overview'], ['people', 'People'], ['activity', 'Activity'], ['content', 'Content']] as const
 function Manage() {
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>('people')
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>('overview')
   useTitle('Admin')
-  return <><header className="admin-head"><ShieldCheck size={26} aria-hidden /><div className="flex-1"><h1>Admin</h1><p>Changes here apply to everybody, and each one is written to the log.</p></div><Segments label="Section" value={tab} options={TABS} onChange={setTab} /></header>{tab === 'people' ? <People /> : tab === 'activity' ? <Activity /> : <Content />}</>
+  return <><header className="admin-head"><ShieldCheck size={26} aria-hidden /><div className="flex-1"><h1>Admin</h1><p>Changes here apply to everybody, and each one is written to the log.</p></div><Segments label="Section" value={tab} options={TABS} onChange={setTab} /></header>{tab === 'overview' ? <AdminOverview /> : tab === 'people' ? <People /> : tab === 'activity' ? <Activity /> : <Content />}</>
 }
 
 function Content() {
@@ -67,7 +68,7 @@ function Content() {
         <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">{[['Accounts', o.users], ['Games played', o.plays], ['Papers', o.papers], ['Matches', o.matches]].map(([k, v]) => <div key={k} className="panel !p-4"><span className="soft">{k}</span><p className="text-[28px] font-extrabold leading-tight tabular-nums">{v}</p></div>)}</section>
         <p className="hint">Questions: {o.questions.written} written, {o.questions.templates} computed rules, {o.questions.facts} from fact tables, {o.questions.custom} added here. Database: {o.database === 'postgres' ? 'PostgreSQL' : 'SQLite file'}. AI answers: {o.ai ? 'on' : 'off, no key is set'}.</p>
         <Panel title="Reports from students">{o.reports.length ? <ul className="recent wide">{o.reports.map((r) => <li key={r.id}><span><strong>{r.ref}</strong><span className="block">{r.message}</span></span><span className="hint">{r.name}</span><Button small onClick={() => act.mutate(() => api.resolveReport(r.id))}>Done</Button></li>)}</ul> : <p className="soft">No open reports.</p>}</Panel>
-        <Panel title="Games"><ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[...TOPIC_GAMES, ...ACTION_GAMES].map((g) => { const live = !o.hidden.includes(g.id); return <li key={g.id} className="flex items-center justify-between gap-3"><span>{g.name}</span><button type="button" className="toggle" aria-pressed={live} onClick={() => act.mutate(() => api.setGameLive(g.id, !live))}>{live ? 'Live' : 'Hidden'}</button></li> })}</ul></Panel>
+        <Panel title="Games"><ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[...TOPIC_LIST, ...ACTION_LIST].map((g) => { const live = !o.hidden.includes(g.id); return <li key={g.id} className="flex items-center justify-between gap-3"><span>{g.name}</span><button type="button" className="toggle" aria-pressed={live} onClick={() => act.mutate(() => api.setGameLive(g.id, !live))}>{live ? 'Live' : 'Hidden'}</button></li> })}</ul></Panel>
       </>}</QueryState>
       <label className="grid gap-1.5"><span className="panel-title">Chapter</span><select className="input max-w-xl" value={unit} onChange={(e) => { setUnit(e.target.value); setDraft(null) }}>{(['physics', 'chemistry', 'mathematics', 'biology'] as const).map((s) => <optgroup key={s} label={SUBJECT_NAMES[s]}>{UNITS.filter((u) => u.subject === s).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</optgroup>)}</select></label>
       <div className="grid items-start gap-6 lg:grid-cols-2">

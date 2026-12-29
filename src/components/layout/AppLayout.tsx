@@ -2,9 +2,8 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import * as Popover from '@radix-ui/react-popover'
 import clsx from 'clsx'
-import { motion } from 'framer-motion'
-import { Flame, LogOut, Menu, Search, Settings, Shield, UserRound, X, Zap } from 'lucide-react'
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Flame, LogOut, Menu, Settings, Shield, UserRound, X, Zap } from 'lucide-react'
+import { Link, Outlet, useLocation } from 'react-router-dom'
 import { levelFor } from '../../../shared/progression'
 import { useMe, useSignOut } from '../../hooks/useMe'
 import { Loading } from '../ui'
@@ -12,16 +11,11 @@ import Avatar from '../ui/Avatar'
 import Logo from '../ui/Logo'
 import ThemeButton from '../ui/ThemeButton'
 import { ASK, GAMES, HOME, isAt, NAV, SUBJECTS, type Place } from './nav'
+import FindAnything from './FindAnything'
 import NotificationBell from './NotificationBell'
 
 const Tab = ({ place, path }: { place: Place; path: string }) => { const here = isAt(place, path), Icon = place.icon; return <Link to={place.to} className={clsx('nav-tab', here && 'active')} aria-current={here ? 'page' : undefined}><Icon size={19} aria-hidden />{place.label}</Link> }
 const Groups = ({ path }: { path: string }) => NAV.map((g, i) => <div key={i} className="nav-group">{g.title && <h2>{g.title}</h2>}{g.places.map((p) => <Tab key={p.to} place={p} path={path} />)}</div>)
-
-/** Finds a topic from any page. */
-function FindTopic() {
-  const navigate = useNavigate(), [text, setText] = useState('')
-  return <form role="search" className="max-w-[380px] flex-1 max-lg:hidden" onSubmit={(e) => { e.preventDefault(); if (text.trim()) navigate(`/learn?find=${encodeURIComponent(text.trim())}`); setText('') }}><label className="search !min-h-[42px]"><Search size={17} aria-hidden /><input type="search" placeholder="Find a topic or a game" aria-label="Find a topic or a game" value={text} onChange={(e) => setText(e.target.value)} /></label></form>
-}
 
 function Account() {
   const { user, stats } = useMe(), signOut = useSignOut()
@@ -45,20 +39,20 @@ export default function AppLayout() {
   return (
     <div className="app">
       <a href="#page" className="btn btn-primary fixed left-3 top-3 z-50 -translate-y-24 focus:translate-y-0">Skip to the page</a>
-      <aside className="sidebar"><Link to="/home" className="wordmark" aria-label="JEEVERSE dashboard"><Logo />JEEVERSE</Link><nav aria-label="Main" className="grid gap-5"><Groups path={pathname} /></nav></aside>
+      <aside className="sidebar" aria-label="JEEVERSE"><Link to="/home" className="wordmark" aria-label="JEEVERSE dashboard"><Logo />JEEVERSE</Link><nav aria-label="Main" className="grid gap-5"><Groups path={pathname} /></nav></aside>
       <div className="min-w-0">
         <header className={clsx('topbar', stuck && 'stuck')}>
           <div className="shell flex items-center gap-3 py-3">
             <Link to="/home" className="wordmark lg:hidden" aria-label="JEEVERSE dashboard"><Logo /><span className="max-[420px]:hidden">JEEVERSE</span></Link>
-            <FindTopic /><span className="flex-1" />
+            <span className="flex-1 lg:hidden" /><FindAnything /><span className="flex-1 max-lg:hidden" />
             <span className="chip !cursor-default max-sm:hidden" title="Days in a row with some study"><Flame size={17} aria-hidden className="text-[#f2792b]" />{stats.streak} day{stats.streak === 1 ? '' : 's'}</span>
             <Link to="/profile" className="chip chip-pop tabular-nums" title="Your XP"><Zap size={16} aria-hidden fill="currentColor" />{stats.xp.toLocaleString()} XP</Link>
             <span className="max-sm:hidden"><ThemeButton /></span><NotificationBell /><Account />
           </div>
         </header>
-        <motion.main id="page" key={pathname} className="shell content grid grid-cols-[minmax(0,1fr)] gap-6 pt-5" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.16 }}>
+        <main id="page" key={pathname} className="page-in shell content grid grid-cols-[minmax(0,1fr)] gap-6 pt-5">
           <Suspense fallback={<Loading />}><Outlet /></Suspense>
-        </motion.main>
+        </main>
       </div>
       <nav className="tabbar" aria-label="Main">
         {tabs.map((p) => { const Icon = p.icon, here = isAt(p, pathname); return <Link key={p.to} to={p.to} className={clsx(here && 'active')} aria-current={here ? 'page' : undefined}><Icon size={22} aria-hidden />{p === ASK ? 'Ask' : p === HOME ? 'Home' : p.label}</Link> })}

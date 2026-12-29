@@ -16,6 +16,8 @@ interface Scheme { right: number; wrong: number }
 interface Row { id: number; kind: PaperKind; title: string; timed: number; scheme: string; questions: string; responses: string; started_at: string; ends_at: string | null; submitted_at: string | null; marks: number | null; max_marks: number }
 export type PaperRequest = { kind: 'practice' | 'unit' | 'pyq'; unit: string } | { kind: 'subject'; subject: SubjectId; exam: Exam } | { kind: 'mock'; pattern: string } | { kind: 'revision' | 'saved' }
 
+/** Could this value have been entered for this question? */
+const fits = (q: BankQuestion, value: number | null) => value === null || !q.options || (Number.isInteger(value) && value >= 0 && value < q.options.length)
 const addDays = (day: string, n: number) => new Date(Date.parse(day) + n * 86_400_000).toISOString().slice(0, 10)
 
 export const createPapers = (db: Db, quizzes: QuizService, rewards: Rewards, now: () => Date) => {
@@ -76,40 +78,51 @@ export const createPapers = (db: Db, quizzes: QuizService, rewards: Rewards, now
 
   const summary = (r: Row): PaperSummary => ({ id: r.id, kind: r.kind, title: r.title, timed: r.timed === 1, marks: r.marks, maxMarks: r.max_marks, startedAt: r.started_at, submittedAt: r.submitted_at })
 
-  return {
-    async create(userId: number, request: PaperRequest, zone: string): Promise<Paper> {
-      const day = localDay(now(), zone), seed = randomUUID().slice(0, 8)
-      let questions: BankQuestion[], title: string, minutes: number | null = null, scheme: Scheme = { right: 1, wrong: 0 }
-      const unit = 'unit' in request ? unitById.get(request.unit) : undefined
-      if ('unit' in request && !unit) throw new HttpError(404, 'That unit is not in the syllabus.')
-      switch (request.kind) {
-        case 'practice': questions = await draw(db, [unit!.id], 10, seed); title = `Practice: ${unit!.name}`; break
-        case 'unit': questions = await draw(db, [unit!.id], 10, seed); title = `Test: ${unit!.name}`; minutes = 15; scheme = { right: 4, wrong: -1 }; break
-        case 'pyq': questions = await previousYear(db, unit!.id); title = `Previous years: ${unit!.name}`; break
-        case 'subject': {
-          if (!unitsFor(request.exam, request.subject).length) throw new HttpError(400, 'That subject is not part of this exam.')
-          questions = await draw(db, unitsOf(request.exam, request.subject), 20, seed, { numeric: request.exam === 'jee' ? 4 : 0 }); title = `Subject test: ${SUBJECT_NAMES[request.subject]}`; minutes = 40; scheme = { right: 4, wrong: -1 }; break
-        }
-        case 'mock': {
-          const pattern = PATTERNS.find((p) => p.id === request.pattern)
-          if (!pattern) throw new HttpError(404, 'That mock does not exist.')
-          const open = await db.get<Row>("SELECT * FROM papers WHERE user_id = ? AND kind = 'mock' AND title = ? AND submitted_at IS NULL AND ends_at > ? ORDER BY id DESC", userId, pattern.title, now().toISOString())
-          if (open) return view(userId, open)
-          questions = (await Promise.all(pattern.sections.map((s) => draw(db, unitsOf(pattern.exam, s.subject), s.count, `${seed}${s.subject}`, { numeric: s.numeric })))).flat()
-          title = pattern.title; minutes = pattern.minutes; scheme = { right: pattern.right, wrong: pattern.wrong }; break
-        }
-        case 'revision': case 'saved': {
-          const rows = await db.all<{ question: string }>(request.kind === 'revision' ? 'SELECT question FROM saved_questions WHERE user_id = ? AND box > 0 AND due <= ? ORDER BY due, question_id LIMIT 15' : 'SELECT question FROM saved_questions WHERE user_id = ? AND bookmarked = 1 AND ? <> \'\' ORDER BY question_id LIMIT 30', userId, day)
-          questions = rows.map((r) => JSON.parse(r.question)); title = request.kind === 'revision' ? 'Revision' : 'Saved questions'
-        }
+  /** Timed papers that were left open are marked with the answers they have, however long ago they ran out. */
+  const settle = async (userId: number, zone: string) => {
+    const left = await db.all<{ id: number }>('SELECT id FROM papers WHERE user_id = ? AND submitted_at IS NULL AND ends_at < ? ORDER BY id LIMIT 20', userId, new Date(now().getTime() - GRACE).toISOString())
+    for (const { id } of left) await db.transaction(async () => { await db.lock(userId); const row = await find(userId, id); if (!row.submitted_at) await finish(userId, row, zone) })
+  }
+
+  const make = async (userId: number, request: PaperRequest, zone: string): Promise<Paper> => {
+    const day = localDay(now(), zone), seed = randomUUID().slice(0, 8)
+    let questions: BankQuestion[], title: string, minutes: number | null = null, scheme: Scheme = { right: 1, wrong: 0 }
+    const unit = 'unit' in request ? unitById.get(request.unit) : undefined
+    if ('unit' in request && !unit) throw new HttpError(404, 'That unit is not in the syllabus.')
+    switch (request.kind) {
+      case 'practice': questions = await draw(db, [unit!.id], 10, seed); title = `Practice: ${unit!.name}`; break
+      case 'unit': questions = await draw(db, [unit!.id], 10, seed); title = `Test: ${unit!.name}`; minutes = 15; scheme = { right: 4, wrong: -1 }; break
+      case 'pyq': questions = await previousYear(db, unit!.id); title = `Previous years: ${unit!.name}`; break
+      case 'subject': {
+        if (!unitsFor(request.exam, request.subject).length) throw new HttpError(400, 'That subject is not part of this exam.')
+        questions = await draw(db, unitsOf(request.exam, request.subject), 20, seed, { numeric: request.exam === 'jee' ? 4 : 0, exam: request.exam }); title = `Subject test: ${SUBJECT_NAMES[request.subject]}`; minutes = 40; scheme = { right: 4, wrong: -1 }; break
       }
-      if (!questions.length) throw new HttpError(404, request.kind === 'pyq' ? 'No previous-year questions have been added for this unit yet.' : request.kind === 'revision' ? 'Nothing is due for revision today.' : 'There are no questions here yet.')
-      const start = now(), id = await db.insert(
-        'INSERT INTO papers (user_id, kind, title, timed, scheme, questions, responses, started_at, ends_at, max_marks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        userId, request.kind, title, Number(minutes !== null), JSON.stringify(scheme), JSON.stringify(questions), '{}', start.toISOString(), minutes ? new Date(start.getTime() + minutes * 60_000).toISOString() : null, questions.length * scheme.right,
-      )
-      return view(userId, await find(userId, id))
-    },
+      case 'mock': {
+        const pattern = PATTERNS.find((p) => p.id === request.pattern)
+        if (!pattern) throw new HttpError(404, 'That mock does not exist.')
+        const open = await db.get<Row>("SELECT * FROM papers WHERE user_id = ? AND kind = 'mock' AND title = ? AND submitted_at IS NULL AND ends_at > ? ORDER BY id DESC", userId, pattern.title, now().toISOString())
+        if (open) return view(userId, open)
+        questions = (await Promise.all(pattern.sections.map((s) => draw(db, unitsOf(pattern.exam, s.subject), s.count, `${seed}${s.subject}`, { numeric: s.numeric, exam: pattern.exam })))).flat()
+        title = pattern.title; minutes = pattern.minutes; scheme = { right: pattern.right, wrong: pattern.wrong }; break
+      }
+      case 'revision': case 'saved': {
+        const rows = await db.all<{ question: string }>(request.kind === 'revision' ? 'SELECT question FROM saved_questions WHERE user_id = ? AND box > 0 AND due <= ? ORDER BY due, question_id LIMIT 15' : 'SELECT question FROM saved_questions WHERE user_id = ? AND bookmarked = 1 AND ? <> \'\' ORDER BY question_id LIMIT 30', userId, day)
+        questions = rows.map((r) => JSON.parse(r.question)); title = request.kind === 'revision' ? 'Revision' : 'Saved questions'
+      }
+    }
+    if (!questions.length) throw new HttpError(404, request.kind === 'pyq' ? 'No previous-year questions have been added for this unit yet.' : request.kind === 'revision' ? 'Nothing is due for revision today.' : 'There are no questions here yet.')
+    const start = now(), twin = await db.get<Row>('SELECT * FROM papers WHERE user_id = ? AND kind = ? AND title = ? AND submitted_at IS NULL AND responses = ? AND started_at > ? ORDER BY id DESC', userId, request.kind, title, '{}', new Date(start.getTime() - 5000).toISOString())
+    if (twin) return view(userId, twin)
+    const id = await db.insert(
+      'INSERT INTO papers (user_id, kind, title, timed, scheme, questions, responses, started_at, ends_at, max_marks) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      userId, request.kind, title, Number(minutes !== null), JSON.stringify(scheme), JSON.stringify(questions), '{}', start.toISOString(), minutes ? new Date(start.getTime() + minutes * 60_000).toISOString() : null, questions.length * scheme.right,
+    )
+    return view(userId, await find(userId, id))
+  }
+
+  return {
+    /** Two clicks, or a request the browser sent twice, open one paper and not two. */
+    create(userId: number, request: PaperRequest, zone: string): Promise<Paper> { return db.transaction(async () => { await db.lock(userId); return make(userId, request, zone) }) },
 
     /** A paper whose time has run out is marked the next time anyone looks at it. */
     open(userId: number, id: number, zone: string): Promise<Paper> {
@@ -122,7 +135,7 @@ export const createPapers = (db: Db, quizzes: QuizService, rewards: Rewards, now
         const row = await find(userId, id)
         if (over(row)) throw new HttpError(409, 'Time is up. This paper is closed.')
         const q = (JSON.parse(row.questions) as BankQuestion[]).find((x) => x.id === questionId)
-        if (!q || (response.value !== null && q.options && (!Number.isInteger(response.value) || response.value < 0 || response.value >= q.options.length))) throw new HttpError(400, 'That is not an answer to this question.')
+        if (!q || !fits(q, response.value)) throw new HttpError(400, 'That is not an answer to this question.')
         const responses = JSON.parse(row.responses) as Record<string, Response>
         if (!row.timed && responses[questionId]?.value != null) throw new HttpError(409, 'You have already answered this question.')
         responses[questionId] = response
@@ -133,11 +146,24 @@ export const createPapers = (db: Db, quizzes: QuizService, rewards: Rewards, now
       })
     },
 
-    submit(userId: number, id: number, zone: string): Promise<Paper> {
-      return db.transaction(async () => { await db.lock(userId); const row = await find(userId, id); return row.submitted_at ? view(userId, row) : finish(userId, row, zone) })
+    /** `late` holds answers of a timed paper that a broken connection kept from arriving. They count only while the clock runs. */
+    submit(userId: number, id: number, zone: string, late: Record<string, Response> = {}): Promise<Paper> {
+      return db.transaction(async () => {
+        await db.lock(userId)
+        const row = await find(userId, id)
+        if (row.submitted_at) return view(userId, row)
+        if (row.timed && !over(row) && Object.keys(late).length) {
+          const questions = JSON.parse(row.questions) as BankQuestion[], responses = JSON.parse(row.responses) as Record<string, Response>
+          for (const [q, r] of Object.entries(late)) { const known = questions.find((x) => x.id === q); if (known && fits(known, r.value)) responses[q] = r }
+          await db.run('UPDATE papers SET responses = ? WHERE id = ?', JSON.stringify(responses), id)
+          row.responses = JSON.stringify(responses)
+        }
+        return finish(userId, row, zone)
+      })
     },
 
-    async list(userId: number, limit = 30): Promise<PaperSummary[]> {
+    async list(userId: number, zone: string, limit = 30): Promise<PaperSummary[]> {
+      await settle(userId, zone)
       const rows = await db.all<Row>('SELECT id, kind, title, timed, marks, max_marks, started_at, ends_at, submitted_at FROM papers WHERE user_id = ? AND (submitted_at IS NOT NULL OR started_at > ?) ORDER BY id DESC LIMIT ?', userId, new Date(now().getTime() - RESUME).toISOString(), limit)
       return rows.map(summary)
     },
