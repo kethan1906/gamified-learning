@@ -1,6 +1,6 @@
 /** Faults that would only show in production: hostile requests, a failing database, restarts and settings. */
 import { spawn } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { connect, type AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -35,6 +35,28 @@ afterEach(async () => { await stop(); rmSync(folder, { recursive: true, force: t
 
 const account = { name: 'Asha', email: 'asha@example.com', password: 'password1' }
 const signUp = async (body: object = account) => { const agent = request.agent(server); const res = await agent.post('/api/auth/register').send(body); expect(res.status).toBe(201); return { agent, cookie: res.headers['set-cookie'][0].split(';')[0] } }
+
+describe('after a new version', () => {
+  test('a file of the old version is missing with 404, while addresses of pages still open', async () => {
+    const clientDir = path.join(folder, 'dist')
+    mkdirSync(path.join(clientDir, 'assets'), { recursive: true }); writeFileSync(path.join(clientDir, 'index.html'), '<title>JEEVERSE</title>'); writeFileSync(path.join(clientDir, 'assets/new.js'), '1')
+    const app = createApp(db, { rateLimits: false, clientDir })
+    expect((await request(app).get('/assets/new.js')).status).toBe(200)
+    expect((await request(app).get('/assets/old.js')).status).toBe(404)
+    const page = await request(app).get('/leaderboard')
+    expect([page.status, page.text]).toEqual([200, '<title>JEEVERSE</title>'])
+  })
+})
+
+describe('limits', () => {
+  test('each visitor behind the proxies has a limit of their own', async () => {
+    const app = createApp(db, { addressHeader: 'cf-connecting-ip' })
+    const login = async (from: string) => (await request(app).post('/api/auth/login').set('cf-connecting-ip', from).send({ email: 'nobody@example.com', password: 'wrong-password' })).status
+    for (let i = 0; i < 20; i++) expect(await login('198.51.100.1')).toBe(401)
+    expect(await login('198.51.100.1')).toBe(429)
+    expect(await login('198.51.100.2')).toBe(401)
+  })
+})
 
 describe('hostile requests', () => {
   test('malformed upgrade addresses are refused and the server stays up', async () => {

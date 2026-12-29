@@ -1,98 +1,127 @@
 # JEEVERSE
 
-![React](https://img.shields.io/badge/React_18-16213e?logo=react) ![TypeScript](https://img.shields.io/badge/TypeScript-16213e?logo=typescript) ![Vite](https://img.shields.io/badge/Vite-16213e?logo=vite) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-16213e?logo=tailwindcss) ![Express](https://img.shields.io/badge/Express-16213e?logo=express) ![SQLite](https://img.shields.io/badge/SQLite-16213e?logo=sqlite)
+![React](https://img.shields.io/badge/React_18-16213e?logo=react) ![TypeScript](https://img.shields.io/badge/TypeScript-16213e?logo=typescript) ![Three.js](https://img.shields.io/badge/Three.js-16213e?logo=threedotjs) ![Vite](https://img.shields.io/badge/Vite-16213e?logo=vite) ![Express](https://img.shields.io/badge/Express_5-16213e?logo=express) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16213e?logo=postgresql)
 
-JEEVERSE teaches JEE and NEET topics as 3D games. You calculate the launch, the circuit or the cross yourself, and then watch it happen. Practice, mock tests, revision and multiplayer are built around the same syllabus.
+**Live: https://jeeverse-kethan.onrender.com** (the free server sleeps when nobody is there, so the first visit can take about a minute)
+
+JEEVERSE teaches JEE and NEET topics as 3D games. You calculate the launch, the circuit or the cross yourself, and then watch it happen. Practice, mock tests, revision, classrooms and multiplayer are built around the same syllabus.
 
 | | |
 | --- | --- |
 | ![Games](screenshots/games.jpg) | ![Dashboard](screenshots/dashboard.jpg) |
 | ![Cell Explorer](screenshots/cell.jpg) | ![Answer Arena, two players](screenshots/arena.jpg) |
 
-## What is built, and what is not
+**Contents:** [Features](#features) · [Games](#games) · [Technology](#technology-stack) · [Architecture](#architecture) · [Setup](#setup) · [Environment variables](#environment-variables) · [Database](#database) · [Deployment](#deployment) · [AI doubt answers](#ai-doubt-answers) · [Adding a game](#adding-a-game) · [API](#api) · [Testing](#testing) · [Limits](#known-limits)
 
-| Part | State |
+## Overview
+
+Exam preparation is long, and most of its feedback comes late, after a full test. JEEVERSE splits the syllabus into 64 units and 166 topics, taken from the official JEE Main 2027 and NEET documents, and gives almost every topic a small game about its one idea. You set the values, the scene shows what they do, and the working is explained with your own numbers.
+
+It started as a hackathon prototype with a frontend only. The server, the database, the 3D games and multiplayer came later.
+
+## Features
+
+| Part | What it does |
 | --- | --- |
-| Syllabus index | 64 units and 166 topics from the official JEE Main 2027 and NEET documents, in `shared/syllabus.ts` |
-| Topic games | 133 games with 5 to 12 levels each, and the 4 original games. Together they cover **140 of 166 topics**: every topic in Physics (66), Chemistry (46) and Mathematics (23), and 5 of 31 in Biology. The other 26 have a designed game that is not built, and the site says so |
-| Multiplayer | Rooms with codes, quick match with ratings, teams, classrooms, a shared 3D arena, game duels, reconnecting, a weekly cup |
-| Practice and tests | Practice per unit, unit and subject tests, full mocks in the pattern of JEE Main (75 questions) and NEET (180) |
-| Question bank | 96 written questions, about 80 rules that compute new numbers each time, and fact tables. In a full mock some rules can appear in related forms |
-| Previous-year questions | The tools are ready (import, source, year). **No questions are included**, because none may be shown without a verified source |
-| Topic pages | All 166 topics have goals, a short explanation and one question that checks it, by class 11 and 12. They were written for this site, not copied from a textbook, and have not been reviewed by a teacher |
-| Classrooms | A teacher makes a classroom, students join with its code. Assignments (a game, a topic or questions), teams, live matches, a report for each student. Progress is counted from what students did |
-| Lessons | Key ideas and formulas for every unit. A video can be linked per unit in the admin pages; none is linked yet |
-| Revision | Missed questions return after 1, 3, 7, 16 and 35 days |
-| Doubts | Search over the notes. With an AI key, an answer written from them |
-| Admin | Accounts (role, suspend, temporary password), activity, classrooms, a log of every change, questions, import, lessons, topic texts, hiding games, student reports |
+| Topic games | 133 games, 666 levels. With the 4 original games they cover **140 of 166 topics**: all of Physics, Chemistry and Mathematics, and 5 of 31 in Biology |
+| Original games | Velocity Rush, Acceleration X, River Rush and Reaction Lab: 12 driving, boat and laboratory missions with graphs of your run |
+| DropZone | A battle royale about physics: 12 levels, alone or against others |
+| Topic pages | Goals, a short explanation and a check question for all 166 topics, by class 11 and 12 |
+| Practice and tests | Practice per unit, unit and subject tests, full mocks in the pattern of JEE Main (75 questions) and NEET (180), with negative marking and a clock on the server |
+| Question bank | 96 written questions, about 80 rules that compute new numbers each time, and fact tables |
+| Revision | Missed questions come back after 1, 3, 7, 16 and 35 days. Questions can be bookmarked |
+| Progress | XP, levels, coins, badges, day streaks, mastery per unit, game history |
+| Leaderboard | All time or the last 7 days, everyone or friends. Students can hide themselves |
+| Weekly cup | One game a week, five rounds that are the same for everybody, three tries each |
+| Multiplayer | Rooms with codes, quick match with ratings, teams, a shared 3D arena, game duels, reconnecting |
+| Classrooms | A teacher makes a classroom and students join with its code. Assignments, teams, live matches and a report per student |
+| Doubts | Search over JEEVERSE's own notes. With an AI key, an answer written from them |
+| Admin | Accounts, activity, classrooms, questions, import, lessons, topic texts, hiding games, reports and an audit log |
+| Guests | Can play every game without an account. Scores stay on the device |
+| App | Installable (PWA), with an offline page. This is not a native app |
 
-### The topic games
+## Games
 
-| Game | Topic | You decide |
-| --- | --- | --- |
-| Arc Strike | Projectile motion | Speed and angle |
-| Orbit Architect | Satellites and escape velocity | Launch speed and radius |
-| Field Pilot | Force on a charge | The voltage between two plates |
-| Circuit Forge | Resistor networks | Which resistors to use |
-| Lens Bench | Image formation | Where the lens and screen stand |
-| Molecule Forge | VSEPR and hybridisation | Lone pairs, hybridisation, shape |
-| Quantum Leap | Bohr model | The photon, or the jump |
-| Slope Surfer | Derivatives | Where a board is tangent, and its slope |
-| Vector Drone | Vector algebra | How much of each vector to fly |
-| Cell Explorer | Organelles | Which structure does each job |
-| Heart Voyage | Circulation | The route of a red blood cell |
-| Gene Garden | Inheritance | The genes of two parents |
-| Loop Master | Work and energy | How high a coaster has to start |
-| Banked Curve | Laws of motion | The tilt of a road |
-| Clock Tower | Oscillations | The length of a pendulum |
-| Beam Bender | Moving charges | The magnetic field around a beam |
-| Light Catcher | Photoelectric effect | Light and stopping voltage |
-| Vault Logic | Logic gates | Which gates open a vault |
-| Battery Builder | Electrochemistry | The two electrodes |
-| Dose Timer | Kinetics | When to give a dose, and how much |
-| Cone Slicer | Conic sections | The angle of the cut |
-| Land Surveyor | Area under a curve | Where a plot of land ends |
-| Gene Reader | Gene expression | The message and its amino acids |
-| Kidney Run | Excretion | What each part of a nephron does |
-| Dimension Scales, Tolerance Shop | Units, errors | The powers in a formula; the error of a result |
-| Ring Drone, Dock Master, Ramp Crew | Circular motion, momentum, friction | Acceleration, impulse, angle or force |
-| Buffer Stop, Rail Yard | Work and energy, collisions | A spring; the speed of a wagon |
-| Crane Balance, Bridge Load, Rolling Race, Ice Spin | Rotation | Where a mass hangs, where a truck parks, a head start, the reach of the arms |
-| Deep and High, Planet Clock | Gravitation | Height or depth; an orbit or a year |
-| Hanging Platform, Venturi Tuner, Syrup Drop, Perfect Bath, Cabin Wall | Matter | A wire, a throat, a bead, a mass, a thickness |
+<details><summary><b>Physics</b>: 66 of 66 topics</summary>
 
-The newer games are built from three kits in `shared/games/kit.ts`: `lab` (set a value, the scene shows what it does), `exact` (whole numbers that must all be right) and `chooser` (decisions, each with its own reaction in the scene). Molecules are built from short formulas in `src/topic/scenes/atoms.ts`.
+- **Physics and measurement:** Dimension Scales, Tolerance Shop
+- **Kinematics:** Arc Strike, Ring Drone
+- **Laws of motion:** Banked Curve, Dock Master, Ramp Crew
+- **Work, energy and power:** Loop Master, Buffer Stop, Rail Yard
+- **Rotational motion:** Crane Balance, Bridge Load, Rolling Race, Ice Spin
+- **Gravitation:** Orbit Architect, Deep and High, Planet Clock
+- **Properties of solids and liquids:** Hanging Platform, Venturi Tuner, Syrup Drop, Perfect Bath, Cabin Wall
+- **Thermodynamics:** Piston Path, Gas Squeeze, Carnot Works
+- **Kinetic theory of gases:** Molecule Box, Gas Blend
+- **Oscillations and waves:** Clock Tower, Spring Lift, String Tuner, Beat Match
+- **Electrostatics:** Field Pilot, Charge Balance, Flux Net, Volt Landscape, Capacitor Bank
+- **Current electricity:** Circuit Forge, Wire Puller, Load Match, Balance Point
+- **Magnetic effects of current and magnetism:** Beam Bender, Field Builder, Meter Maker, Magnet Sort
+- **Electromagnetic induction and alternating currents:** Magnet Drop, Radio Tuner, Power Town
+- **Electromagnetic waves:** Wave Rescue
+- **Optics:** Lens Bench, Mirror Theatre, Fibre Guide, Scope Builder, Fringe Maker, Polaroid Dial
+- **Dual nature of matter and radiation:** Light Catcher, Electron Lens
+- **Atoms and nuclei:** Gold Foil, Binding Peak
+- **Electronic devices:** Vault Logic, Steady Lamp, Zener Guard
+- **Experimental skills:** Vernier Bench, Resonance Tube
 
-**Physics:** Piston Path (First law of thermodynamics), Gas Squeeze (Isothermal and adiabatic processes), Carnot Works (Second law and reversibility), Molecule Box (Gas pressure and rms speed), Gas Blend (Degrees of freedom and equipartition), Spring Lift (Simple harmonic motion), String Tuner (Standing waves), Beat Match (Superposition and beats), Charge Balance (Coulomb's law), Flux Net (Gauss's law), Volt Landscape (Potential and potential energy), Capacitor Bank (Capacitors and dielectrics), Wire Puller (Ohm's law and resistance), Load Match (Cells and internal resistance), Balance Point (Wheatstone and metre bridge), Field Builder (Biot-Savart and Ampere laws), Meter Maker (Galvanometer, ammeter and voltmeter), Magnet Sort (Magnetic materials), Magnet Drop (Faraday's and Lenz's laws), Radio Tuner (AC circuits and resonance), Power Town (Generators and transformers), Wave Rescue (Electromagnetic spectrum), Mirror Theatre (Reflection and mirrors), Fibre Guide (Refraction, prisms and total internal reflection), Scope Builder (Optical instruments), Fringe Maker (Interference and diffraction), Polaroid Dial (Polarisation), Electron Lens (Matter waves), Gold Foil (Rutherford and Bohr models), Binding Peak (Nuclear binding energy, fission and fusion), Steady Lamp (Diodes and rectifiers), Zener Guard (Zener, LED, photodiode and solar cell), Vernier Bench (Vernier calipers and screw gauge), Resonance Tube (Bench experiments).
+</details>
 
-**Chemistry:** Atom Scales (Mole concept), Nothing Left (Stoichiometry and limiting reagent), Formula Builder (Empirical and molecular formula), Orbital Explorer (Quantum numbers and orbitals), Electron Hotel (Electronic configuration), Crystal Ladder (Ionic bonding and lattice enthalpy), Bond Levels (Molecular orbital theory), Boiling Race (Hydrogen bonding and polarity), Two Routes (Hess's law), Tipping Point (Entropy and Gibbs energy), Vapour Mix (Raoult's law), Icy Road (Colligative properties), Push and Pull (Chemical equilibrium and Le Chatelier's principle), Steady pH (Buffers and pH), Electron Trade (Oxidation numbers and balancing), Ion Race (Conductance and Kohlrausch's law), Rate Detective (Rate laws and order), Over the Hill (Arrhenius equation), Last Drop (Titration), Element Landscape (Periodic trends), Block Town (Trends in groups 13 to 18), Colour Ions (Transition metals), Rare Shelf (Lanthanoids and actinoids), Ligand Seats (Isomerism and naming), Split Level (Crystal field theory), Clean Split (Purification methods), Ash Detective (Elemental analysis), Salt Mystery (Salt analysis), Isomer Workshop (Naming and isomerism), Charge Shelter (Electronic effects and intermediates), Molecule Twist (Alkanes and conformations), Double Bond Depot (Alkenes and alkynes), Ring Traffic (Aromatic substitution), Flip or Leave (SN1 and SN2 reactions), Proton Auction (Alcohols, phenols and ethers), Reaction Map (Aldehydes, ketones and acids), Dye Works (Amines and diazonium salts), Life Builder (Carbohydrates, proteins and nucleic acids).
+<details><summary><b>Chemistry</b>: 46 of 46 topics</summary>
 
-**Mathematics:** Two Circles (Sets and relations), Number Machines (Functions and composition), Turn and Stretch (Argand plane and modulus), Root Gates (Quadratic equations and roots), Grid Bender (Matrices as transformations), Where They Cross (Determinants and linear systems), Podium Count (Permutations and combinations), Triangle of Paths (General and middle term), Step by Step (Arithmetic and geometric progressions), Wave Match (Trigonometric functions and identities), Bridge the Gap (Limits and continuity), Biggest Box (Maxima and minima), Slope Hunter (Methods of integration), Follow the Flow (First-order equations), Laser Line (Straight lines), Ring Toss (Circles), Shortest Bridge (Lines, planes and shortest distance), Balance of Data (Mean, variance and deviation), Which Factory (Probability and Bayes' theorem).
+- **Some basic concepts in chemistry:** Atom Scales, Nothing Left, Formula Builder
+- **Atomic structure:** Quantum Leap, Orbital Explorer, Electron Hotel
+- **Chemical bonding and molecular structure:** Molecule Forge, Crystal Ladder, Bond Levels, Boiling Race
+- **Chemical thermodynamics:** Two Routes, Tipping Point
+- **Solutions:** Vapour Mix, Icy Road
+- **Equilibrium:** Push and Pull, Steady pH
+- **Redox reactions and electrochemistry:** Battery Builder, Electron Trade, Ion Race
+- **Chemical kinetics:** Dose Timer, Rate Detective, Over the Hill
+- **Classification of elements and periodicity:** Element Landscape
+- **p-Block elements:** Block Town
+- **d- and f-Block elements:** Colour Ions, Rare Shelf
+- **Coordination compounds:** Ligand Seats, Split Level
+- **Purification and characterisation of organic compounds:** Clean Split, Ash Detective
+- **Some basic principles of organic chemistry:** Isomer Workshop, Charge Shelter
+- **Hydrocarbons:** Molecule Twist, Double Bond Depot, Ring Traffic
+- **Organic compounds containing halogens:** Flip or Leave
+- **Organic compounds containing oxygen:** Proton Auction, Reaction Map
+- **Organic compounds containing nitrogen:** Dye Works
+- **Biomolecules:** Life Builder
+- **Principles of practical chemistry:** Last Drop, Salt Mystery
 
-### DropZone
+</details>
 
-![DropZone](public/icons/wide.jpg)
+<details><summary><b>Mathematics</b>: 23 of 23 topics</summary>
 
-A battle royale about physics on one island: jump from a plane, steer a parachute in the wind, take the recoil of foam balls, and stay inside a shrinking zone. 12 levels in four tiers, and random rounds for matches and classes. Nobody gets hurt: a popped bubble brings the plane back.
+- **Sets, relations and functions:** Two Circles, Number Machines
+- **Complex numbers and quadratic equations:** Turn and Stretch, Root Gates
+- **Matrices and determinants:** Grid Bender, Where They Cross
+- **Permutations and combinations:** Podium Count
+- **Binomial theorem:** Triangle of Paths
+- **Sequences and series:** Step by Step
+- **Limits, continuity and differentiability:** Slope Surfer, Bridge the Gap, Biggest Box
+- **Integral calculus:** Land Surveyor, Slope Hunter
+- **Differential equations:** Follow the Flow
+- **Coordinate geometry:** Cone Slicer, Laser Line, Ring Toss
+- **Three-dimensional geometry:** Shortest Bridge
+- **Vector algebra:** Vector Drone
+- **Statistics and probability:** Balance of Data, Which Factory
+- **Trigonometry:** Wave Match
 
-- `shared/dropzone/sim.ts` runs in fixed steps of 1/30 s from a list of inputs. The browser sends that list, and the server plays it again to get the score. A client never reports a score.
-- Drag grows with v², with terminal speeds of 50 m/s in free fall, 72 head down and 7 under the canopy. Recoil is m·u = M·V. Foam balls fly without drag.
-- `shared/dropzone/pilot.ts` is an autopilot. The tests use it to win every level.
+</details>
 
-### Installing the app
+<details><summary><b>Biology</b>: 5 of 31 topics</summary>
 
-JEEVERSE is a progressive web app: a manifest, icons, and `public/sw.js`, which keeps built files and shows a page of its own when there is no connection. It never stores anything from `/api`. It is not a native app from a store.
+- **Cell structure and function:** Cell Explorer
+- **Human physiology:** Heart Voyage, Kidney Run
+- **Genetics and evolution:** Gene Garden, Gene Reader
 
-### How the new parts work
+</details>
 
-- **Scores are judged on the server.** The rules of a topic game are pure functions in `shared/games`. The browser sends only what the player set, and the server works out the result with the same code. The four original games are real-time and still score in the browser, so they pay no leaderboard XP.
-- **Add a topic game:** write its rules in `shared/games` (`kit.ts` shortens games in which a few numbers are set), register it in `shared/games/index.ts`, and add a scene in `src/topic/scenes`. The tests then check that every level, and 450 made-up ones, can be solved.
-- **Multiplayer** is a WebSocket at `/ws` on the same server (`server/realtime`). The server moves the players, runs the clock and holds the answers. Rooms live in memory, so this version runs as **one process**; the file explains what to change for more. A restart ends running matches.
-- **Permissions** are checked in `server/classrooms.ts` and `server/admin.ts`, not in the pages. A teacher reads only their own classrooms and the students in them. Other people get "not found".
-- **Storage** is PostgreSQL when `DATABASE_URL` is set and SQLite otherwise. The same tests run on both.
-- **Tile pictures** come from the games: `npm run dev`, then `python3 dev/covers.py`.
+**DropZone** is one island: jump from a plane, steer a parachute in the wind, take the recoil of foam balls, and stay inside a shrinking zone. The browser sends a list of inputs, and the server plays the same simulation again to get the score.
 
-## The four original games
+### The four original games
 
 | Game | Missions | What decides the score |
 | --- | --- | --- |
@@ -101,11 +130,7 @@ JEEVERSE is a progressive web app: a manifest, icons, and `public/sw.js`, which 
 | River Rush | Down and back; Let it drift; Fast or straight; Broken water | Leg times, drift, bow angle |
 | Reaction Lab | Neutral ground; Golden rain; Paler blue; Hot pack, cold pack | Moles matched, products made, molarity, temperature |
 
-Every mission follows one loop: lesson, calculate and commit to a number, play, then a results screen with graphs of what you did against the ideal, worked maths with your own numbers, and two JEE-style questions. Your number is used in the game: it sets the car's acceleration, is painted on the road as your braking line, or sets the boat's bow.
-
-![Results of a run: velocity, displacement and acceleration against the ideal](screenshots/jeeverse-graphs.jpg)
-
-### Controls
+Every mission follows one loop: lesson, calculate and commit to a number, play, then results with graphs of what you did against the ideal, worked maths and two JEE-style questions.
 
 | | Keyboard | Touch |
 | --- | --- | --- |
@@ -113,223 +138,173 @@ Every mission follows one loop: lesson, calculate and commit to a number, play, 
 | Boat | W, S, A, D or arrows | Arrows steer; pedals |
 | Lab | Drag objects; drag the background to look; wheel to zoom; WASD to walk; Space to tilt | Drag; swipe; pinch; stick to walk |
 
-### How it is built
-
-Rendering is plain Three.js rather than React Three Fiber, because the games step a fixed 120 Hz simulation and React then draws only the menus and overlay.
-
-```text
-shared/jeeverse.ts        missions, medals, XP, daily missions, achievements (used by browser and server)
-src/jeeverse/
-├── sim/                  pure physics and chemistry, no rendering: car, road, river, chemistry, scoring
-├── core/                 stage, sky, terrain, trees, particles, audio, input, settings, saves
-├── racing/  river/  lab/ the three game scenes
-├── learning/content.ts   lessons, briefings and questions
-└── ui/                   lobby scene, HUD, touch controls, charts, results
-dev/                      test bench: bots that play every mission in a headless browser
-```
-
-- **Physics.** The pedal asks for an acceleration in m/s², and velocity changes only by integrating it. The boat's ground velocity is the vector sum of its velocity through the water and the local current, at every step.
-- **Chemistry.** A closed list of 14 solutions and 4 solids. pH comes from solving the charge balance, precipitates from Ksp, and temperature from the moles that reacted. It is a teaching model: ideal solutions, 25 °C constants, volumes add, no heat lost.
-- **Performance.** Low, Medium and High tiers, chosen automatically. Resolution drops if frames run long. Distant trees are pictures of the real models in one draw call. Each game loads only when opened.
-- **VR later.** The lab takes input as rays (`grab`, `move`, `release`), so a WebXR controller can drive it without changing the chemistry.
-- **Add a chapter.** Add the game to `shared/jeeverse.ts`, its text to `learning/content.ts`, and a scene that implements `Game` in `core/game.ts`.
-
-Guests play without an account and their progress stays on the device. After signing in it moves to the account (`GET` and `POST /api/missions`).
-
-`npm run build:static` builds the game alone into `dist-static/`, which any static host can serve.
-
-### Deploying on Render
-
-A Node web service with build command `npm ci --include=dev && npm run build`, start command `npm start`, and these variables:
-
-| Variable | Value |
-| --- | --- |
-| `NODE_VERSION` | `22.22.0` |
-| `COOKIE_SECURE` | `true` |
-| `TRUST_PROXY` | `1` |
-| `DATABASE_URL` | The address of a PostgreSQL database. **Without it every deploy and restart deletes all accounts.** Render's own free database expires after 30 days; Neon's free plan has no end date |
-| `ADMIN_TOKEN` | A long random text. Enter it on `/admin` to make your account an admin |
-| `AI_API_KEY` | Optional. A Groq key turns on AI answers to doubts (`AI_BASE_URL` and `AI_MODEL` choose another service) |
-
-On Render the server refuses to start without `DATABASE_URL` (or `DATABASE_PATH` on a persistent disk). A deploy that does not start leaves the previous version running.
-
-`/api/health` is for Render's health check and does not touch the database, so a sleeping free database can stay asleep. `/api/ready` says whether the database answers and which kind it is: open it after every deploy and look for `"database":"postgres","works":true`.
-
-**Going back:** in Render, open the service, then Events, and choose Rollback on an earlier deploy. Migrations only add tables and columns.
-
-The tables are created on the first start. The free plan sleeps when nobody is there, which also ends open rooms.
-
-To rebuild the car model: `python3 dev/car.py` (needs numpy, scipy and manifold3d). To replay all missions with bots: `npm run dev`, then `python3 dev/play.py vr1 medium 5 20` or `python3 dev/lab.py` (needs Python Playwright).
-
-### Limits
-
-- Mission scores are measured in the browser, so they do not count on the leaderboard.
-- Tuned in a headless browser without a GPU. Frame rates on real phones have not been measured.
-- Sound and music are synthesised. There are no recorded engine or water sounds.
-- Traffic follows its lane and does not react to you. There are no racing opponents and no nitro.
-
-### Credits
-
-Trees: generated with [EZ-Tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck, MIT. The car is an original design built by `dev/car.py`. Everything else is generated by this code.
-
----
-
-# The quizzes and the server
-
-## Overview
-
-The quiz side is for students preparing for NEET, JEE and similar exams. Read a chapter's key ideas, take a short quiz with an explanation after every answer, and earn XP, levels and badges.
-
-It started as a hackathon prototype with a frontend only. The backend, the database and the 3D games came later.
-
-## Problem Statement
-
-Exam preparation is long and repetitive, and most of its feedback arrives late, after a full test. JEEVERSE splits it into six-question quizzes, explains each answer at once, and uses streaks, levels and a leaderboard to make coming back every day easier.
-
-## Key Features
-
-- 16 chapters in Physics, Chemistry, Biology and Mathematics, each with notes, formulas and six questions from easy to hard (96 questions in total).
-- Three NEET practice papers of 12 questions that share no question.
-- Instant feedback: the correct answer and an explanation after each question. Unfinished quizzes can be resumed for 24 hours.
-- A daily mission of five questions, new each day, with bonus XP.
-- XP, five levels, eight badges and day streaks, all calculated on the server.
-- Leaderboard for all time or the last seven days, with an option to stay hidden.
-- Accuracy by subject and quiz history on the profile page, and notifications for badges and level-ups.
-- Three break games with saved records: tic-tac-toe, a reaction test and sudoku.
-- Keyboard shortcuts in quizzes, and layouts for phone, tablet and desktop.
-
-## Technology Stack
+## Technology stack
 
 | Purpose | Technology |
 | --- | --- |
-| Language | TypeScript |
-| Frontend | React 18, Vite, React Router, TanStack Query |
-| Styling | Tailwind CSS, Radix UI (popover, switch), Framer Motion |
-| Forms and validation | React Hook Form, Zod (also used on the server) |
-| Backend | Node.js, Express 5 (REST API) |
-| Database | SQLite, through Node's built-in `node:sqlite` |
-| Tests | Vitest, Supertest |
+| Language | TypeScript everywhere |
+| Frontend | React 18, Vite 8, React Router 7, TanStack Query, Framer Motion |
+| 3D | Three.js, without a wrapper |
+| Styling | Tailwind CSS 3, Radix UI, Lucide icons |
+| Forms and validation | React Hook Form, Zod (the server uses Zod too) |
+| Server | Node.js 22, Express 5, `ws` for live matches, Helmet, express-rate-limit |
+| Database | PostgreSQL in production (`pg`), SQLite for development (`node:sqlite`) |
+| Tests | Vitest, Supertest. GitHub Actions runs them on both databases |
+| Hosting | Render (one web service) and Neon (PostgreSQL) |
 
-## Screenshots
-
-All screenshots show the demo data created by `npm run seed`.
-
-![Home page with level, daily mission and subjects](screenshots/home.jpg)
-
-| Feedback after each answer | Quiz result |
-| --- | --- |
-| ![Quiz question with explanation](screenshots/quiz-feedback.jpg) | ![Score ring with XP earned](screenshots/quiz-result.jpg) |
-
-| Chapter notes | Leaderboard |
-| --- | --- |
-| ![Trigonometry notes with unit circle](screenshots/chapter-notes.jpg) | ![Leaderboard](screenshots/leaderboard.jpg) |
-
-| Profile | Landing page |
-| --- | --- |
-| ![Profile with badges and accuracy](screenshots/profile.jpg) | ![Landing page](screenshots/landing.jpg) |
-
-## System Architecture
+## Architecture
 
 ```text
-Browser (React)  --fetch /api + session cookie-->  Express API  -->  SQLite file
-                                                     |
-                                                     +--> question bank (server/content)
+Browser (React + Three.js)
+   │  /api  JSON, session cookie          ┌── shared/   rules of every game, syllabus, XP, types
+   │  /ws   live matches                  │             used by the browser AND the server
+   ▼                                      │
+One Node process  (Express + ws) ─────────┘
+   │  serves the built frontend, the API and the sockets
+   ▼
+PostgreSQL (Neon)   or   an SQLite file (development)
 ```
-
-In production one Node process serves both the API and the built frontend. In development Vite serves the frontend on port 8080 and forwards `/api` to the API on port 3001.
-
-### Project workflow
-
-1. **Start:** `POST /api/quizzes/:id/attempts` opens an attempt and returns the questions **without** their answers.
-2. **Answer:** each choice is sent to the API, which records it and returns whether it was right, the correct option and the explanation.
-3. **Finish:** the last answer closes the attempt in the same database transaction. XP, streak, level and badges are calculated and notifications are written.
-4. **Show:** the client refreshes the profile, leaderboard and notifications.
-
-## Project Structure
 
 ```text
-jeeverse/
-├── server/
-│   ├── app.ts              routes and input validation
-│   ├── quizService.ts      attempts, scoring, XP, streaks, badges
-│   ├── auth.ts             accounts, password hashing, sessions
-│   ├── db.ts               SQLite connection and schema
-│   ├── days.ts             calendar days and streaks in the user's time zone
-│   ├── content/            question bank and quiz building
-│   └── seed.ts             demo accounts
-├── shared/                 levels, badges, XP values and API types used by both sides
-├── src/
-│   ├── pages/              one file per screen
-│   ├── components/         layout, games and UI building blocks
-│   ├── hooks/              session, saving game results
-│   └── lib/                API client, form schemas, game logic
-├── tests/                  Vitest suites
-├── public/                 icon
-└── screenshots/            images used in this README
+server/
+├── index.ts, config.ts     start, settings, clean shutdown
+├── app.ts                  routes, input checks, limits, static files
+├── auth.ts                 accounts, scrypt passwords, sessions
+├── db.ts, migrations.ts    one interface for both databases; numbered migrations
+├── learn.ts                games, mastery, dashboard, weekly cup, lessons
+├── papers.ts, quizService.ts, rewards.ts    tests, quizzes, XP, badges
+├── people.ts, classrooms.ts, admin.ts, doubts.ts
+├── realtime/               rooms, arena, duels, matchmaking
+└── content/                questions, lessons and topic texts
+shared/
+├── syllabus.ts             64 units, 166 topics
+├── games/                  the rules of every topic game
+└── dropzone/               the island and its physics
+src/
+├── pages/, components/, hooks/, lib/
+├── topic/                  topic game screen and 3D scenes
+├── jeeverse/               the four original games
+├── match/, dropzone/       multiplayer screens, DropZone
+└── styles/
+tests/                      Vitest suites          dev/   tools for pictures and playtests
 ```
 
-## Getting Started
+**The server decides.** The browser sends a move, never a score. The server judges it with the same code from `shared/`, stores it and pays the XP once. The exceptions are the four original games and the break games, which are measured in the browser: they stay on the player's own page and never count on the leaderboard.
 
-### Prerequisites
+**Security.** Passwords are hashed with scrypt. The session token is in an `HttpOnly`, `SameSite=Strict` cookie, and only its hash is stored. Every admin and classroom route checks permission on the server. Inputs are checked with Zod, SQL uses parameters only, and sign-in is limited per visitor. A strict content security policy is set. Sockets from other sites are refused.
 
-- Node.js 22.13 or newer (for the built-in SQLite module)
+## Setup
 
-SQLite comes with Node, so there is no database server to install.
-
-### Installation
+You need Node.js 22.13 or newer. No database server is needed for development.
 
 ```bash
 git clone https://github.com/kethan1906/jeeverse.git
 cd jeeverse
 npm install
+npm run dev                  # http://localhost:8080, API on port 3001
 ```
 
-### Configuration
+```bash
+npm run build && npm start   # production build on http://localhost:3001
+npm run seed                 # optional demo accounts: demo@jeeverse.dev / demo12345
+```
 
-Every setting is optional. To change one, copy `.env.example` to `.env`.
+Run `npm run seed` only on a local database, because that password is public.
 
-| Variable | Default | Meaning |
+## Environment variables
+
+Every setting is optional in development. Copy `.env.example` to `.env` to change one. Never commit `.env`.
+
+| Variable | On Render | Meaning |
 | --- | --- | --- |
-| `PORT` | `3001` | Port of the API (and of the whole app in production) |
-| `DATABASE_URL` | empty | PostgreSQL address. Use it in production |
-| `DATABASE_PATH` | `data/jeeverse.db` | SQLite file, created on first start |
-| `COOKIE_SECURE` | `false` | Set to `true` when serving over HTTPS |
-| `TRUST_PROXY` | empty | Set to `1` behind one reverse proxy |
+| `DATABASE_URL` | required | PostgreSQL address. On Render the server refuses to start without it, because local files are deleted at every restart |
+| `ADMIN_TOKEN` | required for admin | At least 24 random characters. Whoever enters it on `/admin` becomes an admin |
+| `COOKIE_SECURE` | `true` | Sends the session cookie over HTTPS only |
+| `NODE_VERSION` | `22.22.0` | |
+| `TRUST_PROXY` | `1` | Number of reverse proxies. On Render, limits use the visitor address from Cloudflare instead |
+| `AI_API_KEY` | optional | Turns on AI answers to doubts |
+| `AI_BASE_URL` | optional | Default `https://api.groq.com/openai/v1` |
+| `AI_MODEL` | optional | Default `openai/gpt-oss-120b` |
+| `PORT` | set by Render | Default `3001` |
+| `DATABASE_PATH` | not used | SQLite file, default `data/jeeverse.db` |
 
-### Database setup
+## Database
 
-The tables are created automatically. For demo accounts with some history, run:
+The tables are created and updated by numbered migrations in `server/migrations.ts` when the server starts. Migrations only add tables and columns, so an older version of the app still works after going back.
 
-```bash
-npm run seed      # sign in with demo@jeeverse.dev / demo12345
-```
+| Tables | Hold |
+| --- | --- |
+| `users`, `sessions` | Accounts, password hashes, hashes of session tokens |
+| `plays`, `cup_entries`, `evidence` | Topic games, the weekly cup, and what each unit's mastery is based on |
+| `attempts`, `answers`, `mastered`, `papers`, `saved_questions` | Quizzes, tests, revision and bookmarks |
+| `xp_events`, `badges`, `coin_spends`, `notifications` | Rewards. Totals are added up from these, not stored twice |
+| `matches`, `match_players`, `friendships` | Multiplayer and friends |
+| `classrooms`, `classroom_members`, `assignments` | Classes and set work |
+| `mission_runs`, `mission_questions`, `game_results` | The original games and the break games |
+| `topic_progress`, `topic_edits`, `lesson_edits`, `custom_questions`, `game_settings`, `reports`, `audit_log` | Finished topics and what admins changed |
 
-Running it again recreates only the demo accounts.
+**Backups.** On Neon a branch is a full copy of the database at that moment. Make one before every risky change: Neon console, Branches, New branch, from `production`. To go back, restore `production` from that branch in the console.
 
-### Running the application
+## Deployment
 
-```bash
-npm run dev                     # development: http://localhost:8080
+One Render web service from this repository:
 
-npm run build && npm start      # production: http://localhost:3001
-```
+| Setting | Value |
+| --- | --- |
+| Branch | `jeeverse` |
+| Build command | `npm ci --include=dev && npm run build` |
+| Start command | `npm start` |
+| Health check path | `/api/health` |
 
-Node prints a warning that its SQLite module is experimental. It is harmless.
+1. Merge into `main`. GitHub Actions has to be green.
+2. Make a Neon branch as a backup if the release has a migration.
+3. Move `jeeverse` to the same commit: `git push origin main:jeeverse`.
+4. In Render choose **Manual Deploy**, then **Deploy latest commit**, if the deploy does not start by itself.
+5. Open `/api/ready`. It must say `{"database":"postgres","works":true}`.
 
-### Using the app
+A version that does not start leaves the previous one running. To go back, open the service in Render, then Events, and choose Rollback. Pages that are open during a release load themselves again when they need a file of the new version. `/api/health` does not touch the database, so that a free database can sleep.
 
-1. **Learn:** open a subject, read a chapter's notes, then take its quiz. Click an option or press A, B, C or D.
-2. **Daily mission:** five mixed questions, once a day.
-3. **NEET:** 12-question papers across physics, chemistry and biology.
-4. **Profile:** level, badges, accuracy by subject and recent quizzes.
-5. **Settings:** name, password, leaderboard visibility, and clearing your progress.
+`npm run build:static` builds the four original games alone into `dist-static/`, for any static host.
 
-## API Reference
+## AI doubt answers
 
-Errors are JSON: `{"error": "message"}`. Every route below the first four needs a signed-in session.
+Without a key, a doubt is answered with the matching notes, and the student is told so. To turn on written answers:
+
+1. Sign in at https://console.groq.com, open **API Keys** and create a key.
+2. In Render open the service, then **Environment**, add `AI_API_KEY` with the key as its value, and save with a deploy.
+3. Open `/admin`, then Content: the AI must be shown as on. Ask a doubt on the Revise page.
+
+The key stays on the server. The question and the matching notes are sent to the AI service, but no name or email. Each student can ask 30 doubts an hour. If the service fails, students get the notes as before. Any service with an OpenAI-style API works through `AI_BASE_URL` and `AI_MODEL`.
+
+## Adding a game
+
+A game is two files' worth of work: rules and a scene.
+
+1. **Rules** in `shared/games/`. No drawing here, because the server runs this code too. A move is a list of numbers, one per control. `kit.ts` has three kits:
+
+   | Kit | For | Example |
+   | --- | --- | --- |
+   | `lab` | Set a value and compare what comes out with what is wanted | Mirror Theatre, Over the Hill |
+   | `exact` | Whole numbers that must all be right | Electron Trade, Grid Bender |
+   | `chooser` | Decisions, each with its own reaction in the scene | Flip or Leave, Clean Split |
+
+   Give it at least five levels, and `make` for random levels in matches and the cup.
+2. **Register it** at the end of `TOPIC_GAMES` in `shared/games/index.ts`. The weekly cup counts through this list, so never insert in the middle. Add a later week to `POOLS` in `server/learn.ts`.
+3. **Scene** in `src/topic/scenes/`, listed in `scenes/index.ts`. It is loaded only when the game is opened. `preview(move)` follows the controls and `run(move, verdict)` plays the result. `rig.ts` has common parts, and `atoms.ts` builds molecules, glassware and stands.
+4. **Cover:** `python3 dev/covers.py <id>` while `npm run dev` runs (needs Python Playwright and Pillow).
+5. `npm test` checks every level of every game: it can be solved, it is not solved at the start, and 150 random levels per difficulty are solvable.
+
+## API
+
+Errors are JSON: `{"error": "message"}`. Except for health, session, register, login and logout, every route needs a session. The main ones:
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
+| `GET` | `/api/ready` | Whether the database answers, and which kind it is |
+| `POST` | `/api/plays`, `/api/plays/:id/moves` | Start a level; send a move and get the verdict |
+| `GET`, `POST` | `/api/cup`, `/api/cup/:round` | The weekly cup |
+| `GET`, `POST` | `/api/papers`, `/api/papers/:id/submit` | Practice, tests and mocks |
+| `POST` | `/api/doubts` | Ask a doubt |
 | `GET` | `/api/health` | Liveness check |
 | `GET` | `/api/session` | The signed-in user with stats, or `null` |
 | `POST` | `/api/auth/register`, `/api/auth/login` | Create an account or sign in; sets the session cookie |
@@ -351,67 +326,31 @@ Errors are JSON: `{"error": "message"}`. Every route below the first four needs 
 | `GET` | `/api/assignments` | Open work from all your classrooms |
 | `GET`, `POST` | `/api/games` | Game records, or save `{game, value}` |
 
-## Implementation Details
-
-### Database design
-
-| Table | Holds |
-| --- | --- |
-| `users` | Account, password hash, leaderboard visibility |
-| `sessions` | SHA-256 of each session token and its expiry |
-| `attempts` | One row per quiz taken: score, XP, and the user's local date for streaks |
-| `answers` | Each answer in an attempt |
-| `mastered` | Questions a user has answered correctly at least once |
-| `classrooms`, `classroom_members`, `assignments` | Classes of a teacher, their students and teams, and work that is set |
-| `topic_progress`, `topic_edits`, `audit_log` | Finished topics, texts changed by an admin, and what admins changed |
-| `badges`, `notifications`, `game_results` | Rewards, messages and game records |
-| `mission_runs`, `mission_questions` | JEEVERSE runs and solved questions |
-
-Totals such as XP and streaks are calculated from `attempts`, not stored twice.
-
-### Rules worth knowing
-
-- **Quiz XP** is separate from the XP won in the games. It is 10, 20 or 30 for an easy, medium or hard question, paid only the first time it is answered correctly. Repeating a quiz is practice, not a way to climb the leaderboard.
-- **Levels:** Novice Explorer (0), Curious Learner (150), Sharp Scholar (500), Master Mentor (1,000), Grand Master (1,600).
-- **Streaks** follow the calendar in the user's own time zone.
-- **Passwords** are hashed with scrypt. The session token is in an `HttpOnly`, `SameSite=Strict` cookie and only its hash is stored. Sign-in and registration are rate limited.
-- **Tic-tac-toe** on hard uses minimax and cannot be beaten. **Sudoku** puzzles are generated in the browser and checked to have exactly one solution.
+`/api/admin/*` needs the admin role.
 
 ## Testing
 
 ```bash
-npm test
+npm test          # Vitest, on SQLite
 npm run lint
 npm run build     # type check and production build
 ```
 
-The tests run the real API against an in-memory SQLite database. They cover accounts and sessions, scoring, answers that are repeated or sent for someone else's attempt, XP paid once, levels, badges, streaks across days and time zones, the leaderboard, and resetting progress. They also check the structure of the question bank, play every possible game against the hard tic-tac-toe opponent, and confirm that generated sudoku puzzles have one solution. The screens have no automated tests in this repository; they were exercised in a headless browser at phone, tablet and desktop widths.
+Set `TEST_DATABASE_URL` to an empty PostgreSQL database to run the same tests there. They cover accounts, permissions, scoring, XP, streaks, the leaderboard, the cup, classrooms, matches, restarts, hostile requests, and every level of every topic game. The screens have no automated tests in this repository. They were checked in a headless browser at phone, tablet and desktop widths.
 
-## Limitations
+## Known limits
 
-- The three original NEET papers and the daily quiz draw on the 96 written questions only.
-- Game results are measured in the browser and could be faked. They give no XP and appear only on the player's own page.
-- There is no email service, so addresses are not verified. An admin can set a temporary password for somebody who forgot theirs.
+- 26 Biology topics have no game yet. The site says so on each of them.
+- No teacher has reviewed the games, questions and topic texts.
+- No previous-year questions and no videos are included. The admin tools for them are ready.
+- There is no email service: addresses are not verified, and a forgotten password needs an admin.
 - Anybody can choose "teacher" when signing up. A teacher sees only students who joined with the classroom code.
-- The leaderboard refreshes every 30 seconds instead of updating live.
-- A guest's topic game scores stay on the device and do not move to a new account.
-- 3D performance was tested without a graphics card. Frame rates on real phones have not been measured.
+- A guest's topic game scores stay on the device and do not move to a new account. Scores of the four original games do.
+- Rooms live in the memory of the one server, so a restart or the sleep of the free plan ends running matches.
+- Frame rates on real phones have not been measured.
 
-## Future Improvements
+## Credits and license
 
-These are **not implemented**.
+Trees come from [EZ-Tree](https://github.com/dgreenheck/ez-tree) by Daniel Greenheck, MIT. The car is an original design built by `dev/car.py`. Everything else is generated by this code.
 
-- Games for the other topics of the syllabus.
-- Verified previous-year questions and video lessons.
-- Password reset by email.
-
-## License
-
-[MIT](LICENSE)
-
-## Author
-
-**M. Srinikethan**  
-B.Tech, Data Science  
-VNR Vignana Jyothi Institute of Engineering and Technology (VNR VJIET)  
-GitHub: [@kethan1906](https://github.com/kethan1906)
+[MIT](LICENSE). By **M. Srinikethan**, B.Tech Data Science, VNR Vignana Jyothi Institute of Engineering and Technology. GitHub: [@kethan1906](https://github.com/kethan1906)

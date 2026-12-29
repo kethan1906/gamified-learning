@@ -34,7 +34,8 @@ export function Backdrop({ game }: { game: TopicGame }) {
       if (!alive) return
       d = new Diorama(canvas, topicById.get(game.topic)!.unit.subject)
       const scene = make(d, level.data), wide = innerWidth > 760
-      scene.preview(start(game.controls(level.data)).map((x) => Math.max(0, x)))
+      // As the level starts, with nothing chosen, so that the introduction gives no answer away.
+      scene.preview(start(game.controls(level.data)))
       d.drift = 0.05; d.cover(wide ? -0.42 : 0, 0); d.start(scene)
       if (import.meta.env.DEV) Object.assign(window, { backdrop: d })
     }).catch(() => { /* the text works without it */ })
