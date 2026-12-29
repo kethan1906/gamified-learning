@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import AppLayout from './components/layout/AppLayout'
+import Footer from './components/layout/Footer'
 import PublicHeader from './components/layout/PublicHeader'
 import { ErrorNotice, Loading } from './components/ui'
 import { useSession } from './hooks/useMe'
@@ -23,6 +24,7 @@ const ClassroomsPage = lazy(() => import('./pages/ClassroomsPage'))
 const ClassroomPage = lazy(() => import('./pages/ClassroomPage'))
 const TestsPage = lazy(() => import('./pages/TestsPage'))
 const PaperPage = lazy(() => import('./pages/PaperPage'))
+const AskPage = lazy(() => import('./pages/AskPage'))
 const RevisePage = lazy(() => import('./pages/RevisePage'))
 const MultiplayerPage = lazy(() => import('./pages/MultiplayerPage'))
 const CupPage = lazy(() => import('./pages/CupPage'))
@@ -36,7 +38,7 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 function RequireUser() {
   const session = useSession()
   const { pathname, search } = useLocation()
-  if (session.isPending) return <Loading />
+  if (session.isPending) return <div className="shell py-10"><Loading /></div>
   if (session.isError) return <div className="shell py-10"><ErrorNotice error={session.error} onRetry={() => session.refetch()} /></div>
   return session.data ? <AppLayout /> : <Navigate to="/login" replace state={{ from: pathname + search }} />
 }
@@ -44,22 +46,34 @@ function RequireUser() {
 /** Pages that guests may see too. They get the short header. */
 function Anyone() {
   const session = useSession()
-  if (session.isPending) return <Loading />
-  return session.data ? <AppLayout /> : <><PublicHeader /><main className="shell grid gap-6 pb-14 pt-5"><Suspense fallback={<Loading />}><Outlet /></Suspense></main></>
+  if (session.isPending) return <div className="shell py-10"><Loading /></div>
+  return session.data ? <AppLayout /> : <><PublicHeader /><main className="shell grid grid-cols-[minmax(0,1fr)] gap-6 pb-16 pt-5"><Suspense fallback={<Loading />}><Outlet /></Suspense></main><Footer /></>
 }
 
 function GuestOnly() {
   const session = useSession()
   const { state } = useLocation()
-  if (session.isPending) return <Loading />
+  if (session.isPending) return <div className="shell py-10"><Loading /></div>
   return session.data ? <Navigate to={state?.from ?? '/home'} replace /> : <Suspense fallback={<Loading />}><Outlet /></Suspense>
+}
+
+/** While a game downloads: its own colour instead of a white page. */
+const Full = ({ children }: { children: React.ReactNode }) => <Suspense fallback={<div className="grid min-h-dvh place-items-center bg-[#0b0f20]" role="status"><span className="spinner" /><span className="sr-only">Loading</span></div>}>{children}</Suspense>
+
+/** Visitors see what JEEVERSE is, students go to their dashboard. Links such as /?game=velocity still open that game. */
+function Start() {
+  const session = useSession(), { search } = useLocation()
+  if (new URLSearchParams(search).has('game')) return <Full><JeeversePage /></Full>
+  if (session.isPending) return <div className="shell py-10"><Loading /></div>
+  return session.data ? <Navigate to="/home" replace /> : <LandingPage />
 }
 
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Suspense fallback={<Loading />}><JeeversePage /></Suspense>} />
-      <Route path="/play/:id" element={<Suspense fallback={<Loading />}><PlayPage /></Suspense>} />
+      <Route path="/" element={<Start />} />
+      <Route path="/missions" element={<Full><JeeversePage /></Full>} />
+      <Route path="/play/:id" element={<Full><PlayPage /></Full>} />
       <Route path="/quizzes" element={<LandingPage />} />
       <Route element={<GuestOnly />}>
         <Route path="/login" element={<LoginPage />} />
@@ -81,6 +95,7 @@ export default function App() {
         <Route path="/tests" element={<TestsPage />} />
         <Route path="/paper/:id" element={<PaperPage />} />
         <Route path="/revise" element={<RevisePage />} />
+        <Route path="/ask" element={<AskPage />} />
         <Route path="/multiplayer" element={<MultiplayerPage />} />
         <Route path="/cup" element={<CupPage />} />
         <Route path="/break" element={<BreakPage />} />

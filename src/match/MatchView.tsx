@@ -9,6 +9,7 @@ import { gameById, seededLevel, type Level } from '../../shared/games'
 import type { Mission } from '../../shared/dropzone/sim'
 import type { RoomInfo } from '../../shared/match'
 import { topicById, unitById } from '../../shared/syllabus'
+import { Confirm } from '../components/ui'
 import Avatar from '../components/ui/Avatar'
 import { play, wakeAudio } from '../jeeverse/core/audio'
 import { isTouch } from '../jeeverse/core/settings'
@@ -97,20 +98,21 @@ function Over({ m, room, leave }: { m: Match; room: RoomInfo; leave: () => void 
       <h1>{me && table.every((p) => !p.score) ? 'Nobody scored' : me ? (me.place === 1 ? (teams ? 'Your team wins' : table.length > 1 ? 'You win' : 'Finished') : `You are number ${me.place}`) : 'Finished'}</h1>
       {teams && <p className="lead">Orange {teams[0]}, blue {teams[1]}. A team scores the average of its players.</p>}
       <ol>{table.map((p) => <li key={p.id} className={clsx(p.id === room.you && 'me', p.team !== null && `team${p.team}`)}><b className="num">{p.place}</b><Avatar value={p.avatar} size={38} /><span>{p.name}<small>{p.right} of {room.rounds} right{p.ratingChange ? `, rating ${p.ratingChange > 0 ? '+' : '−'}${Math.abs(p.ratingChange)}` : ''}</small></span><b className="num">{p.score}</b></li>)}</ol>
-      {me && <p className="note"><b>+{me.xp} XP</b></p>}
+      {me && <b className="earned">+{me.xp} XP</b>}
       <div className="given">{host && !room.ranked ? <button type="button" className="go" onClick={() => m.send({ t: 'again' })}>Play again</button> : !room.ranked && <p className="dim">The host can start another match.</p>}<button type="button" className="alt" onClick={leave}>Leave</button></div>
     </div></div>
   )
 }
 
 export default function MatchView({ m }: { m: Match }) {
-  const room = m.room!, leave = () => { if (room.phase === 'over' || confirm('Leave this match? You cannot come back to it.')) m.send({ t: 'leave' }) }
+  const room = m.room!, [going, setGoing] = useState(false), leave = () => (room.phase === 'over' ? m.send({ t: 'leave' }) : setGoing(true))
   useEffect(() => { wakeAudio() }, [])
   const subject = room.mode === 'duel' ? topicById.get(gameById.get(room.subject)!.topic)!.unit.subject : 'physics'
-  return (
+  return (<>
+    <Confirm open={going} title="Leave this match?" action="Leave" onNo={() => setGoing(false)} onYes={() => { setGoing(false); m.send({ t: 'leave' }) }}><p>You cannot come back to it.</p></Confirm>
     <div className="jv tg match" style={{ '--night': SUBJECT_COLORS[subject] } as React.CSSProperties}>
       {room.phase === 'over' && m.over ? <Over m={m} room={room} leave={leave} /> : room.mode === 'arena' ? <ArenaView m={m} room={room} leave={leave} /> : <DuelView m={m} room={room} leave={leave} />}
       {m.line === 'lost' && <p className="lost" role="alert">The connection dropped. Your place is kept for 45 seconds.</p>}
     </div>
-  )
+  </>)
 }

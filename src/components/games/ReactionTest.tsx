@@ -35,8 +35,8 @@ export default function ReactionTest({ stats }: { stats?: GameStats['reaction'] 
   return (
     <div className="grid gap-4 text-center">
       <button type="button" onPointerDown={press} onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); press() } }}
-        className={clsx('panel grid min-h-[280px] touch-manipulation select-none place-content-center gap-2', phase === 'go' && '!bg-pop text-[#27133c]')}>
-        {phase === 'done' && time !== null && <span className="font-display text-4xl font-semibold">{time} ms</span>}
+        className={clsx('caption grid min-h-[280px] w-full cursor-pointer touch-manipulation select-none place-content-center gap-2', phase === 'go' && '!bg-[var(--good)] !text-[var(--on-state)]')}>
+        {phase === 'done' && time !== null && <span className="text-4xl font-semibold">{time} ms</span>}
         <span className="text-xl font-semibold" role="status">{TEXT[phase]}</span>
       </button>
       {stats && <p className="hint">{stats.best === null ? 'No record yet' : `Best ${stats.best} ms in ${stats.plays} ${stats.plays === 1 ? 'try' : 'tries'}`}</p>}

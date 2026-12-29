@@ -2,13 +2,13 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Trophy } from 'lucide-react'
 import '../jeeverse/ui/jeeverse.css'
 import '../topic/topic.css'
 import { gameById, seededLevel } from '../../shared/games'
 import { topicById } from '../../shared/syllabus'
 import type { Cup } from '../../shared/types'
-import { Button, PageHeader, Panel, QueryState } from '../components/ui'
+import { Button, Empty, PageHeader, Panel, QueryState } from '../components/ui'
 import Avatar from '../components/ui/Avatar'
 import { api } from '../lib/api'
 import { cover } from '../topic/covers'
@@ -37,7 +37,7 @@ export default function CupPage() {
       <div className="grid items-start gap-6 lg:grid-cols-[7fr_5fr]">
         <section className={`cup ${topicById.get(gameById.get(c.game)!.topic)!.unit.subject}`}><img src={cover(c.game)} alt="" /><div><h2>{c.name}</h2><p>Ends {new Date(c.endsAt).toLocaleString(undefined, { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}</p>
           <ol>{c.rounds.map((r) => <li key={r.round}><strong>Round {r.round + 1}</strong><span>{['Warm-up', 'Warm-up', 'Medium', 'Medium', 'Hard'][r.round]}</span><b className="tabular-nums">{r.tries ? r.score : ''}</b><Button small className={r.tries >= TRIES ? '' : 'btn-pop'} onClick={() => setRound(r.round)}>{r.tries >= TRIES ? 'Look again' : r.tries ? `${TRIES - r.tries} tries left` : 'Play'}</Button></li>)}</ol></div></section>
-        <Panel title="Table">{c.table.length ? <ol className="grid gap-2">{c.table.map((t) => <li key={`${t.rank}${t.name}`} className={clsx('flex items-center gap-3 rounded-full py-1.5 pl-3 pr-5', t.isYou && 'bg-white font-bold')}><b className="w-7 tabular-nums">{t.rank}</b><Avatar value={t.avatar} size={34} /><span className="min-w-0 flex-1 truncate">{t.name}{t.isYou && ' (you)'}</span><b className="tabular-nums">{t.score}</b></li>)}</ol> : <p className="soft">Nobody has played this week yet. The first score goes to the top.</p>}</Panel>
+        <Panel title="Table">{c.table.length ? <ol className="board -mx-2">{c.table.map((t) => <li key={`${t.rank}${t.name}`} className={clsx(t.isYou && 'you')}><span className={clsx('rank', `r${t.rank}`)}>{t.rank}</span><Avatar value={t.avatar} size={36} /><span className="min-w-0 truncate font-semibold">{t.name}{t.isYou && ' (you)'}</span><b className="tabular-nums">{t.score}</b></li>)}</ol> : <Empty icon={Trophy} title="Nobody has played yet"><p>The first score of the week goes to the top.</p></Empty>}</Panel>
       </div>
     </>))}</QueryState>
 }

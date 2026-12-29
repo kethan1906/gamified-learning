@@ -7,7 +7,7 @@ import { useSession } from './useMe'
 /** The exam and subject being looked at. The exam of a signed-in student is saved with the account. */
 export const useStudy = () => {
   const session = useSession(), client = useQueryClient(), user = session.data?.user
-  const [guestExam, setGuestExam] = useState<Exam>('jee'), [wanted, setSubject] = useState<SubjectId>('physics')
+  const [guestExam, setGuestExam] = useState<Exam>('jee'), [wanted, setSubject] = useState<SubjectId>(() => (new URLSearchParams(location.search).get('subject') as SubjectId | null) ?? 'physics')
   const exam = user?.exam ?? guestExam, subject = EXAMS[exam].subjects.includes(wanted) ? wanted : EXAMS[exam].subjects[0]
   const learning = useQuery({ queryKey: ['learning'], queryFn: api.learning, enabled: Boolean(user) })
   const setExam = (next: Exam) => {

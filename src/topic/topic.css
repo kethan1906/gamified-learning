@@ -1,17 +1,17 @@
 /* The screen of a topic game: the scene fills it, and one panel holds the work. Uses the base styles of jeeverse.css (.jv). */
-.tg { --panel: rgb(23 25 28 / .86); }
+.tg { --panel: rgb(14 18 40 / .86); }
 .tg .view { position: absolute; inset: 0; touch-action: none; cursor: grab; }
 .tg .view:active { cursor: grabbing; }
 .tg .bar-top { position: absolute; z-index: 3; top: max(12px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left)); right: 16px; display: flex; gap: 10px; align-items: center; pointer-events: none; }
 .tg .bar-top > * { pointer-events: auto; }
-.tg .bar-top h1 { font-size: clamp(20px, 2.4vw, 30px); letter-spacing: -.045em; }
+.tg .bar-top h1 { font-size: clamp(19px, 2vw, 25px); line-height: 1.12; letter-spacing: -.03em; }
 .tg .bar-top small { display: block; color: var(--dim); font-size: 14px; font-weight: 500; letter-spacing: 0; }
 .tg .work { position: absolute; z-index: 2; right: 16px; top: 76px; bottom: 16px; width: 372px; background: var(--panel); border-radius: 18px; display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden; }
 .tg .work > .scroll { padding: 18px 20px 14px; display: grid; gap: 14px; align-content: start; }
 .tg .work > footer { padding: 12px 20px 18px; display: grid; gap: 8px; }
 .tg .work h2 { font-size: 24px; }
 .tg .levels { display: flex; gap: 6px; }
-.tg .levels button { width: 34px; height: 34px; border-radius: 50%; background: rgb(255 255 255 / .14); font-weight: 700; }
+.tg .levels button { width: 36px; height: 36px; border-radius: 10px; background: rgb(255 255 255 / .14); font-weight: 700; }
 .tg .levels button.solved { background: var(--good); color: var(--black); }
 .tg .levels button[aria-current] { outline: 3px solid var(--hot); outline-offset: 2px; }
 .tg .lead { font-size: 16.5px; line-height: 1.45; }
@@ -29,28 +29,42 @@
 .tg .slot b { font-size: 16.5px; }
 .tg .slot b.none { color: var(--dim); font-weight: 500; }
 .tg .choices { display: flex; flex-wrap: wrap; gap: 7px; padding: 8px 0 4px; }
-.tg .choices button { min-height: 40px; min-width: 44px; padding: 6px 14px; border-radius: 99px; background: rgb(255 255 255 / .15); font-weight: 600; }
+.tg .choices button { min-height: 42px; min-width: 44px; padding: 6px 14px; border-radius: 10px; background: rgb(255 255 255 / .15); font-weight: 600; }
 .tg .choices button[aria-pressed=true] { background: var(--hot); color: var(--black); }
-.tg .verdict-line { display: flex; align-items: center; gap: 12px; font-size: 21px; font-weight: 800; letter-spacing: -.03em; }
-.tg .verdict-line .num { margin-left: auto; font-size: 34px; }
+/* The answer to a move: right or not, the score, and what it earned. */
+.tg .outcome { scroll-margin: 14px; display: grid; gap: 12px; border-radius: 14px; padding: 14px 16px; background: rgb(116 227 168 / .14); box-shadow: inset 0 0 0 1.5px rgb(116 227 168 / .55); }
+.tg .outcome.not { background: rgb(255 143 122 / .13); box-shadow: inset 0 0 0 1.5px rgb(255 143 122 / .5); }
+.tg .verdict-line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; font-size: 18.5px; font-weight: 700; line-height: 1.22; letter-spacing: -.02em; }
+.tg .verdict-line > i { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 10px; background: var(--good); color: var(--black); } .tg .not .verdict-line > i { background: var(--bad); }
+.tg .verdict-line .num { font-size: 32px; font-weight: 800; line-height: 1; text-align: right; } .tg .verdict-line small { display: block; font-size: 13px; font-weight: 500; color: var(--dim); letter-spacing: 0; }
+.tg .earned { display: inline-block; background: var(--gold); color: #2b1d00; border-radius: 9px; padding: 5px 12px; font-size: 16.5px; font-weight: 800; animation: tg-earned .6s cubic-bezier(.2, 1.5, .4, 1); }
+@keyframes tg-earned { from { transform: translateY(14px) scale(.7); opacity: 0; } }
+.tg .busy { position: absolute; left: 50%; top: 40%; z-index: 1; display: flex; gap: 12px; align-items: center; padding: 11px 18px; border-radius: 12px; background: var(--panel); font-weight: 600; transform: translateX(-50%); } .tg .busy i { width: 18px; height: 18px; border-radius: 50%; border: 3px solid var(--line); border-top-color: #fff; animation: jv-spin .8s linear infinite; }
+@media (min-width: 761px) { .tg .busy { left: calc(50% - 194px); } }
+/* Choosing a level */
+.tg .pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 10px; list-style: none !important; padding: 0 !important; }
+.tg .pick button { width: 100%; height: 100%; min-height: 104px; display: grid; gap: 10px; align-content: space-between; text-align: left; padding: 13px 14px; border-radius: 14px; background: rgb(14 18 40 / .55); border: 1.5px solid rgb(255 255 255 / .16); transition: background .15s, border-color .15s; } .tg .pick button:hover { background: rgb(14 18 40 / .85); border-color: rgb(255 255 255 / .5); } .tg .pick .now { border-color: #fff; }
+.tg .pick strong { font-size: 16.5px; line-height: 1.2; letter-spacing: -.01em; } .tg .pick span { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13.5px; font-weight: 600; }
+.tg .hard { display: inline-flex; gap: 3px; align-items: center; } .tg .hard i { width: 7px; height: 7px; border-radius: 50%; background: rgb(255 255 255 / .28); } .tg .hard .on { background: #fff; } .tg .hard em { font-style: normal; margin-left: 5px; }
+.tg .done { display: inline-flex; align-items: center; gap: 5px; color: var(--good); }
 .tg .working { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .tg .working li { background: rgb(255 255 255 / .08); border-radius: 10px; padding: 9px 13px; font-size: 15.5px; line-height: 1.45; user-select: text; -webkit-user-select: text; }
-.tg .go { width: 100%; min-height: 54px; font-size: 19px; }
-.tg .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tg .work .go { width: 100%; min-height: 52px; font-size: 18px; }
+.tg .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .tg .pair .alt { padding: 0 8px; font-size: 15.5px; text-align: center; }
 .tg .note { color: var(--gold); }
 .tg .link { text-decoration: underline; text-underline-offset: 3px; font-weight: 600; color: var(--ink); }
-.tg .timer { padding: 9px 16px; background: var(--panel); border-radius: 99px; font-weight: 800; font-size: 18px; }
+.tg .timer { padding: 9px 16px; background: var(--panel); border-radius: 12px; font-weight: 800; font-size: 18px; }
 .tg .timer.low { background: var(--bad); color: var(--black); }
 
 .tg .intro { position: absolute; inset: 0; z-index: 4; overflow-y: auto; touch-action: pan-y; background: linear-gradient(90deg, var(--night) 0 38%, color-mix(in srgb, var(--night) 0%, transparent) 62%); padding: max(84px, calc(env(safe-area-inset-top) + 70px)) clamp(16px, 5vw, 72px) 40px; animation: jv-in .28s cubic-bezier(.2, .8, .2, 1); }
-.tg .intro > div { max-width: 620px; display: grid; gap: 22px; }
-.tg .intro h1 { font-size: clamp(44px, 7vw, 92px); line-height: .9; letter-spacing: -.06em; }
+.tg .intro > div { max-width: 620px; display: grid; gap: 26px; }
+.tg .intro h1 { font-size: clamp(40px, 6vw, 76px); line-height: .96; letter-spacing: -.045em; }
 .tg .intro .lead { font-size: 20px; }
-.tg .intro h3 { font-size: 21px; margin-bottom: 4px; }
+.tg .intro h3 { font-size: 20px; margin-bottom: 8px; letter-spacing: -.02em; }
 .tg .intro ol, .tg .intro ul { margin: 0; padding-left: 22px; display: grid; gap: 7px; line-height: 1.45; list-style: decimal; }
 .tg .intro ul { list-style: disc; }
 .tg .intro li::marker { color: var(--hot); font-weight: 700; }
-.tg .idea { border-left: 4px solid var(--hot); padding-left: 16px; }
+.tg .idea { background: rgb(14 18 40 / .42); border-radius: 14px; padding: 16px 18px; }
 .tg .idea p { line-height: 1.5; font-size: 16.5px; }
 .tg .maths-list { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 18px; align-items: baseline; margin: 0; }
 .tg .maths-list dt { font-weight: 700; font-size: 17px; } .tg .maths-list dd { margin: 0; color: var(--dim); }
@@ -62,7 +76,7 @@
   .tg .work h2 { font-size: 20px; }
   .tg .lead { font-size: 15.5px; }
   .tg .bar-top .levels { display: none; }
-  .tg .intro { background: var(--night); }
+  .tg .intro { background: var(--night); } .tg .pick { grid-template-columns: 1fr 1fr; } .tg .busy { top: 26%; }
   .tg .maths-list { grid-template-columns: minmax(0, 1fr); gap: 2px; } .tg .maths-list dd { margin-bottom: 8px; }
   .tg .value input, .tg .value b { font-size: 25px; }
 }

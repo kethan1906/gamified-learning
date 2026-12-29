@@ -69,7 +69,7 @@ export function Hud({ read, controls, game, throttle, onPause }: { read: () => H
       {h.count && <div className="count"><span key={h.count}>{h.count}</span></div>}
       <Speed speed={h.speed} />
       {touch && h.phase !== 'done' && <><Steering controls={controls} /><div className="pad pedals"><Pedal controls={controls} name="brake" label="Brake" brake />{throttle && <Pedal controls={controls} name="throttle" label="Go" />}</div></>}
-      {panel && <aside className="panel-r scroll" aria-label="Formulas">{LESSONS[game].formulas.map((f) => <div key={f.math} className="formula"><b>{f.math}</b><span className="dim">{f.means}</span></div>)}</aside>}
+      {panel && <aside className="panel-r scroll" aria-label="Formulas">{LESSONS[game].formulas.map((f) => <div key={f.math} className="fact"><b>{f.math}</b><span className="dim">{f.means}</span></div>)}</aside>}
     </div>
   )
 }

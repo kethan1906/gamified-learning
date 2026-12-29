@@ -5,12 +5,13 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { DAILY_GOALS } from '../../shared/progression'
-import { Button, PageHeader, Panel } from '../components/ui'
+import { Button, Confirm, ExamSwitch, PageHeader, Panel, Segments } from '../components/ui'
 import TextField from '../components/ui/TextField'
 import { useInstall } from '../hooks/useInstall'
 import { useMe } from '../hooks/useMe'
 import { clearSave } from '../jeeverse/core/save'
 import { api } from '../lib/api'
+import { useTheme } from '../lib/theme'
 import { nameSchema, passwordSchema } from '../lib/schemas'
 
 const showError = (error: Error) => toast.error(error.message)
@@ -32,7 +33,7 @@ function InstallPanel() {
 
 export default function SettingsPage() {
   const { user } = useMe()
-  const client = useQueryClient()
+  const client = useQueryClient(), { mode, setMode } = useTheme()
   const [confirming, setConfirming] = useState(false)
 
   const update = useMutation({
@@ -48,18 +49,22 @@ export default function SettingsPage() {
     <>
       <PageHeader title="Settings" intro={`Signed in as ${user.email}`} />
       <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="grid gap-6">
         <Panel title="Profile">
           <form noValidate className="grid gap-4" onSubmit={nameForm.handleSubmit((values) => update.mutate(values))}>
             <TextField label="Name" field={nameForm.register('name')} error={nameForm.formState.errors.name?.message} />
             <Button type="submit" variant="primary" className="justify-self-start" busy={update.isPending}>Save name</Button>
           </form>
           <div className="rule mt-6 grid gap-5 pt-5">
-            <div className="grid gap-2"><strong>Exam</strong><div className="flex gap-2" role="group" aria-label="Exam">{(['jee', 'neet'] as const).map((e) => <button key={e} type="button" className="toggle" aria-pressed={user.exam === e} onClick={() => update.mutate({ exam: e })}>{e.toUpperCase()}</button>)}</div></div>
+            <div className="grid gap-2"><strong>Exam</strong><div><ExamSwitch exam={user.exam} onChange={(exam) => update.mutate({ exam })} /></div></div>
             <div className="grid gap-2"><strong>Class</strong><div className="flex gap-2" role="group" aria-label="Class">{([11, 12] as const).map((n) => <button key={n} type="button" className="toggle" aria-pressed={user.classLevel === n} onClick={() => update.mutate({ classLevel: user.classLevel === n ? null : n })}>Class {n}</button>)}</div></div>
             <div className="grid gap-2"><strong>Daily goal</strong><div className="flex flex-wrap gap-2" role="group" aria-label="Daily goal">{DAILY_GOALS.map((g) => <button key={g} type="button" className="toggle" aria-pressed={user.dailyGoal === g} onClick={() => update.mutate({ dailyGoal: g })}>{g} XP</button>)}</div></div>
             <SwitchRow id="board" label="Show me on the leaderboard" hint="Other learners see your name, level and XP." checked={user.onLeaderboard} disabled={update.isPending} onChange={(onLeaderboard) => update.mutate({ onLeaderboard })} />
           </div>
         </Panel>
+        <Panel title="Appearance"><Segments label="Theme" value={mode} options={[['system', 'Like this device'], ['light', 'Light'], ['dark', 'Dark']]} onChange={setMode} /><p className="hint mt-3">Kept on this device. The 3D games always use their own colours.</p></Panel>
+        </div>
+        <div className="grid gap-6">
         <Panel title="Password">
           <form noValidate className="grid gap-4" onSubmit={passwordForm.handleSubmit(({ current, next }) => changePassword.mutate({ current, next }))}>
             <TextField label="Current password" type="password" autoComplete="current-password" field={passwordForm.register('current')} error={passwordForm.formState.errors.current?.message} />
@@ -71,10 +76,10 @@ export default function SettingsPage() {
         <InstallPanel />
         <Panel title="Start over">
           <p className="mb-4">Clears your XP, coins, badges, streak, mastery, tests, revision list, notifications, and every game score and medal. Your account, friends, match history and break game records stay.</p>
-          {confirming ? (
-            <div className="flex flex-wrap items-center gap-3"><strong>This cannot be undone.</strong><Button variant="danger" busy={reset.isPending} onClick={() => reset.mutate()}>Clear my progress</Button><Button onClick={() => setConfirming(false)}>Keep it</Button></div>
-          ) : <Button variant="danger" onClick={() => setConfirming(true)}>Clear progress...</Button>}
+          <Button variant="danger" onClick={() => setConfirming(true)}>Clear my progress</Button>
+          <Confirm open={confirming} title="Clear your progress?" action="Clear my progress" busy={reset.isPending} onYes={() => reset.mutate()} onNo={() => setConfirming(false)}><p>Everything you earned is deleted for good. This cannot be undone.</p></Confirm>
         </Panel>
+        </div>
       </div>
     </>
   )

@@ -10,9 +10,12 @@ import App from './App'
 import Crash from './components/Crash'
 import './hooks/useInstall'
 import { queryClient } from './lib/queryClient'
+import { startTheme } from './lib/theme'
+
+startTheme()
 
 const toastStyle = {
-  background: 'var(--panel)', color: 'var(--ink)', border: '1px solid var(--hair)', borderRadius: 8,
+  background: 'var(--raised)', color: 'var(--ink)', border: '1px solid var(--hair)', borderRadius: 12, boxShadow: 'var(--shadow-2)',
   fontFamily: '"Hanken Grotesk Variable", system-ui, sans-serif', fontSize: 15, fontWeight: 500,
 }
 
@@ -31,7 +34,7 @@ createRoot(document.getElementById('root')!).render(
       <MotionConfig reducedMotion="user">
         <BrowserRouter><Crash><App /></Crash></BrowserRouter>
       </MotionConfig>
-      <Toaster position="bottom-right" toastOptions={{ style: toastStyle }} />
+      <Toaster position="top-center" offset={74} mobileOffset={70} toastOptions={{ style: toastStyle }} />
     </QueryClientProvider>
   </StrictMode>,
 )

@@ -5,18 +5,18 @@ import { toast } from 'sonner'
 import type { AdminUser, Role } from '../../shared/types'
 import { useMe } from '../hooks/useMe'
 import { api } from '../lib/api'
-import { Button, Panel, QueryState } from './ui'
+import { Button, Panel, QueryState, Sure } from './ui'
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : 'never')
 function Account({ u, onDone }: { u: AdminUser; onDone: () => void }) {
-  const [sure, setSure] = useState(''), [password, setPassword] = useState(''), act = useMutation({ mutationFn: (work: () => Promise<unknown>) => work(), onSuccess: onDone, onError: (e) => toast.error(e.message) })
-  const ask = (k: string, text: string, question: string, work: () => Promise<unknown>) => (sure === k ? <span className="flex flex-wrap items-center gap-2"><span>{question}</span><Button small variant="danger" onClick={() => { setSure(''); act.mutate(work) }}>Yes</Button><Button small onClick={() => setSure('')}>No</Button></span> : <Button small onClick={() => setSure(k)}>{text}</Button>)
+  const [password, setPassword] = useState(''), act = useMutation({ mutationFn: (work: () => Promise<unknown>) => work(), onSuccess: onDone, onError: (e) => toast.error(e.message) })
+  const ask = (text: string, question: string, work: () => Promise<unknown>) => <Sure text={text} title={`${text}: ${u.name}?`} action={text} work={() => act.mutate(work)}><p>{question}</p></Sure>
   return (
     <div className="grid gap-3 pt-3">
       <div className="flex flex-wrap items-center gap-3"><label className="flex items-center gap-2">Role<select className="input !w-auto !py-1.5" value={u.role} onChange={(e) => { const role = e.target.value as Role; act.mutate(() => api.changeUser(u.id, { role })) }}><option value="student">Student</option><option value="teacher">Teacher</option><option value="admin">Admin</option></select></label>
-        {u.disabled ? <Button small onClick={() => act.mutate(() => api.changeUser(u.id, { disabled: false }))}>Restore account</Button> : ask('off', 'Suspend', 'Sign them out and block signing in?', () => api.changeUser(u.id, { disabled: true }))}
-        {ask('out', 'Sign out everywhere', 'End all their sessions?', () => api.signOutUser(u.id))}
-        {ask('pass', 'Temporary password', 'Replace their password?', async () => setPassword((await api.resetPassword(u.id)).password))}</div>
+        {u.disabled ? <Button small onClick={() => act.mutate(() => api.changeUser(u.id, { disabled: false }))}>Restore account</Button> : ask('Suspend', 'They are signed out and cannot sign in until you restore the account. Nothing is deleted.', () => api.changeUser(u.id, { disabled: true }))}
+        {ask('Sign out everywhere', 'All their sessions end. They can sign in again with their password.', () => api.signOutUser(u.id))}
+        {ask('Temporary password', 'Their present password stops working. You get a temporary one to pass on.', async () => setPassword((await api.resetPassword(u.id)).password))}</div>
       {password && <p className="caption">Temporary password: <strong className="select-all tracking-wider">{password}</strong>. It is shown only now. Ask them to change it in Settings.</p>}
     </div>
   )

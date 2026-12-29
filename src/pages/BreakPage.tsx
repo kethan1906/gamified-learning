@@ -4,7 +4,7 @@ import type { GameId } from '../../shared/types'
 import ReactionTest from '../components/games/ReactionTest'
 import Sudoku from '../components/games/Sudoku'
 import TicTacToe from '../components/games/TicTacToe'
-import { PageHeader, Panel } from '../components/ui'
+import { PageHeader, Panel, Segments } from '../components/ui'
 import { api } from '../lib/api'
 
 const GAMES: { id: GameId; name: string; how: string }[] = [
@@ -19,8 +19,7 @@ export default function GamesPage() {
   const game = GAMES.find((g) => g.id === active)!
   return (
     <>
-      <PageHeader title="Break games" intro="A short break between quizzes. Games save your records but do not give XP." />
-      <div className="flex flex-wrap gap-2">{GAMES.map((g) => <button key={g.id} type="button" className="toggle" aria-pressed={active === g.id} onClick={() => setActive(g.id)}>{g.name}</button>)}</div>
+      <PageHeader title="Break games" crumbs={[['Games', '/games']]} intro="A short break between study. Your records are kept, but there is no XP here."><Segments label="Game" value={active} options={GAMES.map((g) => [g.id, g.name] as const)} onChange={setActive} /></PageHeader>
       <Panel title={game.name} className="mx-auto w-full max-w-2xl">
         <p className="mb-5">{game.how}</p>
         {active === 'tic-tac-toe' && <TicTacToe stats={data?.ticTacToe} />}
