@@ -1,5 +1,4 @@
 /** The register of topic games. To add one: write its rules in this folder, add it here, and give it a scene in src/topic/scenes. */
-import { GAMES as DRIVEN } from '../jeeverse'
 import { rng } from '../random'
 import { cell, gene, heart } from './biology'
 import { leap, molecule } from './chemistry'
@@ -25,6 +24,7 @@ import { area, conic } from './space'
 import type { Difficulty, Level, TopicGame } from './types'
 
 export * from './types'
+export { gamesOf, LIVE, MORE, type LiveGame } from './catalogue'
 /** The weekly cup counts through this list, so new games go at the end. */
 export const TOPIC_GAMES: TopicGame[] = [arc, orbit, field, circuit, lens, molecule, leap, slope, drone, cell, heart, gene, loop, bank, pendulum, beam, photo, vault, battery, dose, conic, area, reader, kidney,
   scales, shop, ring, dock, ramp, buffer, yard, crane, span, race, skate, weigh, kepler, wire, venturi, bead, bath, wall,
@@ -37,22 +37,6 @@ export const TOPIC_GAMES: TopicGame[] = [arc, orbit, field, circuit, lens, molec
 export const ACTION_GAMES: TopicGame[] = [dropzone as unknown as TopicGame]
 export const gameById = new Map([...TOPIC_GAMES, ...ACTION_GAMES].map((g) => [g.id, g]))
 export const levelOf = (gameId: string, levelId: string) => gameById.get(gameId)?.levels.find((l) => l.id === levelId)
-
-/** Topics taught by the driving, river and laboratory games. */
-const ORIGINAL: Record<string, { game: (typeof DRIVEN)[number]['id']; tagline: string }> = {
-  'kinematics.motion-in-a-straight-line': { game: 'velocity', tagline: 'Hold a velocity on the road and read your own graphs.' }, 'kinematics.uniform-acceleration': { game: 'acceleration', tagline: 'Launch through the gates and brake to a painted line.' }, 'kinematics.relative-velocity': { game: 'river', tagline: 'Cross a river that pushes back.' },
-  'equilibrium.acids-bases-and-neutralisation': { game: 'lab', tagline: 'Neutralise a beaker mole for mole.' }, 'equilibrium.solubility-product': { game: 'lab', tagline: 'Make golden rain from two clear solutions.' }, 'solutions.concentration-and-dilution': { game: 'lab', tagline: 'Dilute a blue solution to a target.' }, 'chem-thermo.enthalpy-and-calorimetry': { game: 'lab', tagline: 'Build a hot pack and a cold pack.' },
-}
-export interface LiveGame { id: string; name: string; to: string; tagline: string; topicGame: boolean }
-/** Every topic that can be played today. A topic that is not here has a design and no game yet, and the site says so. */
-export const LIVE: Record<string, LiveGame> = {
-  ...Object.fromEntries(Object.entries(ORIGINAL).map(([topic, { game, tagline }]) => { const g = DRIVEN.find((x) => x.id === game)!; return [topic, { id: g.id, name: g.name, to: `/play/${g.id}`, tagline, topicGame: false }] })),
-  ...Object.fromEntries(TOPIC_GAMES.map((g) => [g.topic, { id: g.id, name: g.name, to: `/play/${g.id}`, tagline: g.tagline, topicGame: true }])),
-}
-
-/** Further games of a topic that has one already. */
-export const MORE: Record<string, LiveGame[]> = Object.fromEntries(ACTION_GAMES.map((g) => [g.topic, [{ id: g.id, name: g.name, to: `/play/${g.id}`, tagline: g.tagline, topicGame: true }]]))
-export const gamesOf = (topic: string): LiveGame[] => [...(LIVE[topic] ? [LIVE[topic]] : []), ...(MORE[topic] ?? [])]
 
 /** Is this a move the controls could have made? Everything a client sends goes through here before it is judged. */
 export const legalMove = (g: TopicGame, level: Level<unknown>, move: number[]) => {

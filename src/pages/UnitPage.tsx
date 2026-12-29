@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
-import { gamesOf, LIVE, MORE } from '../../shared/games'
+import { gamesOf, LIVE, MORE } from '../../shared/games/catalogue'
 import { EXAMS, SUBJECT_NAMES, unitById } from '../../shared/syllabus'
 import Doubts from '../components/Doubts'
 import SubjectDiagram from '../components/ui/SubjectDiagram'

@@ -21,6 +21,9 @@ export const numericId = (value: string | string[] | undefined) => {
   return id
 }
 
+/** Failures since the server started, for the admin page. Only the address is kept, never what was sent. */
+export const problems: { count: number; last: string | null } = { count: 0, last: null }
+
 // Express recognises error middleware by its four parameters.
 export const errorHandler = (error: unknown, _req: Request, res: Response, _next: NextFunction) => {
   void _next
@@ -29,6 +32,7 @@ export const errorHandler = (error: unknown, _req: Request, res: Response, _next
   // Body-parser errors (malformed JSON, body too large) carry a 4xx status.
   const status = (error as { status?: number }).status
   if (status && status < 500) return void res.status(status).json({ error: 'The request could not be read.' })
-  console.error(error)
+  problems.count += 1; problems.last = `${_req.method} ${_req.path}, ${new Date().toISOString()}`
+  console.error(`Failed: ${_req.method} ${_req.path}`, error)
   res.status(500).json({ error: 'Something went wrong on the server.' })
 }

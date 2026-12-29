@@ -20,7 +20,7 @@ beforeEach(async () => { db = await Db.open(await freshDatabase()); mails.length
 afterEach(() => db.close())
 
 describe('forgotten password', () => {
-  const forgot = async (app: ReturnType<typeof make>, email = asha.email) => { const r = await request(app).post('/api/auth/forgot').send({ email }); await new Promise((f) => setTimeout(f, 60)); return r }
+  const forgot = async (app: ReturnType<typeof make>, email = asha.email) => { const r = await request(app).post('/api/auth/forgot').send({ email }); await new Promise((f) => setTimeout(f, 250)); return r }
   test('a link from the email changes the password once and signs out every device', async () => {
     const app = make(), old = request.agent(app); await old.post('/api/auth/register').send(asha).expect(201)
     expect((await forgot(app, ' ASHA@example.com ')).body).toEqual({ sent: true })
@@ -48,9 +48,12 @@ describe('forgotten password', () => {
     expect(mails).toHaveLength(5)
     await db.run('UPDATE users SET disabled = 1'); time += 90_000_000; await forgot(app); expect(mails).toHaveLength(5)
   })
+  test('two requests at the same moment send one mail', async () => {
+    const app = make(); await request(app).post('/api/auth/register').send(asha); await Promise.all([forgot(app), forgot(app), forgot(app)]); expect(mails).toHaveLength(1)
+  })
   test('the address in the link never comes from the request', async () => {
     const app = make(); await request(app).post('/api/auth/register').send(asha)
-    await request(app).post('/api/auth/forgot').set('Host', 'evil.test').set('X-Forwarded-Host', 'evil.test').send({ email: asha.email }); await new Promise((f) => setTimeout(f, 60))
+    await request(app).post('/api/auth/forgot').set('Host', 'evil.test').set('X-Forwarded-Host', 'evil.test').send({ email: asha.email }); await new Promise((f) => setTimeout(f, 250))
     expect(mails[0].text).not.toContain('evil')
   })
   test('says so when emails are not set up, and logs a mail that failed', async () => {

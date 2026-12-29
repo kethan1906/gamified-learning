@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, MotionConfig } from 'framer-motion'
 import { Check, X } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -127,10 +127,13 @@ function Player({ attempt, onRetry }: { attempt: Attempt; onRetry: () => void })
   )
 }
 
-export default function QuizPage() {
+function Quiz() {
   const { id = '' } = useParams()
   const [round, setRound] = useState(0)
   // Starting returns the open attempt if there is one, so repeating the request is safe.
   const attempt = useQuery({ queryKey: ['attempt', id, round], queryFn: () => api.startQuiz(id), staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false })
   return <QueryState query={attempt}>{(data) => <Player key={data.id} attempt={data} onRetry={() => setRound(round + 1)} />}</QueryState>
 }
+
+/** People who ask their device for less motion get none here either. */
+export default function QuizPage() { return <MotionConfig reducedMotion="user"><Quiz /></MotionConfig> }

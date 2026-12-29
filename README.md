@@ -26,7 +26,9 @@ It started as a hackathon prototype with a frontend only. The server, the databa
 | --- | --- |
 | Games | 133 topic games with 666 levels, four driving, river and laboratory games, and DropZone. Each one is listed in its chapter. Together they cover **140 of 166 topics**: all of Physics, Chemistry and Mathematics, and 5 of 31 in Biology |
 | Topic pages | Goals, a short explanation and a check question for all 166 topics, by class 11 and 12 |
-| Practice and tests | Practice per unit, unit and subject tests, full mocks in the pattern of JEE Main (75 questions) and NEET (180), with negative marking and a clock on the server |
+| Practice and tests | Practice per unit, unit and subject tests, full mocks in the pattern of JEE Main 2027 (75 questions) and NEET 2026 (180), with negative marking and a clock on the server. Answers survive a lost connection, a closed tab and a server restart |
+| Dashboard | What to do next, first steps for new students, the day's goal, this week beside the last, recent topics, weak chapters, set work and tests. Teachers get their classes and the students who may need a word |
+| Search | Every page, chapter, topic and game, with Ctrl K or / |
 | Question bank | 96 written questions, about 80 rules that compute new numbers each time, and fact tables |
 | Revision | Missed questions come back after 1, 3, 7, 16 and 35 days. Questions can be bookmarked |
 | Accounts | Email and password with a reset link by email, or Google |
@@ -34,9 +36,9 @@ It started as a hackathon prototype with a frontend only. The server, the databa
 | Leaderboard | All time or the last 7 days, everyone or friends. Students can hide themselves |
 | Weekly cup | One game a week, five rounds that are the same for everybody, three tries each |
 | Multiplayer | Rooms with codes, quick match with ratings, teams, a shared 3D arena, game duels, reconnecting |
-| Classrooms | A teacher makes a classroom and students join with its code. Assignments, teams, live matches and a report per student |
-| Doubts | Search over JEEVERSE's own notes. With an AI key, an answer written from them |
-| Admin | Accounts, activity, classrooms, questions, import, lessons, topic texts, hiding games, reports and an audit log |
+| Classrooms | A teacher makes a classroom and students join with its code. Assignments and tests with due dates, teams, live matches, class insight with a CSV download, and a report per student |
+| Doubts | Search over JEEVERSE's own notes. With an AI key, an answer written from them. Conversations are kept with the account, understand follow-ups, and can be cleared |
+| Admin | Numbers on accounts, subjects, tests, games and server health; accounts, activity, classrooms, questions, import, lessons, topic texts, hiding games, reports and an audit log |
 | Design | One design system, light and dark (follows the device, or chosen in Settings), with layouts for phone, tablet and desktop |
 | Guests | Can play every game without an account. Scores stay on the device |
 | App | Installable (PWA), with an offline page. This is not a native app |
@@ -286,9 +288,9 @@ Without a key, a doubt is answered with the matching notes, and the student is t
 
 1. Sign in at https://console.groq.com, open **API Keys** and create a key.
 2. In Render open the service, then **Environment**, add `AI_API_KEY` with the key as its value, and save with a deploy.
-3. Open `/admin`, then Content: the AI must be shown as on. Ask a doubt on the Revise page.
+3. Open `/admin`, then Overview: the AI must be shown as on. Then ask a doubt.
 
-The key stays on the server. The question and the matching notes are sent to the AI service, but no name or email. Each student can ask 30 doubts an hour. If the service fails, students get the notes as before. Any service with an OpenAI-style API works through `AI_BASE_URL` and `AI_MODEL`.
+The key stays on the server. The question and the matching notes are sent to the AI service, but no name or email. A follow-up within an hour also sends the last two questions and answers of that page. Each student can ask 30 doubts an hour and 120 a day. Questions are stored with the student's account; admins see only how many there were. If the service fails, students get the notes as before. Any service with an OpenAI-style API works through `AI_BASE_URL` and `AI_MODEL`.
 
 ## Adding a game
 
@@ -305,8 +307,9 @@ A game is two files' worth of work: rules and a scene.
    Give it at least five levels, and `make` for random levels in matches and the cup.
 2. **Register it** at the end of `TOPIC_GAMES` in `shared/games/index.ts`. The weekly cup counts through this list, so never insert in the middle. Add a later week to `POOLS` in `server/learn.ts`.
 3. **Scene** in `src/topic/scenes/`, listed in `scenes/index.ts`. It is loaded only when the game is opened. `preview(move)` follows the controls and `run(move, verdict)` plays the result. `rig.ts` has common parts, and `atoms.ts` builds molecules, glassware and stands.
-4. **Cover:** `python3 dev/covers.py <id>` while `npm run dev` runs (needs Python Playwright and Pillow).
-5. `npm test` checks every level of every game: it can be solved, it is not solved at the start, and 150 random levels per difficulty are solvable.
+4. **Catalogue:** run `npm run catalogue`, so that pages can list the game.
+5. **Cover:** `python3 dev/covers.py <id>` while `npm run dev` runs (needs Python Playwright and Pillow).
+6. `npm test` checks every level of every game: it can be solved, it is not solved at the start, and 150 random levels per difficulty are solvable.
 
 ## API
 
@@ -351,6 +354,14 @@ npm run build     # type check and production build
 ```
 
 Set `TEST_DATABASE_URL` to an empty PostgreSQL database to run the same tests there. They cover accounts, permissions, scoring, XP, streaks, the leaderboard, the cup, classrooms, matches, restarts, hostile requests, and every level of every topic game. Two small suites cover the text of AI answers (it can never become markup) and topic progress. The screens themselves have no automated tests in this repository. They were checked in a headless browser at phone, tablet and desktop widths, in both themes.
+
+## More documents
+
+- [How it is built](docs/ARCHITECTURE.md), with its security rules and limits
+- [Running, releasing, backing up and recovering](docs/OPERATIONS.md)
+- [Plan for downloadable apps](docs/APPS.md)
+- [Game quality tracker](docs/GAMES.md)
+
 
 ## Known limits
 

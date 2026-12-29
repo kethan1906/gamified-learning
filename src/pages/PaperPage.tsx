@@ -2,14 +2,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import clsx from 'clsx'
-import { Bookmark, Check, Flag, X } from 'lucide-react'
+import { Bookmark, Check, CloudOff, Flag, Maximize, X } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { BADGES } from '../../shared/progression'
 import { SUBJECT_NAMES, unitById } from '../../shared/syllabus'
 import type { Paper, PaperQuestion, Response, Solution } from '../../shared/types'
 import { Button, Confirm, Meter, PageHeader, Panel, QueryState, Segments, useTitle } from '../components/ui'
-import { api } from '../lib/api'
+import { api, ApiError } from '../lib/api'
+import { dropPending, loadPending, useOutbox } from '../lib/outbox'
 
 const KEYS = ['A', 'B', 'C', 'D']
 const clock = (s: number) => { const t = Math.max(0, Math.ceil(s)), h = Math.floor(t / 3600); return `${h ? `${h}:` : ''}${String(Math.floor(t / 60) % 60).padStart(h ? 2 : 1, '0')}:${String(t % 60).padStart(2, '0')}` }
@@ -22,7 +23,7 @@ function Report({ id }: { id: string }) {
   return <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); send.mutate() }}><input className="input flex-1" aria-label="What is wrong?" placeholder="What is wrong?" value={text} maxLength={500} onChange={(e) => setText(e.target.value)} autoFocus /><Button small type="submit" busy={send.isPending} disabled={text.trim().length < 3}>Send</Button></form>
 }
 
-function Question({ q, n, response, solution, locked, saved, onAnswer, onSave }: { q: PaperQuestion; n: number; response?: Response; solution?: Solution; locked: boolean; saved: boolean; onAnswer: (v: number | null) => void; onSave: () => void }) {
+function Question({ whole, q, n, response, solution, locked, saved, onAnswer, onSave }: { /** Every number in this paper is a whole one. */ whole?: boolean; q: PaperQuestion; n: number; response?: Response; solution?: Solution; locked: boolean; saved: boolean; onAnswer: (v: number | null) => void; onSave: () => void }) {
   const value = response?.value ?? null, [text, setText] = useState(value === null ? '' : String(value))
   const number = Number(text.replace(',', '.').replace('−', '-')), valid = text.trim() !== '' && Number.isFinite(number)
   return (
@@ -32,7 +33,7 @@ function Question({ q, n, response, solution, locked, saved, onAnswer, onSave }:
       {q.options ? <div className="grid gap-3" role="radiogroup" aria-label="Options">{q.options.map((o, i) => {
         const right = solution?.answer === i, wrong = solution && value === i && !right
         return <button key={o} type="button" role="radio" aria-checked={value === i} className={clsx('option', right && 'right', wrong && 'wrong', !solution && value === i && 'chosen')} disabled={locked} onClick={() => onAnswer(i)}><span className="key">{right ? <Check size={18} aria-label="Right answer" /> : wrong ? <X size={18} aria-label="Your answer, wrong" /> : KEYS[i]}</span>{o}</button>
-      })}</div> : <form className="flex flex-wrap items-center gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) onAnswer(number) }}><label htmlFor="number" className="font-bold">Your answer</label><input id="number" className="input !w-40" inputMode="text" autoComplete="off" value={text} disabled={locked} onChange={(e) => setText(e.target.value)} />{q.unitLabel && <span>{q.unitLabel}</span>}{!locked && <Button small type="submit" disabled={!valid || number === value}>{value === null ? 'Save answer' : number === value ? 'Saved' : 'Change answer'}</Button>}<span className="hint w-full">Type a number. Answers within 1% count.</span></form>}
+      })}</div> : <form className="flex flex-wrap items-center gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) onAnswer(number) }}><label htmlFor="number" className="font-bold">Your answer</label><input id="number" className="input !w-40" inputMode="text" autoComplete="off" value={text} disabled={locked} onChange={(e) => setText(e.target.value)} />{q.unitLabel && <span>{q.unitLabel}</span>}{!locked && <Button small type="submit" disabled={!valid || number === value}>{value === null ? 'Save answer' : number === value ? 'Saved' : 'Change answer'}</Button>}<span className="hint w-full">{whole ? 'Round to the nearest whole number, as in the exam.' : 'Type a number. A whole-number answer has to be exact, others may be off by 1%.'}</span></form>}
       {solution && <div className="explain" aria-live="polite"><strong className="text-lg">{solution.correct === null ? 'Not answered.' : solution.correct ? 'Correct.' : 'Not quite.'}{!q.options && ` The answer is ${typed(q, solution.answer)}.`}</strong><p className="mt-1">{solution.explanation}</p><div className="mt-3"><Report id={q.id} /></div></div>}
     </article>
   )
@@ -49,7 +50,7 @@ function Review({ paper, onSave }: { paper: Paper; onSave: (id: string) => void 
       <section className="marks"><div><span>{paper.timed ? 'Marks' : 'Right answers'}</span><strong>{paper.marks}<small> / {paper.maxMarks}</small></strong></div><dl>{[['Right', right], ['Wrong', wrong], ['Skipped', rows.length - right - wrong], ['Accuracy', right + wrong ? `${Math.round((right / (right + wrong)) * 100)}%` : '-'], ['Time', clock(seconds)]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>
       {Boolean(paper.xp || paper.newBadges?.length) && <p className="caption"><strong>+{paper.xp} XP.</strong>{paper.newBadges?.map((b) => ` New badge: ${BADGES.find((x) => x.id === b)!.name}.`)}</p>}
       {(subjects.length > 1 || units.length > 1) && <div className="grid items-start gap-6 md:grid-cols-2">
-        {subjects.length > 1 && <Panel title="By subject"><table className="plain"><thead><tr><th>Subject</th><th>Right</th><th>Wrong</th><th>Marks</th><th>Time</th></tr></thead><tbody>{subjects.map((s) => <tr key={s.k}><td>{SUBJECT_NAMES[s.k as 'physics']}</td><td>{s.right}/{s.total}</td><td>{s.wrong}</td><td>{s.right * paper.right + s.wrong * paper.wrong}</td><td>{clock(s.seconds)}</td></tr>)}</tbody></table></Panel>}
+        {subjects.length > 1 && <Panel title="By subject"><div className="scroll-x"><table className="plain"><thead><tr><th>Subject</th><th>Right</th><th>Wrong</th><th>Marks</th><th>Time</th></tr></thead><tbody>{subjects.map((s) => <tr key={s.k}><td>{SUBJECT_NAMES[s.k as 'physics']}</td><td>{s.right}/{s.total}</td><td>{s.wrong}</td><td>{s.right * paper.right + s.wrong * paper.wrong}</td><td>{clock(s.seconds)}</td></tr>)}</tbody></table></div></Panel>}
         <Panel title="Chapters to look at first"><ul className="recent">{units.slice(0, 6).map((u) => <li key={u.k}><Link className="link" to={`/learn/${u.k}`}>{unitById.get(u.k)!.name}</Link><span /><b className="tabular-nums">{u.right}/{u.total}</b></li>)}</ul></Panel>
       </div>}
       <div className="flex flex-wrap items-center gap-2"><h2 className="panel-title mr-3">Solutions</h2><Segments label="Show" value={only} options={[['all', 'All'], ['wrong', `Wrong (${wrong})`], ['skipped', `Skipped (${rows.length - right - wrong})`]]} onChange={setOnly} /></div>
@@ -68,18 +69,22 @@ function Sitting({ paper }: { paper: Paper }) {
   // The page may have the wrong time. Only the difference to the server's clock matters.
   const offset = useMemo(() => Date.parse(paper.now) - Date.now(), [paper.now]), left = paper.endsAt ? (Date.parse(paper.endsAt) - now - offset) / 1000 : null
 
-  const finish = useMutation({ mutationFn: () => api.submitPaper(paper.id), onSuccess: (p) => { client.setQueryData(key, p); window.scrollTo(0, 0); REFRESH.forEach((k) => void client.invalidateQueries({ queryKey: [k] })) }, onError: (e) => toast.error(e.message) })
+  const closed = () => { toast.error('Time was up on the server, so the last change could not count.'); void client.invalidateQueries({ queryKey: key }) }
+  const outbox = useOutbox(paper.id, { closed, refused: (_q, message) => toast.error(`Not saved: ${message}`) })
+  const finish = useMutation({ mutationFn: () => api.submitPaper(paper.id, paper.timed ? outbox.waiting() : {}), onSuccess: (p) => { outbox.clear(); if (document.fullscreenElement) void document.exitFullscreen(); client.setQueryData(key, p); window.scrollTo(0, 0); REFRESH.forEach((k) => void client.invalidateQueries({ queryKey: [k] })) }, onError: (e) => toast.error(e instanceof ApiError && e.status === 0 ? 'No connection. Your answers are kept on this device. Submit again when you are back online.' : e.message, { id: 'submit' }) })
   const { mutate: submit, isPending: submitting } = finish
   useEffect(() => { if (left === null) return; const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t) }, [left === null]) // eslint-disable-line react-hooks/exhaustive-deps
   const over = left !== null && left <= 0
-  useEffect(() => { if (over && !submitting) submit() }, [over]) // eslint-disable-line react-hooks/exhaustive-deps
+  // When the time is up the paper hands itself in. Without a connection it keeps trying.
+  useEffect(() => { if (!over) return; submit(); const t = setInterval(() => submit(), 6000); return () => clearInterval(t) }, [over, submit])
 
   /** Time counts for the question that is on the screen. */
   const seconds = (id: string) => { const add = (Date.now() - since.current) / 1000; since.current = Date.now(); spent.current[id] = (spent.current[id] ?? paper.responses[id]?.seconds ?? 0) + Math.min(add, 900); return spent.current[id] }
   const send = async (id: string, change: Partial<Response>) => {
     const before = client.getQueryData<Paper>(key)!.responses[id], next: Response = { value: before?.value ?? null, marked: before?.marked ?? false, ...change, seconds: seconds(id) }
     patch((p) => ({ ...p, responses: { ...p.responses, [id]: next } }))
-    try { const r = await api.respond(paper.id, id, next); if (r.solution) { patch((p) => ({ ...p, solutions: { ...p.solutions, [id]: r.solution! } })); if (r.xp) toast.success(`+${r.xp} XP`) } } catch (e) { patch((p) => ({ ...p, responses: { ...p.responses, [id]: before! } })); toast.error(`Not saved: ${(e as Error).message}`) }
+    if (paper.timed) return outbox.put(id, next)
+    try { const r = await api.respond(paper.id, id, next); if (r.solution) { patch((p) => ({ ...p, solutions: { ...p.solutions, [id]: r.solution! } })); if (r.xp) toast.success(`+${r.xp} XP`) } } catch (e) { if (e instanceof ApiError && e.status === 409) { void client.invalidateQueries({ queryKey: key }); return } patch((p) => ({ ...p, responses: { ...p.responses, [id]: before! } })); toast.error(`Not saved: ${(e as Error).message}`) }
   }
   const go = (i: number) => { if (paper.timed && response) void send(q.id, {}); else seconds(q.id); setIndex(i); palette.current?.close() }
   const save = async (id: string) => { const on = !paper.saved.includes(id); patch((p) => ({ ...p, saved: on ? [...p.saved, id] : p.saved.filter((x) => x !== id) })); try { await api.bookmark(paper.id, id, on); void client.invalidateQueries({ queryKey: ['revision'] }) } catch (e) { toast.error((e as Error).message) } }
@@ -89,9 +94,9 @@ function Sitting({ paper }: { paper: Paper }) {
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_290px]">
       <div className="grid gap-5">
-        <div className="exam-bar"><h1>{paper.title}</h1>{left !== null && <span role="timer" className={clsx('exam-clock', left < 300 && 'low')}>{clock(left)}</span>}<Button small className="lg:hidden" onClick={() => palette.current?.showModal()}>Questions</Button></div>
+        <div className="exam-bar"><h1>{paper.title}</h1>{left !== null && <span role="timer" className={clsx('exam-clock', left < 300 && 'low')}>{clock(left)}</span>}{paper.timed && <span className={clsx('save-state', outbox.state)} role="status">{outbox.state === 'offline' ? <><CloudOff size={15} aria-hidden />Offline: kept on this device</> : outbox.state === 'saving' ? 'Saving' : <><Check size={15} aria-hidden />Saved</>}</span>}{paper.timed && document.fullscreenEnabled && <button type="button" className="chip max-lg:hidden" aria-label="Full screen" title="Full screen" onClick={() => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())}><Maximize size={16} aria-hidden /></button>}<Button small className="lg:hidden" onClick={() => palette.current?.showModal()}>Questions</Button></div>
         <Meter percent={Math.round((answered / paper.questions.length) * 100)} label="Answered" />
-        <Panel><Question key={q.id} q={q} n={index + 1} response={response} solution={solution} locked={Boolean(solution) || submitting} saved={paper.saved.includes(q.id)} onAnswer={(v) => void send(q.id, { value: v })} onSave={() => void save(q.id)} /></Panel>
+        <Panel><Question key={q.id} whole={paper.kind === 'mock' || paper.kind === 'subject'} q={q} n={index + 1} response={response} solution={solution} locked={Boolean(solution) || submitting} saved={paper.saved.includes(q.id)} onAnswer={(v) => void send(q.id, { value: v })} onSave={() => void save(q.id)} /></Panel>
         <div className="flex flex-wrap items-center gap-3">
           <Button disabled={index === 0} onClick={() => go(index - 1)}>Previous</Button>
           {paper.timed && <><Button onClick={() => void send(q.id, { marked: !response?.marked })}><Flag size={17} fill={response?.marked ? 'currentColor' : 'none'} aria-hidden />{response?.marked ? 'Unmark' : 'Mark for review'}</Button>{response?.value != null && <Button onClick={() => void send(q.id, { value: null })}>Clear answer</Button>}</>}
@@ -107,7 +112,7 @@ function Sitting({ paper }: { paper: Paper }) {
 }
 
 export default function PaperPage() {
-  const id = Number(useParams().id), client = useQueryClient(), paper = useQuery({ queryKey: ['paper', id], queryFn: () => api.paper(id), staleTime: Infinity, refetchOnWindowFocus: false, enabled: Number.isInteger(id) })
+  const id = Number(useParams().id), client = useQueryClient(), paper = useQuery({ queryKey: ['paper', id], queryFn: async () => { const p = await api.paper(id); /* Answers from before a reload that the server does not have yet. */ if (p.submittedAt) dropPending(id); return p.submittedAt || !p.timed ? p : { ...p, responses: { ...p.responses, ...loadPending(id) } } }, staleTime: Infinity, refetchOnWindowFocus: false, enabled: Number.isInteger(id) })
   const save = (p: Paper) => async (q: string) => { const on = !p.saved.includes(q); client.setQueryData<Paper>(['paper', id], { ...p, saved: on ? [...p.saved, q] : p.saved.filter((x) => x !== q) }); await api.bookmark(id, q, on).catch((e: Error) => toast.error(e.message)) }
-  return <QueryState query={paper}>{(p) => (p.submittedAt ? <Review paper={p} onSave={(q) => void save(p)(q)} /> : <Sitting key={p.id} paper={p} />)}</QueryState>
+  return <QueryState query={paper} page="This paper did not open">{(p) => (p.submittedAt ? <Review paper={p} onSave={(q) => void save(p)(q)} /> : <Sitting key={p.id} paper={p} />)}</QueryState>
 }

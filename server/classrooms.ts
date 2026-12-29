@@ -4,7 +4,8 @@
  */
 import { gameById, levelOf } from '../shared/games'
 import { topicById, unitById, unitsFor, type Exam } from '../shared/syllabus'
-import type { Assignment, AssignmentKind, ClassDetail, ClassReport, ClassSummary, MyAssignment } from '../shared/types'
+import { testOf } from '../shared/tests'
+import type { Assignment, AssignmentKind, ClassDetail, ClassInsight, ClassReport, ClassSummary, MyAssignment } from '../shared/types'
 import { friendCode, type UserRow } from './auth'
 import { localDay, previousDay } from './days'
 import type { Db } from './db'
@@ -14,11 +15,13 @@ import { masteryOf } from './rewards'
 
 const MAX_CLASSES = 30
 export const MAX_STUDENTS = 200
+/** Chapters below this mastery are pointed out, once there are at least four results. */
+const WEAK = 70
 interface ClassRow { id: number; teacher_id: number; name: string; exam: Exam; code: string; archived: number; created_at: string }
 interface AssignmentRow { id: number; classroom_id: number; kind: AssignmentKind; target: string; goal: number; note: string; due_at: string | null; created_at: string }
 
-const titleOf = (a: { kind: AssignmentKind; target: string; goal: number }) => (a.kind === 'game' ? `${gameById.get(a.target)?.name ?? 'Game'}: solve ${a.goal} level${a.goal === 1 ? '' : 's'}` : a.kind === 'topic' ? `Study ${topicById.get(a.target)?.topic.name ?? 'a topic'}` : `${unitById.get(a.target)?.name ?? 'Unit'}: ${a.goal} right answers`)
-const linkOf = (a: { kind: AssignmentKind; target: string }) => (a.kind === 'game' ? `/play/${a.target}` : a.kind === 'topic' ? `/topic/${a.target}` : `/learn/${a.target}`)
+const titleOf = (a: { kind: AssignmentKind; target: string; goal: number }) => (a.kind === 'game' ? `${gameById.get(a.target)?.name ?? 'Game'}: solve ${a.goal} level${a.goal === 1 ? '' : 's'}` : a.kind === 'test' ? testOf(a.target)?.name ?? 'Test' : a.kind === 'topic' ? `Study ${topicById.get(a.target)?.topic.name ?? 'a topic'}` : `${unitById.get(a.target)?.name ?? 'Unit'}: ${a.goal} right answers`)
+const linkOf = (a: { kind: AssignmentKind; target: string }) => (a.kind === 'game' ? `/play/${a.target}` : a.kind === 'test' ? `/tests?take=${encodeURIComponent(a.target)}` : a.kind === 'topic' ? `/topic/${a.target}` : `/learn/${a.target}`)
 
 export const createClassrooms = (db: Db, quizzes: QuizService, now: () => Date) => {
   const marks = (n: number) => Array.from({ length: n }, () => '?').join()
@@ -38,9 +41,17 @@ export const createClassrooms = (db: Db, quizzes: QuizService, now: () => Date) 
   }
   const week = () => new Date(now().getTime() - 7 * 86_400_000).toISOString()
 
+  /** Best marks in a test since it was set. */
+  const best = async (a: AssignmentRow, ids: number[]): Promise<Map<number, string>> => {
+    const test = a.kind === 'test' ? testOf(a.target) : null
+    if (!test || !ids.length) return new Map()
+    const rows = await db.all<{ id: number; marks: number; most: number }>(`SELECT user_id AS id, MAX(marks) AS marks, MAX(max_marks) AS most FROM papers WHERE kind = ? AND title = ? AND submitted_at > ? AND user_id IN (${marks(ids.length)}) GROUP BY user_id`, test.request.kind, test.title, a.created_at, ...ids)
+    return new Map(rows.map((r) => [r.id, `${r.marks}/${r.most}`]))
+  }
   /** How far each student has come with one assignment. */
   const done = async (a: AssignmentRow, ids: number[]): Promise<Map<number, number>> => {
     if (!ids.length) return new Map()
+    if (a.kind === 'test') return new Map([...(await best(a, ids)).keys()].map((id) => [id, 1]))
     const list = marks(ids.length)
     const rows = a.kind === 'game' ? await db.all<{ id: number; n: number }>(`SELECT user_id AS id, COUNT(DISTINCT level) AS n FROM plays WHERE game = ? AND solved = 1 AND user_id IN (${list}) GROUP BY user_id`, a.target, ...ids)
       : a.kind === 'topic' ? await db.all<{ id: number; n: number }>(`SELECT user_id AS id, 1 AS n FROM topic_progress WHERE topic = ? AND right_at IS NOT NULL AND user_id IN (${list})`, a.target, ...ids)
@@ -89,7 +100,7 @@ export const createClassrooms = (db: Db, quizzes: QuizService, now: () => Date) 
       const ids = mine ? list.map((m) => m.id) : [user.id], rows = await assignments(id)
       return {
         id, name: c.name, exam: c.exam, teacher: c.teacher, archived: c.archived === 1, teaching: mine, code: mine ? c.code : null, board: await board(id, user.id), matches: await results(id),
-        assignments: await Promise.all(rows.map(async (a) => { const n = await done(a, ids); return { ...show(a), have: mine ? 0 : n.get(user.id) ?? 0, finished: mine ? [...n.values()].filter((x) => x >= a.goal).length : 0, progress: mine ? list.map((m) => ({ id: m.id, name: m.name, have: n.get(m.id) ?? 0 })) : [] } })),
+        assignments: await Promise.all(rows.map(async (a) => { const n = await done(a, ids), m = await best(a, ids); return { ...show(a), have: mine ? 0 : n.get(user.id) ?? 0, marks: mine ? undefined : m.get(user.id), finished: mine ? [...n.values()].filter((x) => x >= a.goal).length : 0, progress: mine ? list.map((s) => ({ id: s.id, name: s.name, have: n.get(s.id) ?? 0, marks: m.get(s.id) })) : [] } })),
       }
     },
     async join(user: UserRow, given: string) {
@@ -110,9 +121,9 @@ export const createClassrooms = (db: Db, quizzes: QuizService, now: () => Date) 
     async mix(user: UserRow, id: number) { await owned(user, id); await db.transaction(async () => { for (const [i, r] of (await board(id, 0)).entries()) await db.run('UPDATE classroom_members SET team = ? WHERE classroom_id = ? AND user_id = ?', (i + 1) % 4 < 2 ? 0 : 1, id, r.id) }) },
 
     async assign(user: UserRow, id: number, a: { kind: AssignmentKind; target: string; goal: number; note: string; dueAt: string | null }) {
-      const c = await owned(user, id), known = a.kind === 'game' ? gameById.has(a.target) : a.kind === 'topic' ? topicById.has(a.target) : unitById.has(a.target)
+      const c = await owned(user, id), known = a.kind === 'game' ? gameById.has(a.target) : a.kind === 'topic' ? topicById.has(a.target) : a.kind === 'test' ? testOf(a.target) !== null : unitById.has(a.target)
       if (!known) throw new HttpError(400, 'Choose something from the syllabus.')
-      const goal = a.kind === 'topic' ? 1 : a.kind === 'game' ? Math.min(a.goal, gameById.get(a.target)!.levels.length) : a.goal
+      const goal = a.kind === 'topic' || a.kind === 'test' ? 1 : a.kind === 'game' ? Math.min(a.goal, gameById.get(a.target)!.levels.length) : a.goal
       const made = await db.insert('INSERT INTO assignments (classroom_id, kind, target, goal, note, due_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', id, a.kind, a.target, goal, a.note, a.dueAt, now().toISOString())
       await tell(id, `New work in ${c.name}`, `${titleOf({ ...a, goal })}.`, `/classrooms/${id}`)
       return made
@@ -123,6 +134,30 @@ export const createClassrooms = (db: Db, quizzes: QuizService, now: () => Date) 
       const rows = await db.all<AssignmentRow & { classroom: string }>('SELECT a.*, c.name AS classroom FROM assignments a JOIN classroom_members m ON m.classroom_id = a.classroom_id JOIN classrooms c ON c.id = a.classroom_id WHERE m.user_id = ? AND c.archived = 0 ORDER BY a.id DESC LIMIT 40', user.id)
       const all = await Promise.all(rows.map(async (a) => ({ ...show(a), classroom: a.classroom, classId: a.classroom_id, have: (await done(a, [user.id])).get(user.id) ?? 0 })))
       return all.filter((a) => a.have < a.goal).sort((a, b) => (a.dueAt ?? '9').localeCompare(b.dueAt ?? '9'))
+    },
+
+    /** The class as a whole: which chapters are weak, and who may need a word. The last 90 days count. */
+    async insight(user: UserRow, id: number): Promise<ClassInsight> {
+      const c = await owned(user, id), list = await members(id), ids = list.map((m) => m.id), at = now(), days: string[] = [localDay(at, 'Asia/Kolkata')]
+      while (days.length < 14) days.unshift(previousDay(days[0]))
+      if (!ids.length) return { days: days.map((day) => ({ day, students: 0 })), units: [], students: [] }
+      const evidence = await db.all<{ id: number; unit: string; score: number; weight: number; day: string; at: string }>(`SELECT user_id AS id, unit, score, weight, day, at FROM evidence WHERE at > ? AND user_id IN (${marks(ids.length)}) ORDER BY evidence.id`, new Date(at.getTime() - 90 * 86_400_000).toISOString(), ...ids)
+      const last = new Map((await db.all<{ id: number; at: string }>(`SELECT user_id AS id, MAX(at) AS at FROM evidence WHERE user_id IN (${marks(ids.length)}) GROUP BY user_id`, ...ids)).map((r) => [r.id, r.at])), xp = await xpSince(ids, week())
+      const by = new Map<string, typeof evidence>(), inExam = new Set(unitsFor(c.exam).map((u) => u.id)), seen = new Map(days.map((d) => [d, new Set<number>()]))
+      for (const e of evidence) { seen.get(e.day)?.add(e.id); if (inExam.has(e.unit)) { const k = `${e.id}|${e.unit}`; const rows = by.get(k); if (rows) rows.push(e); else by.set(k, [e]) } }
+      const cells = [...by].map(([k, rows]) => ({ id: Number(k.split('|')[0]), unit: k.split('|')[1], mastery: masteryOf(rows) ?? 0, answers: rows.length }))
+      const mean = (n: number[]) => (n.length ? Math.round(n.reduce((s, x) => s + x, 0) / n.length) : null)
+      const work = await Promise.all((await assignments(id)).map(async (a) => ({ a, have: await done(a, ids) })))
+      return {
+        days: days.map((day) => ({ day, students: seen.get(day)!.size })),
+        units: [...new Set(cells.map((x) => x.unit))].map((unit) => { const of = cells.filter((x) => x.unit === unit); return { id: unit, mastery: mean(of.map((x) => x.mastery))!, students: of.length, answers: of.reduce((s, x) => s + x.answers, 0) } }).filter((u) => u.answers >= 4 && u.mastery < WEAK).map(({ id, mastery, students }) => ({ id, mastery, students })).sort((a, b) => a.mastery - b.mastery),
+        students: list.map((m) => {
+          const mine = cells.filter((x) => x.id === m.id), sure = mine.filter((x) => x.answers >= 4), mastery = mean(sure.map((x) => x.mastery)), seenAt = last.get(m.id) ?? null, since = Date.parse(seenAt ?? m.joinedAt)
+          const finished = work.filter((w) => (w.have.get(m.id) ?? 0) >= w.a.goal).length, overdue = work.filter((w) => w.a.due_at && Date.parse(w.a.due_at) < at.getTime() && (w.have.get(m.id) ?? 0) < w.a.goal).length
+          const flags: ClassInsight['students'][number]['flags'] = [...(at.getTime() - since > 7 * 86_400_000 ? ['quiet' as const] : []), ...(overdue ? ['overdue' as const] : []), ...(mastery !== null && mastery < 40 ? ['low' as const] : [])]
+          return { id: m.id, name: m.name, mastery, weakest: sure.filter((x) => x.mastery < WEAK).sort((a, b) => a.mastery - b.mastery)[0]?.unit ?? null, lastSeen: seenAt, xpWeek: xp.get(m.id) ?? 0, done: finished, set: work.length, overdue, flags }
+        }),
+      }
     },
 
     /** Everything a teacher may see about one student of the class. */

@@ -284,4 +284,26 @@ CREATE TABLE password_resets (
 );
 CREATE INDEX resets_by_user ON password_resets(user_id)
 `,
+  // 5: what a student opened last, and the doubts they asked. It only adds, so the version before it still runs on this schema.
+  `
+CREATE TABLE topic_visits (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  topic TEXT NOT NULL,
+  at TEXT NOT NULL,
+  PRIMARY KEY (user_id, topic)
+);
+CREATE INDEX topic_visits_by_time ON topic_visits(user_id, at);
+CREATE TABLE doubts (
+  id INTEGER PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  place TEXT NOT NULL,      -- the topic or unit it was asked on, or empty
+  question TEXT NOT NULL,
+  help TEXT NOT NULL,
+  answer TEXT,              -- null when the AI did not answer
+  sources TEXT NOT NULL,
+  at TEXT NOT NULL
+);
+CREATE INDEX doubts_by_user ON doubts(user_id, place, id);
+CREATE INDEX evidence_by_day ON evidence(day)
+`,
 ]

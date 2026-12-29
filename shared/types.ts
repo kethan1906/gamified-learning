@@ -60,6 +60,13 @@ export interface Dashboard {
   recentPapers: PaperSummary[]
   revisionDue: number
   daily: Mission[]; weekly: Mission[]
+  /** Topics opened last, newest first. */
+  recentTopics: { topic: string; done: boolean; at: string }[]
+  saved: number
+  /** Answers of the last seven days and of the seven before. */
+  week: { answers: number; right: number; levels: number }; lastWeek: { answers: number; right: number; levels: number }
+  /** What a new student has tried. */
+  tried: { topic: boolean; game: boolean; practice: boolean; test: boolean }
 }
 export interface UnitDetail { id: string; notes: string[]; formulas: string[]; video: string | null; questions: number; pyqs: number; chapter: string | null; progress: UnitProgress }
 export interface PlayState { id: number; tries: number; hints: number; score: number; solved: boolean }
@@ -89,13 +96,15 @@ export interface Cup {
   table: { rank: number; name: string; avatar: string; score: number; isYou: boolean }[]
 }
 export interface Doubt { answer: string | null; sources: { unit: string; name: string; text: string }[]; ai: boolean }
+export type Help = 'answer' | 'hint' | 'steps' | 'simple'
+export interface AskedDoubt extends Doubt { id: number; place: string; question: string; help: Help; at: string }
 
 /* ---------- classrooms ---------- */
-export type AssignmentKind = 'game' | 'topic' | 'practice'
+export type AssignmentKind = 'game' | 'topic' | 'practice' | 'test'
 export interface ClassSummary { id: number; name: string; exam: Exam; teacher: string; students: number; assignments: number; archived: boolean }
 export interface Assignment { id: number; kind: AssignmentKind; target: string; goal: number; note: string; dueAt: string | null; createdAt: string; title: string; to: string }
 /** `have` is the student's own progress. Teachers get `finished` and one row for each student instead. */
-export interface ClassAssignment extends Assignment { have: number; finished: number; progress: { id: number; name: string; have: number }[] }
+export interface ClassAssignment extends Assignment { have: number; finished: number; progress: { id: number; name: string; have: number; /** Best marks, for a test. */ marks?: string }[]; /** The student's own best marks. */ marks?: string }
 export interface MyAssignment extends Assignment { classroom: string; classId: number; have: number }
 export interface ClassDetail {
   id: number; name: string; exam: Exam; teacher: string; archived: boolean; teaching: boolean; code: string | null
@@ -117,6 +126,24 @@ export interface AdminActivity {
   log: { id: number; admin: string; action: string; about: string; at: string }[]
   classrooms: { id: number; name: string; teacher: string; students: number; assignments: number; matches: number; archived: boolean }[]
   online: number; rooms: number
+}
+
+/** A class as a whole, for its teacher. */
+export interface ClassInsight {
+  days: { day: string; students: number }[]
+  units: { id: string; mastery: number; students: number }[]
+  students: { id: number; name: string; mastery: number | null; weakest: string | null; lastSeen: string | null; xpWeek: number; done: number; set: number; overdue: number; flags: ('quiet' | 'overdue' | 'low')[] }[]
+}
+/** Numbers for the people who run the site. No student is named in them. */
+export interface AdminInsight {
+  roles: { student: number; teacher: number; admin: number }; suspended: number; active7: number; active30: number
+  joined: { day: string; count: number }[]
+  teachers: { withClass: number; classrooms: number; assignments: number; matches: number }
+  units: { unit: string; answers: number; right: number }[]
+  papers: { kind: PaperKind; started: number; finished: number; percent: number | null }[]
+  games: { game: string; plays: number; players: number; solved: number }[]
+  doubts: { asked: number; answered: number }
+  health: { database: string; databaseMs: number; schema: number; upSince: string; memoryMb: number; version: string; errors: number; lastError: string | null; ai: boolean; mail: boolean; google: boolean }
 }
 
 /* ---------- content management ---------- */

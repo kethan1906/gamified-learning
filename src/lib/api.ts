@@ -2,7 +2,7 @@
 import type { Verdict } from '../../shared/games/types'
 import type { Exam, SubjectId } from '../../shared/syllabus'
 import type {
-  AdminActivity, AdminOverview, AdminUser, AnswerResult, AssignmentKind, ClassDetail, ClassReport, ClassSummary, MyAssignment, PlayRecord, TopicCheck, TopicDetail, Attempt, ChapterDetail, Cup, CustomQuestion, Dashboard, Doubt, Friends, GameId, GameStats, Leaderboard, Learning, MatchSummary, Me, MoveResult, Notification, Paper, PaperSummary,
+  AdminActivity, AdminInsight, AdminOverview, AskedDoubt, ClassInsight, AdminUser, AnswerResult, AssignmentKind, ClassDetail, ClassReport, ClassSummary, MyAssignment, PlayRecord, TopicCheck, TopicDetail, Attempt, ChapterDetail, Cup, CustomQuestion, Dashboard, Friends, GameId, GameStats, Leaderboard, Learning, MatchSummary, Me, MoveResult, Notification, Paper, PaperSummary,
   PlayState, Progress, QuizResult, Response as Given, RevisionState, Role, SignInOptions, Solution, SubjectSummary, UnitDetail,
 } from '../../shared/types'
 
@@ -75,10 +75,12 @@ export const api = {
   createPaper: (body: PaperRequest) => request<Paper>('POST', '/papers', body),
   paper: (id: number) => request<Paper>('GET', `/papers/${id}`),
   respond: (id: number, questionId: string, r: Given) => request<{ solution: Solution | null; xp: number }>('PUT', `/papers/${id}/responses`, { questionId, ...r }),
-  submitPaper: (id: number) => request<Paper>('POST', `/papers/${id}/submit`),
+  submitPaper: (id: number, late: Record<string, Given> = {}) => request<Paper>('POST', `/papers/${id}/submit`, { late }),
   bookmark: (id: number, questionId: string, on: boolean) => request('POST', `/papers/${id}/bookmarks`, { questionId, on }),
   revision: () => request<RevisionState>('GET', '/revision'),
-  ask: (question: string, about: { unit?: string; topic?: string; help?: string }) => request<Doubt>('POST', '/doubts', { question, ...about }),
+  ask: (question: string, about: { unit?: string; topic?: string; help?: string }) => request<AskedDoubt>('POST', '/doubts', { question, ...about }),
+  doubts: (place?: string) => request<AskedDoubt[]>('GET', `/doubts${place === undefined ? '' : `?place=${encodeURIComponent(place)}`}`),
+  forgetDoubts: (place?: string) => request('DELETE', `/doubts${place === undefined ? '' : `?place=${encodeURIComponent(place)}`}`),
   report: (ref: string, message: string) => request('POST', '/reports', { ref, message }),
 
   friends: () => request<Friends>('GET', '/friends'),
@@ -95,6 +97,7 @@ export const api = {
   mixTeams: (id: number) => request('POST', `/classrooms/${id}/mix`),
   setTeam: (id: number, student: number, team: 0 | 1 | null) => request('PUT', `/classrooms/${id}/students/${student}`, { team }),
   removeStudent: (id: number, student: number) => request('DELETE', `/classrooms/${id}/students/${student}`),
+  classInsight: (id: number) => request<ClassInsight>('GET', `/classrooms/${id}/insight`),
   studentReport: (id: number, student: number) => request<ClassReport>('GET', `/classrooms/${id}/students/${student}`),
   assign: (id: number, body: { kind: AssignmentKind; target: string; goal: number; note: string; dueAt: string | null }) => request<{ id: number }>('POST', `/classrooms/${id}/assignments`, body),
   unassign: (id: number, assignment: number) => request('DELETE', `/classrooms/${id}/assignments/${assignment}`),
@@ -109,6 +112,7 @@ export const api = {
   changeUser: (id: number, body: { role?: Role; disabled?: boolean }) => request('PATCH', `/admin/users/${id}`, body),
   resetPassword: (id: number) => request<{ password: string }>('POST', `/admin/users/${id}/password`),
   signOutUser: (id: number) => request('POST', `/admin/users/${id}/sign-out`),
+  adminInsight: () => request<AdminInsight>('GET', '/admin/insight'),
   adminActivity: () => request<AdminActivity>('GET', '/admin/activity'),
   adminTopic: (id: string) => request<{ goals: string[]; text: string[] }>('GET', `/admin/topics/${id}`),
   saveTopic: (id: string, body: { goals: string[]; text: string[] }) => request('PUT', `/admin/topics/${id}`, body),
