@@ -3,7 +3,7 @@ import type { Verdict } from '../../shared/games/types'
 import type { Exam, SubjectId } from '../../shared/syllabus'
 import type {
   AdminActivity, AdminOverview, AdminUser, AnswerResult, AssignmentKind, ClassDetail, ClassReport, ClassSummary, MyAssignment, PlayRecord, TopicCheck, TopicDetail, Attempt, ChapterDetail, Cup, CustomQuestion, Dashboard, Doubt, Friends, GameId, GameStats, Leaderboard, Learning, MatchSummary, Me, MoveResult, Notification, Paper, PaperSummary,
-  PlayState, Progress, QuizResult, Response as Given, RevisionState, Role, Solution, SubjectSummary, UnitDetail,
+  PlayState, Progress, QuizResult, Response as Given, RevisionState, Role, SignInOptions, Solution, SubjectSummary, UnitDetail,
 } from '../../shared/types'
 
 export class ApiError extends Error {
@@ -40,6 +40,9 @@ export const api = {
   session: () => request<Me | null>('GET', '/session'),
   register: (body: { name: string; email: string; password: string; role?: Role; exam?: Exam }) => request<Me>('POST', '/auth/register', body),
   login: (body: { email: string; password: string }) => request<Me>('POST', '/auth/login', body),
+  signInOptions: () => request<SignInOptions>('GET', '/auth/options'),
+  forgotPassword: (body: { email: string }) => request<{ sent: true }>('POST', '/auth/forgot', body),
+  choosePassword: (body: { token: string; password: string }) => request('POST', '/auth/reset', body),
   logout: () => request('POST', '/auth/logout'),
   updateMe: (body: { name?: string; onLeaderboard?: boolean; exam?: Exam; dailyGoal?: number; classLevel?: 11 | 12 | null }) => request<Me>('PATCH', '/me', body),
   changePassword: (body: { current: string; next: string }) => request('PUT', '/me/password', body),

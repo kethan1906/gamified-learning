@@ -1,0 +1,109 @@
+/** Forgotten passwords and signing in with Google, with a stand-in for the mail script and for Google. */
+import request from 'supertest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { createApp } from '../server/app'
+import { Db } from '../server/db'
+import { freshDatabase } from './database'
+
+const SITE = 'https://jeeverse.test', mails: { to: string; text: string; secret: string }[] = [], GOOGLE = { id: 'client-1', secret: 'shh' }
+let db: Db, time: number, person: Record<string, unknown>, mailWorks: boolean, asked: URLSearchParams
+const fetcher = (async (url: string, init: RequestInit) => {
+  if (url === 'https://mail.test/exec') { if (!mailWorks) return new Response('<html>Error</html>'); mails.push(JSON.parse(String(init.body))); return Response.json({ ok: true }) }
+  asked = new URLSearchParams(String(init.body))
+  return Response.json({ id_token: `x.${Buffer.from(JSON.stringify(person)).toString('base64url')}.y` })
+}) as unknown as typeof fetch
+const make = (extra = {}) => createApp(db, { rateLimits: false, site: SITE, fetcher, now: () => new Date(time), mail: { url: 'https://mail.test/exec', secret: 's'.repeat(24) }, google: GOOGLE, ...extra })
+const asha = { name: 'Asha', email: 'asha@example.com', password: 'first-password' }
+const token = () => mails.at(-1)!.text.match(/#(\S+)/)![1]
+
+beforeEach(async () => { db = await Db.open(await freshDatabase()); mails.length = 0; time = Date.now(); mailWorks = true })
+afterEach(() => db.close())
+
+describe('forgotten password', () => {
+  const forgot = async (app: ReturnType<typeof make>, email = asha.email) => { const r = await request(app).post('/api/auth/forgot').send({ email }); await new Promise((f) => setTimeout(f, 60)); return r }
+  test('a link from the email changes the password once and signs out every device', async () => {
+    const app = make(), old = request.agent(app); await old.post('/api/auth/register').send(asha).expect(201)
+    expect((await forgot(app, ' ASHA@example.com ')).body).toEqual({ sent: true })
+    expect(mails).toHaveLength(1); expect(mails[0].to).toBe(asha.email); expect(mails[0].text).toContain(`${SITE}/reset-password#`)
+    expect((await db.get<{ token_hash: string }>('SELECT token_hash FROM password_resets'))!.token_hash).not.toBe(token())
+    await request(app).post('/api/auth/reset').send({ token: token(), password: 'short' }).expect(400)
+    await request(app).post('/api/auth/reset').send({ token: token(), password: 'second-password' }).expect(204)
+    expect((await old.get('/api/session')).body).toBeNull()
+    await request(app).post('/api/auth/login').send(asha).expect(401)
+    await request(app).post('/api/auth/login').send({ ...asha, password: 'second-password' }).expect(200)
+    await request(app).post('/api/auth/reset').send({ token: token(), password: 'third-password' }).expect(400)
+  })
+  test('links expire, a new one replaces the old one, and made-up ones fail', async () => {
+    const app = make(); await request(app).post('/api/auth/register').send(asha)
+    await forgot(app); const first = token(); time += 61_000; await forgot(app); const second = token(); expect(second).not.toBe(first)
+    await request(app).post('/api/auth/reset').send({ token: first, password: 'other-password' }).expect(400)
+    time += 31 * 60_000; await request(app).post('/api/auth/reset').send({ token: second, password: 'other-password' }).expect(400)
+    await request(app).post('/api/auth/reset').send({ token: 'x'.repeat(43), password: 'other-password' }).expect(400)
+  })
+  test('does not tell who has an account, and does not flood a mailbox', async () => {
+    const app = make(); await request(app).post('/api/auth/register').send(asha)
+    expect((await forgot(app, 'nobody@example.com')).body).toEqual({ sent: true }); expect(mails).toHaveLength(0)
+    await forgot(app); await forgot(app); expect(mails).toHaveLength(1)
+    for (let i = 0; i < 8; i++) { time += 120_000; await forgot(app) }
+    expect(mails).toHaveLength(5)
+    await db.run('UPDATE users SET disabled = 1'); time += 90_000_000; await forgot(app); expect(mails).toHaveLength(5)
+  })
+  test('the address in the link never comes from the request', async () => {
+    const app = make(); await request(app).post('/api/auth/register').send(asha)
+    await request(app).post('/api/auth/forgot').set('Host', 'evil.test').set('X-Forwarded-Host', 'evil.test').send({ email: asha.email }); await new Promise((f) => setTimeout(f, 60))
+    expect(mails[0].text).not.toContain('evil')
+  })
+  test('says so when emails are not set up, and logs a mail that failed', async () => {
+    await request(make({ mail: undefined })).post('/api/auth/forgot').send({ email: asha.email }).expect(503)
+    expect((await request(make({ mail: undefined, google: undefined })).get('/api/auth/options')).body).toEqual({ email: false, google: false })
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {}), app = make(); mailWorks = false
+    await request(app).post('/api/auth/register').send(asha); expect((await forgot(app)).status).toBe(200)
+    expect(log).toHaveBeenCalled(); expect(JSON.stringify(log.mock.calls)).not.toContain(asha.email); log.mockRestore()
+  })
+})
+
+describe('Google', () => {
+  const claims = (nonce: string, more = {}) => ({ iss: 'https://accounts.google.com', aud: GOOGLE.id, sub: 'g-1', exp: Date.now() / 1000 + 600, nonce, email: 'Asha@example.com', email_verified: true, name: 'Asha Rao', ...more })
+  /** Goes to Google and back, the way a browser does. */
+  const visit = async (agent: ReturnType<typeof request.agent>, more = {}, path = '/api/auth/google') => {
+    const out = await agent.get(path).expect(302), q = new URL(out.headers.location).searchParams
+    expect(q.get('redirect_uri')).toBe(`${SITE}/api/auth/google/callback`); person = claims(q.get('nonce')!, more)
+    return (await agent.get(`/api/auth/google/callback?code=abc&state=${q.get('state')}`).expect(302)).headers.location
+  }
+  test('makes an account the first time and finds it the second time', async () => {
+    const app = make(), a = request.agent(app); expect(await visit(a)).toBe('/home')
+    expect((await a.get('/api/session')).body.user).toMatchObject({ name: 'Asha Rao', email: asha.email, role: 'student', hasPassword: false, google: true })
+    expect(asked.get('client_secret')).toBe('shh'); expect(asked.get('code_verifier')).toBeTruthy()
+    const b = request.agent(app); expect(await visit(b, { email: 'changed@example.com' })).toBe('/home')
+    expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM users'))!.n).toBe(1)
+    await request(app).post('/api/auth/login').send({ email: asha.email, password: '' }).expect(401)
+    await request(app).post('/api/auth/login').send({ email: asha.email, password: 'anything' }).expect(401)
+  })
+  test('does not join an account whose address was never proven', async () => {
+    const app = make(); await request(app).post('/api/auth/register').send(asha)
+    expect(await visit(request.agent(app))).toBe('/login?google=exists')
+    // The owner of the mailbox proves it with a link. From then on Google may join.
+    await request(app).post('/api/auth/forgot').send({ email: asha.email }); await new Promise((f) => setTimeout(f, 60))
+    await request(app).post('/api/auth/reset').send({ token: token(), password: 'second-password' }).expect(204)
+    const a = request.agent(app); expect(await visit(a)).toBe('/home'); expect((await a.get('/api/session')).body.user).toMatchObject({ hasPassword: true, google: true })
+  })
+  test('can be connected in the settings, to one account only', async () => {
+    const app = make(), a = request.agent(app), b = request.agent(app); await a.post('/api/auth/register').send(asha); await b.post('/api/auth/register').send({ ...asha, email: 'ben@example.com' })
+    expect(await visit(a, {}, '/api/auth/google?connect=1')).toBe('/settings?google=connected')
+    expect(await visit(b, {}, '/api/auth/google?connect=1')).toBe('/settings?google=taken')
+    expect(await visit(request.agent(app))).toBe('/home')
+  })
+  test('refuses answers that do not belong to this sign-in', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {}), app = make()
+    for (const bad of [{ aud: 'someone-else' }, { nonce: 'other' }, { exp: 1 }, { iss: 'https://evil.test' }, { email_verified: false }]) expect(await visit(request.agent(app), bad)).toBe('/login?google=failed')
+    // The link of an attacker, opened in the browser of a victim: the state is real, but this browser never asked.
+    const q = new URL((await request.agent(app).get('/api/auth/google')).headers.location).searchParams; person = claims(q.get('nonce')!)
+    expect((await request(app).get(`/api/auth/google/callback?code=abc&state=${q.get('state')}`)).headers.location).toBe('/login?google=again')
+    expect((await request(app).get('/api/auth/google/callback?error=access_denied')).headers.location).toBe('/login')
+    expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM users'))!.n).toBe(0); log.mockRestore()
+  })
+  test('a suspended account stays outside', async () => {
+    const app = make(); await visit(request.agent(app)); await db.run('UPDATE users SET disabled = 1'); const a = request.agent(app)
+    expect(await visit(a)).toBe('/login?google=suspended'); expect((await a.get('/api/session')).body).toBeNull()
+  })
+})

@@ -13,6 +13,8 @@ import SubjectPage from './pages/SubjectPage'
 // Loaded when first opened, so the first page stays small.
 const LoginPage = lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.LoginPage })))
 const RegisterPage = lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.RegisterPage })))
+const ForgotPage = lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.ForgotPage })))
+const ResetPage = lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.ResetPage })))
 const ChapterPage = lazy(() => import('./pages/ChapterPage'))
 const GamesPage = lazy(() => import('./pages/GamesPage'))
 const BreakPage = lazy(() => import('./pages/BreakPage'))
@@ -75,6 +77,8 @@ export default function App() {
       <Route path="/missions" element={<Navigate to="/games" replace />} />
       <Route path="/play/:id" element={<Full><PlayPage /></Full>} />
       <Route path="/quizzes" element={<LandingPage />} />
+      <Route path="/forgot-password" element={<Suspense fallback={<Loading />}><ForgotPage /></Suspense>} />
+      <Route path="/reset-password" element={<Suspense fallback={<Loading />}><ResetPage /></Suspense>} />
       <Route element={<GuestOnly />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />

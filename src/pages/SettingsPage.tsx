@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import * as Switch from '@radix-ui/react-switch'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
+import { Link, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { DAILY_GOALS } from '../../shared/progression'
 import { Button, Confirm, ExamSwitch, PageHeader, Panel, Segments } from '../components/ui'
@@ -13,7 +14,9 @@ import { clearSave } from '../jeeverse/core/save'
 import { api } from '../lib/api'
 import { useTheme } from '../lib/theme'
 import { nameSchema, passwordSchema } from '../lib/schemas'
+import { GoogleButton, useSignInOptions } from './AuthPages'
 
+const NOTES: Record<string, [ok: boolean, text: string]> = { connected: [true, 'Google is connected'], taken: [false, 'That Google account belongs to another JEEVERSE account.'] }
 const showError = (error: Error) => toast.error(error.message)
 
 function SwitchRow({ id, label, hint, checked, disabled, onChange }: { id: string; label: string; hint: string; checked: boolean; disabled?: boolean; onChange: (value: boolean) => void }) {
@@ -34,6 +37,8 @@ function InstallPanel() {
 export default function SettingsPage() {
   const { user } = useMe()
   const client = useQueryClient(), { mode, setMode } = useTheme()
+  const options = useSignInOptions(), [params, setParams] = useSearchParams(), google = NOTES[params.get('google') ?? '']
+  useEffect(() => { if (google) { toast[google[0] ? 'success' : 'error'](google[1], { id: 'google' }); setParams({}, { replace: true }) } }, [google, setParams])
   const [confirming, setConfirming] = useState(false)
 
   const update = useMutation({
@@ -66,13 +71,14 @@ export default function SettingsPage() {
         </div>
         <div className="grid gap-6">
         <Panel title="Password">
-          <form noValidate className="grid gap-4" onSubmit={passwordForm.handleSubmit(({ current, next }) => changePassword.mutate({ current, next }))}>
+          {user.hasPassword ? <form noValidate className="grid gap-4" onSubmit={passwordForm.handleSubmit(({ current, next }) => changePassword.mutate({ current, next }))}>
             <TextField label="Current password" type="password" autoComplete="current-password" field={passwordForm.register('current')} error={passwordForm.formState.errors.current?.message} />
             <TextField label="New password" type="password" autoComplete="new-password" hint="At least 8 characters" field={passwordForm.register('next')} error={passwordForm.formState.errors.next?.message} />
             <TextField label="Repeat new password" type="password" autoComplete="new-password" field={passwordForm.register('confirm')} error={passwordForm.formState.errors.confirm?.message} />
             <Button type="submit" className="justify-self-start" busy={changePassword.isPending}>Change password</Button>
-          </form>
+          </form> : <p>This account signs in with Google and has no password. <Link className="link" to="/forgot-password">Get a link by email</Link> if you want one too.</p>}
         </Panel>
+        {options?.google && <Panel title="Google">{user.google ? <p>Connected. You can sign in with “Continue with Google”.</p> : <><p className="soft mb-4">Connect your Google account and sign in without a password.</p><GoogleButton to="/api/auth/google?connect=1">Connect Google</GoogleButton></>}</Panel>}
         <InstallPanel />
         <Panel title="Start over">
           <p className="mb-4">Clears your XP, coins, badges, streak, mastery, tests, revision list, notifications, and every game score and medal. Your account, friends, match history and break game records stay.</p>

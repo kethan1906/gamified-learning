@@ -29,6 +29,7 @@ It started as a hackathon prototype with a frontend only. The server, the databa
 | Practice and tests | Practice per unit, unit and subject tests, full mocks in the pattern of JEE Main (75 questions) and NEET (180), with negative marking and a clock on the server |
 | Question bank | 96 written questions, about 80 rules that compute new numbers each time, and fact tables |
 | Revision | Missed questions come back after 1, 3, 7, 16 and 35 days. Questions can be bookmarked |
+| Accounts | Email and password with a reset link by email, or Google |
 | Progress | XP, levels, coins, badges, day streaks, mastery per unit, game history |
 | Leaderboard | All time or the last 7 days, everyone or friends. Students can hide themselves |
 | Weekly cup | One game a week, five rounds that are the same for everybody, three tries each |
@@ -227,6 +228,9 @@ Every setting is optional in development. Copy `.env.example` to `.env` to chang
 | `AI_API_KEY` | optional | Turns on AI answers to doubts |
 | `AI_BASE_URL` | optional | Default `https://api.groq.com/openai/v1` |
 | `AI_MODEL` | optional | Default `openai/gpt-oss-120b` |
+| `MAIL_SCRIPT_URL`, `MAIL_SCRIPT_SECRET` | optional | Turns on "Forgot password" emails, see [below](#forgot-password-and-google) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional | Turns on "Continue with Google" |
+| `SITE_URL` | not needed | Address of the site for links in emails. Render sets its own |
 | `PORT` | set by Render | Default `3001` |
 | `DATABASE_PATH` | not used | SQLite file, default `data/jeeverse.db` |
 
@@ -236,7 +240,7 @@ The tables are created and updated by numbered migrations in `server/migrations.
 
 | Tables | Hold |
 | --- | --- |
-| `users`, `sessions` | Accounts, password hashes, hashes of session tokens |
+| `users`, `sessions`, `password_resets` | Accounts, password hashes, hashes of session tokens and of reset links |
 | `plays`, `cup_entries`, `evidence` | Topic games, the weekly cup, and what each unit's mastery is based on |
 | `attempts`, `answers`, `mastered`, `papers`, `saved_questions` | Quizzes, tests, revision and bookmarks |
 | `xp_events`, `badges`, `coin_spends`, `notifications` | Rewards. Totals are added up from these, not stored twice |
@@ -246,6 +250,14 @@ The tables are created and updated by numbered migrations in `server/migrations.
 | `topic_progress`, `topic_edits`, `lesson_edits`, `custom_questions`, `game_settings`, `reports`, `audit_log` | Finished topics and what admins changed |
 
 **Backups.** On Neon a branch is a full copy of the database at that moment. Make one before every risky change: Neon console, Branches, New branch, from `production`. To go back, restore `production` from that branch in the console.
+
+## Forgot password and Google
+
+Both are off until their settings exist, and the site says so.
+
+**Emails from your Gmail.** Render's free plan blocks the mail ports, so a small script in your own Google account sends the emails over HTTPS. Follow the four steps at the top of [`docs/gmail-sender.gs`](docs/gmail-sender.gs). A personal account may write to 100 addresses a day. Links work once, for 30 minutes, and signing in elsewhere ends when a password is changed.
+
+**Continue with Google.** In the [Google Cloud console](https://console.cloud.google.com/) make an OAuth client of type *Web application* with the redirect address `https://<your site>/api/auth/google/callback`, publish the consent screen, and set the two values on Render. Only name and email are asked for. A Google sign-in joins an existing account by itself only when that address was proven before; otherwise the student signs in once and connects Google in Settings.
 
 ## Deployment
 
@@ -345,7 +357,7 @@ Set `TEST_DATABASE_URL` to an empty PostgreSQL database to run the same tests th
 - 26 Biology topics have no game yet. The site says so on each of them.
 - No teacher has reviewed the games, questions and topic texts.
 - No previous-year questions and no videos are included. The admin tools for them are ready.
-- There is no email service: addresses are not verified, and a forgotten password needs an admin.
+- Addresses are not verified at sign-up. A reset link or Google proves them later. Without the mail settings, a forgotten password needs an admin.
 - Anybody can choose "teacher" when signing up. A teacher sees only students who joined with the classroom code.
 - A guest's topic game scores stay on the device and do not move to a new account. Scores of the four original games do.
 - Rooms live in the memory of the one server, so a restart or the sleep of the free plan ends running matches.

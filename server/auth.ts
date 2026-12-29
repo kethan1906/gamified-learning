@@ -19,17 +19,18 @@ export const hashPassword = async (password: string) => {
 }
 
 export const verifyPassword = async (password: string, stored: string) => {
-  const [salt, hash] = stored.split(':').map((part) => Buffer.from(part, 'hex'))
-  return timingSafeEqual(hash, await scryptAsync(password, salt, 64))
+  // An account made with Google has no password. It takes as long to say no as for a wrong one.
+  const [salt, hash] = (stored || DUMMY_HASH).split(':').map((part) => Buffer.from(part, 'hex'))
+  return timingSafeEqual(hash, await scryptAsync(password, salt, 64)) && stored !== ''
 }
 
 /** Checked when an email is unknown, so that the response takes as long as for a wrong password. */
 const DUMMY_HASH = `${'00'.repeat(16)}:${'00'.repeat(64)}`
 
-export interface UserRow { id: number; name: string; email: string; password_hash: string; on_leaderboard: number; created_at: string; role: Role; exam: Exam; daily_goal: number; avatar: string; rating: number; friend_code: string | null; disabled: number; class_level: 11 | 12 | null }
+export interface UserRow { id: number; name: string; email: string; password_hash: string; on_leaderboard: number; created_at: string; role: Role; exam: Exam; daily_goal: number; avatar: string; rating: number; friend_code: string | null; disabled: number; class_level: 11 | 12 | null; google_sub: string | null; email_verified: number }
 export const toUser = (row: UserRow): User => ({
   id: row.id, name: row.name, email: row.email, onLeaderboard: row.on_leaderboard === 1, createdAt: row.created_at,
-  role: row.role, exam: row.exam, dailyGoal: row.daily_goal, avatar: row.avatar, rating: row.rating, classLevel: row.class_level,
+  role: row.role, exam: row.exam, dailyGoal: row.daily_goal, avatar: row.avatar, rating: row.rating, classLevel: row.class_level, hasPassword: row.password_hash !== '', google: row.google_sub !== null,
 })
 
 /** Short, easy to read aloud: no 0, O, 1, I or L. */
@@ -63,8 +64,8 @@ export const createAuth = (db: Db, secureCookie: boolean) => {
     startSession,
     findUser,
 
-    async register(name: string, email: string, password: string, role: Role = 'student', exam: Exam = 'jee') {
-      const passwordHash = await hashPassword(password)
+    async register(name: string, email: string, password: string | null, role: Role = 'student', exam: Exam = 'jee') {
+      const passwordHash = password === null ? '' : await hashPassword(password)
       if (await db.get('SELECT 1 AS n FROM users WHERE email = ?', email)) throw new HttpError(409, 'That email already has an account.')
       try {
         return await db.insert('INSERT INTO users (name, email, password_hash, role, exam, friend_code, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', name, email, passwordHash, role, exam, friendCode(), new Date().toISOString())
@@ -87,13 +88,22 @@ export const createAuth = (db: Db, secureCookie: boolean) => {
     async changePassword(req: Request, user: UserRow, current: string, next: string) {
       if (!(await verifyPassword(current, user.password_hash))) throw new HttpError(400, 'Current password is wrong.')
       await db.run('UPDATE users SET password_hash = ? WHERE id = ?', await hashPassword(next), user.id)
+      await db.run('UPDATE password_resets SET used = 1 WHERE user_id = ?', user.id)
       await db.run('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', user.id, sha256(tokenOf(req)!))
+    },
+
+    /** After a link from an email, which also proves the address. Every device is signed out and every link stops working. */
+    async setPassword(userId: number, passwordHash: string) {
+      await db.run('UPDATE users SET password_hash = ?, email_verified = 1 WHERE id = ?', passwordHash, userId)
+      await db.run('UPDATE password_resets SET used = 1 WHERE user_id = ?', userId)
+      await db.run('DELETE FROM sessions WHERE user_id = ?', userId)
     },
 
     /** Twelve easily read characters. Every device is signed out, so the old password is of no use to anybody. */
     async temporaryPassword(userId: number) {
       const password = friendCode(12)
       await db.run('UPDATE users SET password_hash = ? WHERE id = ?', await hashPassword(password), userId)
+      await db.run('UPDATE password_resets SET used = 1 WHERE user_id = ?', userId)
       await db.run('DELETE FROM sessions WHERE user_id = ?', userId)
       return password
     },
