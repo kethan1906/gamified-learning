@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { DAILY_GOALS } from '../../shared/progression'
 import { Button, PageHeader, Panel } from '../components/ui'
 import TextField from '../components/ui/TextField'
+import { useInstall } from '../hooks/useInstall'
 import { useMe } from '../hooks/useMe'
 import { clearSave } from '../jeeverse/core/save'
 import { api } from '../lib/api'
@@ -21,6 +22,12 @@ function SwitchRow({ id, label, hint, checked, disabled, onChange }: { id: strin
       <Switch.Root id={id} className="switch" checked={checked} disabled={disabled} onCheckedChange={onChange}><Switch.Thumb className="switch-thumb" /></Switch.Root>
     </div>
   )
+}
+
+function InstallPanel() {
+  const { standalone, ios, install } = useInstall()
+  if (standalone) return null
+  return <Panel title="Install the app"><p className="soft mb-4">JEEVERSE then opens from your home screen, without the browser bars.</p>{install ? <Button variant="primary" onClick={() => void install()}>Install JEEVERSE</Button> : <p>{ios ? 'In Safari, tap Share, then Add to Home Screen.' : 'Open the menu of Chrome or Edge and choose Install app or Add to home screen. If it is not there, the app is already installed or this browser cannot do it.'}</p>}</Panel>
 }
 
 export default function SettingsPage() {
@@ -61,6 +68,7 @@ export default function SettingsPage() {
             <Button type="submit" className="justify-self-start" busy={changePassword.isPending}>Change password</Button>
           </form>
         </Panel>
+        <InstallPanel />
         <Panel title="Start over">
           <p className="mb-4">Clears your XP, coins, badges, streak, mastery, tests, revision list, notifications, and every game score and medal. Your account, friends, match history and break game records stay.</p>
           {confirming ? (

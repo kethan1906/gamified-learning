@@ -16,6 +16,7 @@ export default function GamesPage() {
   return (
     <>
       <PageHeader title="Learn through games" intro="Every game is built around one idea from the syllabus. Work it out, play it, and see why it happened."><Link to="/multiplayer" className="btn btn-primary">Play with friends</Link></PageHeader>
+      {!hidden.includes('dropzone') && <Link to="/play/dropzone" className="banner"><img src={cover('dropzone')} alt="" width="1200" height="560" /><span><strong>DropZone</strong><span>Jump over the island, land on the ring, take the recoil, outrun the storm. Alone or against your class.</span></span></Link>}
       <section aria-label={`${SUBJECT_NAMES[s.subject]} games`} className="tiles">
         {games.map(({ topic, g }) => {
           const total = gameById.get(g.id)?.levels.length, solved = Object.values(done?.find((d) => d.game === g.id)?.levels ?? {}).filter((l) => l.solved).length

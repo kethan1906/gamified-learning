@@ -3,6 +3,7 @@ import { GAMES as DRIVEN } from '../jeeverse'
 import { rng } from '../random'
 import { cell, gene, heart } from './biology'
 import { leap, molecule } from './chemistry'
+import { dropzone } from './dropzone'
 import { drone, slope } from './mathematics'
 import { arc, circuit, field, lens, orbit } from './physics'
 import { kidney, reader } from './life'
@@ -15,7 +16,9 @@ import type { Difficulty, Level, TopicGame } from './types'
 export * from './types'
 /** The weekly cup counts through this list, so new games go at the end. */
 export const TOPIC_GAMES: TopicGame[] = [arc, orbit, field, circuit, lens, molecule, leap, slope, drone, cell, heart, gene, loop, bank, pendulum, beam, photo, vault, battery, dose, conic, area, reader, kidney]
-export const gameById = new Map(TOPIC_GAMES.map((g) => [g.id, g]))
+/** Games that belong to no single topic. */
+export const ACTION_GAMES: TopicGame[] = [dropzone as unknown as TopicGame]
+export const gameById = new Map([...TOPIC_GAMES, ...ACTION_GAMES].map((g) => [g.id, g]))
 export const levelOf = (gameId: string, levelId: string) => gameById.get(gameId)?.levels.find((l) => l.id === levelId)
 
 /** Topics taught by the four original games, which run in the JEEVERSE lobby. */
@@ -32,6 +35,7 @@ export const LIVE: Record<string, LiveGame> = {
 
 /** Is this a move the controls could have made? Everything a client sends goes through here before it is judged. */
 export const legalMove = (g: TopicGame, level: Level<unknown>, move: number[]) => {
+  if (g.legal) return g.legal(level.data, move)
   const controls = g.controls(level.data)
   return move.length === controls.length && controls.every((c, i) => Number.isFinite(move[i]) && (c.kind === 'pick' ? Number.isInteger(move[i]) && move[i] >= 0 && move[i] < c.options.length : move[i] >= c.min - 1e-9 && move[i] <= c.max + 1e-9))
 }

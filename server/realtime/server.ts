@@ -9,6 +9,7 @@
 import type { IncomingMessage, Server } from 'node:http'
 import { WebSocket, WebSocketServer } from 'ws'
 import { z } from 'zod'
+import { LOG_MAX } from '../../shared/dropzone/sim'
 import { gameById } from '../../shared/games'
 import { ARENA, MODES, type ClientMessage, type Mode, type ServerMessage } from '../../shared/match'
 import { SUBJECT_NAMES, unitById, UNITS, type SubjectId } from '../../shared/syllabus'
@@ -28,7 +29,7 @@ const incoming = z.discriminatedUnion('t', [
   z.object({ t: z.literal('create'), mode, subject, teams: z.boolean(), classroom: z.boolean(), classId: z.int().positive().nullish() }), z.object({ t: z.literal('join'), code: z.string().max(12) }),
   z.object({ t: z.literal('quick'), mode, subject }), z.object({ t: z.literal('cancel') }), z.object({ t: z.literal('ready'), on: z.boolean() }), z.object({ t: z.literal('team'), team: z.union([z.literal(0), z.literal(1)]) }),
   z.object({ t: z.literal('start') }), z.object({ t: z.literal('leave') }), z.object({ t: z.literal('again') }), z.object({ t: z.literal('walk'), dx: unit, dz: unit }),
-  z.object({ t: z.literal('move'), move: z.array(z.number()).max(12) }), z.object({ t: z.literal('invite'), friend: z.int() }), z.object({ t: z.literal('ping'), at: z.number() }),
+  z.object({ t: z.literal('move'), move: z.array(z.number()).max(LOG_MAX + 1) }), z.object({ t: z.literal('invite'), friend: z.int() }), z.object({ t: z.literal('ping'), at: z.number() }),
 ])
 
 /** Elo against everybody else in the match at once. */
@@ -48,7 +49,7 @@ export const titleOf = (m: Mode, s: string): string | null => (m === 'duel' ? ga
 const unitsIn = (s: string) => (unitById.has(s) ? [s] : UNITS.filter((u) => u.subject === s || u.exams.includes(s as 'jee')).map((u) => u.id))
 
 export const createRealtime = ({ db, quizzes, rewards, findUser, areFriends, classes, now = () => new Date(), timing = TIMING }: RealtimeDeps) => {
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 })
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 300_000 })
   const lines = new Map<number, WebSocket>(), rooms = new Map<string, Room>(), roomOf = new Map<number, Room>(), queue = new Map<number, Waiting>()
   const clock = () => Date.now()
   const send = (id: number, message: ServerMessage) => {

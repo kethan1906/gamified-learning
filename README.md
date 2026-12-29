@@ -55,6 +55,20 @@ JEEVERSE teaches JEE and NEET topics as 3D games. You calculate the launch, the 
 | Gene Reader | Gene expression | The message and its amino acids |
 | Kidney Run | Excretion | What each part of a nephron does |
 
+### DropZone
+
+![DropZone](public/icons/wide.jpg)
+
+A battle royale about physics on one island: jump from a plane, steer a parachute in the wind, take the recoil of foam balls, and stay inside a shrinking zone. 12 levels in four tiers, and random rounds for matches and classes. Nobody gets hurt: a popped bubble brings the plane back.
+
+- `shared/dropzone/sim.ts` runs in fixed steps of 1/30 s from a list of inputs. The browser sends that list, and the server plays it again to get the score. A client never reports a score.
+- Drag grows with v², with terminal speeds of 50 m/s in free fall, 72 head down and 7 under the canopy. Recoil is m·u = M·V. Foam balls fly without drag.
+- `shared/dropzone/pilot.ts` is an autopilot. The tests use it to win every level.
+
+### Installing the app
+
+JEEVERSE is a progressive web app: a manifest, icons, and `public/sw.js`, which keeps built files and shows a page of its own when there is no connection. It never stores anything from `/api`. It is not a native app from a store.
+
 ### How the new parts work
 
 - **Scores are judged on the server.** The rules of a topic game are pure functions in `shared/games`. The browser sends only what the player set, and the server works out the result with the same code. The four original games are real-time and still score in the browser, so they pay no leaderboard XP.

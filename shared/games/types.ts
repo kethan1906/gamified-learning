@@ -28,6 +28,9 @@ export interface TopicGame<D = unknown> {
   make: (r: Rng, difficulty: Difficulty) => Level<D>
   controls: (data: D) => Control[]
   judge: (data: D, move: number[]) => Verdict
+  /** A real-time game: a move is a log of the controls, and trying again costs nothing. */
+  action?: boolean
+  legal?: (data: D, move: number[]) => boolean
 }
 /** Keeps each game's own data type while its rules are written, and hides it from code that handles any game. */
 export const game = <D>(g: TopicGame<D>) => g as unknown as TopicGame

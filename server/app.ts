@@ -6,6 +6,7 @@ import express, { type Request, type Response } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import helmet from 'helmet'
 import { z } from 'zod'
+import { LOG_MAX } from '../shared/dropzone/sim'
 import { MISSION_IDS, type Run, type Save, type Solved } from '../shared/jeeverse'
 import { DAILY_GOALS, levelFor } from '../shared/progression'
 import { topicById, unitById } from '../shared/syllabus'
@@ -208,7 +209,7 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits
 
   /* ---------- learning ---------- */
   const unitId = z.string().refine((id) => unitById.has(id), 'That unit is not in the syllabus.')
-  const moveBody = z.object({ move: z.array(z.number()).max(12) })
+  const moveBody = z.object({ move: z.array(z.number()).max(LOG_MAX + 1) })
   api.get('/learning', async (_req, res) => void res.json(await learn.learning(res.locals.user.id)))
   api.get('/dashboard', async (req, res) => {
     const { user } = res.locals
@@ -303,6 +304,8 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits
 
   if (clientDir && existsSync(path.join(clientDir, 'index.html'))) {
     app.use('/assets', express.static(path.join(clientDir, 'assets'), { immutable: true, maxAge: '1y' }))
+    // The browser must always ask for the newest service worker, or an old one could keep an old version alive.
+    app.get('/sw.js', (_req, res) => res.set('Cache-Control', 'no-cache').sendFile(path.join(clientDir, 'sw.js')))
     app.use(express.static(clientDir))
     app.get('/{*path}', (_req, res) => res.sendFile(path.join(clientDir, 'index.html')))
   }
