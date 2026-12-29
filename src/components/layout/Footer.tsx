@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import Logo from '../ui/Logo'
 
 const COLUMNS: [string, [string, string][]][] = [
-  ['Learn', [['Subjects', '/learn'], ['Games', '/games']]],
+  ['Learn', [['Subjects', '/learn'], ['Games', '/games'], ['Privacy', '/privacy']]],
   ['With an account', [['Create an account', '/register'], ['Sign in', '/login'], ['Weekly cup', '/cup'], ['Classrooms', '/classrooms']]],
 ]
 export default function Footer() {

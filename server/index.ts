@@ -11,6 +11,8 @@ if (process.env.RENDER && !process.env.DATABASE_URL && !process.env.DATABASE_PAT
 }
 if (config.adminToken && config.adminToken.length < 24) console.warn('ADMIN_TOKEN is short enough to guess. Use at least 24 random characters.')
 
+for (const problem of config.settingsProblems) console.warn(problem)
+
 const db = await Db.open(config.databaseUrl)
 let realtime: Realtime | null = null
 const app = createApp(db, { ...config, online: (id) => realtime?.online(id) ?? false, signOut: (id) => realtime?.signOut(id), live: () => { const s = realtime?.stats(); return { online: s?.online ?? 0, rooms: s?.rooms ?? 0 } } })

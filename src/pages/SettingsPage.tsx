@@ -9,7 +9,7 @@ import { DAILY_GOALS } from '../../shared/progression'
 import { Button, Confirm, ExamSwitch, PageHeader, Panel, Segments } from '../components/ui'
 import TextField from '../components/ui/TextField'
 import { useInstall } from '../hooks/useInstall'
-import { useMe } from '../hooks/useMe'
+import { useMe, useSignedOut } from '../hooks/useMe'
 import { clearSave } from '../jeeverse/core/save'
 import { api } from '../lib/api'
 import { useTheme } from '../lib/theme'
@@ -25,6 +25,23 @@ function SwitchRow({ id, label, hint, checked, disabled, onChange }: { id: strin
       <label htmlFor={id}><strong>{label}</strong><span className="hint block">{hint}</span></label>
       <Switch.Root id={id} className="switch" checked={checked} disabled={disabled} onCheckedChange={onChange}><Switch.Thumb className="switch-thumb" /></Switch.Root>
     </div>
+  )
+}
+
+/** Asks for the password, or for the email of an account that has none. */
+function DeleteAccount() {
+  const { user } = useMe(), signedOut = useSignedOut(), [open, setOpen] = useState(false), [proof, setProof] = useState('')
+  const remove = useMutation({ mutationFn: () => api.deleteAccount(user.hasPassword ? { password: proof } : { email: proof }), onSuccess: () => { clearSave(); toast.success('Your account is deleted'); signedOut() } })
+  if (user.role === 'admin') return null
+  return (
+    <Panel title="Delete your account">
+      <p className="mb-4">Removes your account and everything in it for good.{user.role === 'teacher' && ' The classrooms you made are deleted for your students too.'} What is stored is on the <Link className="link" to="/privacy">privacy page</Link>.</p>
+      {open ? <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); remove.mutate() }}>
+        {remove.isError && <p className="notice" role="alert">{remove.error.message}</p>}
+        <label className="grid gap-1.5"><span className="font-semibold">{user.hasPassword ? 'Your password' : `Type ${user.email}`}</span><input className="input" type={user.hasPassword ? 'password' : 'email'} autoComplete={user.hasPassword ? 'current-password' : 'off'} autoFocus value={proof} onChange={(e) => setProof(e.target.value)} /></label>
+        <div className="flex flex-wrap gap-3"><Button type="submit" variant="danger" busy={remove.isPending} disabled={!proof}>Delete my account for good</Button><Button onClick={() => { setOpen(false); setProof(''); remove.reset() }}>Keep it</Button></div>
+      </form> : <Button variant="danger" onClick={() => setOpen(true)}>Delete my account</Button>}
+    </Panel>
   )
 }
 
@@ -85,6 +102,7 @@ export default function SettingsPage() {
           <Button variant="danger" onClick={() => setConfirming(true)}>Clear my progress</Button>
           <Confirm open={confirming} title="Clear your progress?" action="Clear my progress" busy={reset.isPending} onYes={() => reset.mutate()} onNo={() => setConfirming(false)}><p>Everything you earned is deleted for good. This cannot be undone.</p></Confirm>
         </Panel>
+        <DeleteAccount />
         </div>
       </div>
     </>

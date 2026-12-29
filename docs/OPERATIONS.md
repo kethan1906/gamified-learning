@@ -13,7 +13,7 @@ npm run lint && npm run build
 
 ## Settings on Render
 
-The names are explained in `.env.example`. `DATABASE_URL` and `ADMIN_TOKEN` are needed. `AI_API_KEY` turns on the doubt helper, `MAIL_SCRIPT_URL` with `MAIL_SCRIPT_SECRET` the password emails, `GOOGLE_CLIENT_ID` with `GOOGLE_CLIENT_SECRET` Google sign-in. Values belong only in Render, never in this repository. Admin, Overview shows which services are on.
+The names are explained in `.env.example`. `DATABASE_URL` and `ADMIN_TOKEN` are needed. `AI_API_KEY` turns on the doubt helper, `MAIL_SCRIPT_URL` with `MAIL_SCRIPT_SECRET` the password emails, `GOOGLE_CLIENT_ID` with `GOOGLE_CLIENT_SECRET` Google sign-in. `CONTACT_EMAIL` is shown on the privacy page. The steps are in [MANUAL-CHECKS.md](MANUAL-CHECKS.md). When something looks wrong with these values, the log and Admin, Overview say what. Values belong only in Render, never in this repository. Admin, Overview shows which services are on.
 
 ## Releasing
 
@@ -50,4 +50,15 @@ A Neon branch is in the same account as the original. For a copy outside Neon, r
 
 What was written after the backup is lost, unless step 2 lets you copy it back.
 
+This way back was rehearsed on 29 December 2026 with a test database: `pg_dump -Fc`, `pg_restore --no-owner` into an empty database, and the app started on the copy. All 34 tables were identical and the old account could sign in. Switching the live site to a backup has not been done, because it would interrupt the site.
+
 **Lost admin access.** Sign in with any account, open `/admin` and enter the value of `ADMIN_TOKEN` from Render.
+
+## Checking a backup
+
+Run this on the backup branch and on `production` in the Neon SQL editor. The rows must be the same if nothing was written in between.
+
+```sql
+SELECT table_name, (xpath('/row/h/text()', query_to_xml(format('SELECT COUNT(*) || '' '' || md5(COALESCE(string_agg(t::text, ''|'' ORDER BY t::text), '''')) AS h FROM %I t', table_name), false, true, '')))[1]
+FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1;
+```

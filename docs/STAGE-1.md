@@ -1,40 +1,56 @@
 # Stage 1 report: everything around the games
 
-29 December 2026. No game was changed: no rules, scenes, levels, pictures or scoring.
+29 December 2026, second pass. **25 of 30 items are complete and verified.** The other five are built and wait for something outside the code: two sets of keys, a phone and a teacher. No game was changed.
 
-Status words: **Tested** means it was used in a browser or by an automated test and did what it should. **Live** means it is on the public site. **Waiting** needs something only the owner can do.
+## The 30 items
 
-| Checklist | Status | Evidence |
-| --- | --- | --- |
-| Student dashboard | Tested, live | Every figure comes from the database. First steps, continue, set work, tests, week compared, weak chapters, recent topics, saved questions |
-| Teacher dashboard | Tested, live | Classes, students who may need a word, insight per class, tests, CSV |
-| Admin dashboard | Tested locally, live | Refused to others by the server. The owner's admin account is not claimed yet |
-| Guest experience | Tested, live | Subjects, search and every game without an account |
-| Authentication | Tested, live | Register, sign in, sign out, sessions, suspended accounts |
-| Password reset by Gmail | **Waiting** | Works with a stand-in mail server. Needs the mail settings |
-| Google sign-in | **Waiting** | Works with a stand-in. Needs the client id and secret |
-| Security audit | Done | See ARCHITECTURE.md. No known weak package, no secret in the history of the repository |
-| Database integrity | Verified | Counts equal before and after the release; no reward without its account |
-| Student records kept | Verified | Migration 5 only adds |
-| Learning system | Tested, live | 166 topics with goals, text and a question |
-| Notes and content | Partly | All 166 topic texts and answers were read again by the AI that builds the site. No teacher has checked them |
-| AI doubts | Tested, live | A calculation and a follow-up on the live site, both right |
-| Practice and mocks | Tested, live | Reload, closed tab, lost connection, server restart, time running out, double submit, double click |
-| Scoring and negative marking | Verified | JEE (Main) against NTA's bulletin for 2027. NEET against 2026, because NTA has not published 2027 |
-| Progress, rewards, leaderboards | Tested | Paid once each, worked out on the server |
-| Multiplayer | Tested | A full match between two browsers with a reload in the middle, and automated tests of ratings, teams and quick match |
-| Classrooms | Tested | Join, set, submit, marks, report |
-| Phone and laptop layouts | Tested in a simulated browser | 320 to 2560 px, both themes, portrait and landscape. **Waiting** for a real phone |
-| Performance | Improved | First script 331 KB to 164 KB compressed. Dashboard about 0.1 s for a student with 20 000 results, on the build machine |
-| Accessibility | Reviewed | axe on 128 page views; six findings, all fixed. No test with a real screen reader |
-| Installable app | Tested | Manifest, icons, service worker, offline page; nothing personal is cached |
-| Production | Live | |
-| Backup and recovery | Documented | A backup branch was read back and matched. A full switch to a backup has not been rehearsed |
+| # | Item | Status | Evidence |
+| --- | --- | --- | --- |
+| 1 | Student dashboard | Verified | Every figure comes from the database. Browser test of a new and a returning student |
+| 2 | Teacher dashboard | Verified | Classes, tests, insight, reports and CSV in a browser |
+| 3 | Admin dashboard | Verified on a test copy | Statistics, accounts, content, log and health. The live site refuses everybody else |
+| 4 | Guest experience | Verified | Subjects, search and games without an account |
+| 5 | Authentication fully working | **Waiting for keys** | Register, sign in, sign out, change password and delete account are verified. Items 6 and 7 are still open |
+| 6 | Gmail password reset | **Waiting for keys** | The real script in `gmail-sender.gs` was run in a test, from the request to signing in with the new password. Expired, used, replaced and invented links are refused |
+| 7 | Google sign-in | **Waiting for keys** | New account, second visit, existing account, connecting in Settings, refusal, forged and late answers, suspended account: tested with a stand-in for Google |
+| 8 | Security audit | Verified | ARCHITECTURE.md. No known weak package and no secret in the history of the repository |
+| 9 | Database integrity | Verified | Every table compared by checksum |
+| 10 | Student records kept | Verified | Counts and checksums before and after the release |
+| 11 | Learning system | Verified | 166 topics with goals, text and a question |
+| 12 | Notes and content verified | **Waiting for a teacher** | The AI that builds the site read all topics, all 96 written questions, one draw of each of the 86 calculated ones and all fact tables. One question was unclear and is fixed. That is not a teacher's approval |
+| 13 | AI doubts | Verified live | A calculation and a follow-up, both right |
+| 14 | Practice | Verified | |
+| 15 | Mock tests | Verified | Reload, closed tab, lost connection, server restart, time running out, double submit |
+| 16 | Scoring and negative marking | Verified | JEE (Main) against NTA's 2027 bulletin. NEET against 2026, because 2027 is not published |
+| 17 | Progress and rewards | Verified | Worked out on the server, paid once |
+| 18 | Leaderboards | Verified | |
+| 19 | Multiplayer | Verified | A full match in two browsers with a reload in the middle, and automated tests |
+| 20 | Classrooms | Verified | Join, set, submit, marks, report |
+| 21 | Admin tools | Verified on a test copy | |
+| 22 | Mobile experience | **Waiting for a phone** | Every page and every game at the size of a phone, upright and sideways, in a simulated browser |
+| 23 | Laptop experience | Verified | 1024 to 2560 px, and with the keyboard only |
+| 24 | Responsive layouts | Verified | 320 to 2560 px, both themes |
+| 25 | Performance | Verified | First script 331 KB to about 164 KB compressed |
+| 26 | Accessibility | Verified by tools | axe on pages, dialogs and errors; keyboard only; a simulated screen reader. Not tried with a person who uses one |
+| 27 | No critical or high bug open | Verified | None known |
+| 28 | Installable app | Verified | Manifest, icons, service worker, offline page |
+| 29 | Production | Verified | Live |
+| 30 | Backup and recovery | Verified | A backup matched the live database in all 34 tables. A dump was restored into an empty PostgreSQL, and the app ran on it with the old account |
 
-## Not finished
+## Found and fixed in the second pass
+
+- There was no privacy page and no way to delete an account.
+- A mistake in the mail or Google settings failed in silence. The server log and Admin now name it, and Admin can send a test email to the admin.
+- Spaces pasted around a setting made it fail.
+- After moving to another page, a screen reader stayed silent and the Tab key went on from the old place.
+- The arrow keys did nothing in the options of a question.
+- "A bead slides down a smooth track" had two possible answers, because a bead on a wire needs less height. It is a block now.
+- "The inputs of a OR gate" is "an OR gate" now.
+
+## Limits that remain
 
 - 26 Biology topics have no game (Stage 2).
 - No previous-year questions and no videos. The admin tools for them are ready.
-- No teacher has reviewed the content.
-- There is no page to delete one's own account and no privacy policy. App stores ask for both.
-- On the free plan the server sleeps when nobody visits, so the first visit after a break is slow, and running matches end when it restarts.
+- The privacy page is written from what the code does. No lawyer has read it. India's data protection law has special rules for people under 18, so get advice before many students join.
+- On the free plan the server sleeps when nobody visits. The first visit is then slow, and running matches end when it restarts.
+- Known bugs: none.

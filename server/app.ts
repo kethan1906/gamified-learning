@@ -12,7 +12,7 @@ import { DAILY_GOALS, levelFor } from '../shared/progression'
 import { topicById, unitById } from '../shared/syllabus'
 import type { GameStats, Leaderboard, Me, Notification } from '../shared/types'
 import { adminRoutes } from './admin'
-import { createAuth, toUser, type UserRow } from './auth'
+import { createAuth, toUser, verifyPassword, type UserRow } from './auth'
 import { createClassrooms } from './classrooms'
 import { CHAPTERS, papers as neetPapers, SUBJECTS } from './content'
 import { validTimeZone } from './days'
@@ -48,9 +48,9 @@ const missionSave = z.object({
   solved: z.array(z.object({ question: z.string().regex(/^[a-z]+\d-q\d$/), day })).max(80),
 })
 
-interface AppOptions { secureCookie?: boolean; trustProxy?: number; addressHeader?: string; rateLimits?: boolean; clientDir?: string; now?: () => Date; adminToken?: string; ai?: AiConfig; mail?: MailConfig; google?: GoogleConfig; site?: string; fetcher?: typeof fetch; online?: (userId: number) => boolean; signOut?: (userId: number) => void; live?: () => { online: number; rooms: number } }
+interface AppOptions { secureCookie?: boolean; trustProxy?: number; addressHeader?: string; rateLimits?: boolean; clientDir?: string; now?: () => Date; adminToken?: string; ai?: AiConfig; mail?: MailConfig; contact?: string; settingsProblems?: string[]; google?: GoogleConfig; site?: string; fetcher?: typeof fetch; online?: (userId: number) => boolean; signOut?: (userId: number) => void; live?: () => { online: number; rooms: number } }
 
-export const createApp = (db: Db, { secureCookie = false, trustProxy, addressHeader, rateLimits = true, clientDir, now = () => new Date(), adminToken, ai, mail, google, site = 'http://localhost:8080', fetcher, online = () => false, signOut = () => {}, live = () => ({ online: 0, rooms: 0 }) }: AppOptions = {}) => {
+export const createApp = (db: Db, { secureCookie = false, trustProxy, addressHeader, rateLimits = true, clientDir, now = () => new Date(), adminToken, ai, mail, contact, settingsProblems = [], google, site = 'http://localhost:8080', fetcher, online = () => false, signOut = () => {}, live = () => ({ online: 0, rooms: 0 }) }: AppOptions = {}) => {
   const app = express()
   const auth = createAuth(db, secureCookie)
   const quizzes = createQuizService(db, now)
@@ -122,7 +122,8 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, addressHea
     res.sendStatus(204)
   })
 
-  api.use(createRecovery({ db, auth, now, mail, google, site, secureCookie, fetcher, signOut, limit, email, password: newPassword }))
+  const recovery = createRecovery({ db, auth, now, mail, google, site, secureCookie, fetcher, signOut, limit, contact, email, password: newPassword })
+  api.use(recovery)
 
   /** Who is signed in, or null. Never a 401, so the client can ask before anyone has signed in. */
   api.get('/session', async (req, res) => {
@@ -143,6 +144,16 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, addressHea
     const body = parse(z.object({ current: anyPassword, next: newPassword }), req.body)
     await auth.changePassword(req, res.locals.user, body.current, body.next)
     signOut(res.locals.user.id)
+    res.sendStatus(204)
+  })
+  /** Everything that belongs to the account goes with it. The password, or the email of an account without one, shows that it is meant. */
+  api.delete('/me', limit(20), async (req, res) => {
+    const { user } = res.locals, body = parse(z.object({ password: anyPassword.optional(), email: z.string().max(200).optional() }), req.body)
+    if (user.role === 'admin') throw new HttpError(409, 'An admin account cannot be deleted here. Give the role to somebody else first.')
+    if (user.password_hash ? !(await verifyPassword(body.password ?? '', user.password_hash)) : body.email?.trim().toLowerCase() !== user.email) throw new HttpError(400, user.password_hash ? 'That password is wrong.' : 'That is not the email of this account.')
+    await db.run('DELETE FROM users WHERE id = ?', user.id)
+    signOut(user.id)
+    await auth.endSession(req, res)
     res.sendStatus(204)
   })
   api.delete('/me/progress', async (_req, res) => {
@@ -326,7 +337,7 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, addressHea
     await db.run("UPDATE users SET role = 'admin' WHERE id = ?", res.locals.user.id)
     res.json(await me(res.locals.user.id, req))
   })
-  api.use('/admin', adminRoutes(db, { auth, learn, doubts, signOut, live, now, mail: Boolean(mail), google: Boolean(google) }))
+  api.use('/admin', adminRoutes(db, { auth, learn, doubts, signOut, live, now, mail: Boolean(mail), google: Boolean(google), recovery, settingsProblems }))
 
   api.use(() => { throw new HttpError(404, 'Not found.') })
 

@@ -20,7 +20,7 @@ A fully native app would mean writing every 3D game again. Nothing in JEEVERSE n
 2. **Sign-in.** The cookie is SameSite=Strict and the server refuses other origins. Apps need a session token kept in the system's secure storage, sent as a header, and an allowed list of app origins on the server.
 3. **Google sign-in** must open the system browser and come back through a deep link. Google blocks it inside embedded views.
 4. **Updates.** The shell should check the lowest version the server accepts. Tauri has signed updates; Android updates come through the Play Store.
-5. **Privacy.** Stores ask what is collected and need a privacy policy and a way to delete an account. Neither exists yet. Many students are under 18, so check the rules for minors before publishing.
+5. **Privacy.** Stores ask what is collected and need a privacy policy and a way to delete an account. Both exist (`/privacy`, Settings), but no lawyer has read the policy. Many students are under 18, so check the rules for minors before publishing.
 
 An alternative for the first Android release is a Trusted Web Activity: the installed site in a store wrapper. It needs none of points 1 to 3.
 

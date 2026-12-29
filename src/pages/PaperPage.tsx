@@ -17,6 +17,14 @@ const clock = (s: number) => { const t = Math.max(0, Math.ceil(s)), h = Math.flo
 const REFRESH = ['me', 'dashboard', 'learning', 'unit', 'papers', 'revision', 'leaderboard', 'notifications', 'shop']
 const typed = (q: PaperQuestion, v: number) => (q.options ? q.options[v] : `${String(v).replace('-', '−')}${q.unitLabel ? ` ${q.unitLabel}` : ''}`)
 
+/** The arrow keys walk through the options, as in every group of radio buttons. Enter or Space chooses, so nothing is answered by accident. */
+const arrows = (e: React.KeyboardEvent<HTMLElement>) => {
+  const by = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0
+  if (!by) return
+  const all = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')], at = all.indexOf(document.activeElement as HTMLButtonElement)
+  if (at >= 0) { e.preventDefault(); all[(at + by + all.length) % all.length].focus() }
+}
+
 function Report({ id }: { id: string }) {
   const [open, setOpen] = useState(false), [text, setText] = useState(''), send = useMutation({ mutationFn: () => api.report(`question ${id}`, text), onSuccess: () => { toast.success('Thank you. The report was sent.'); setOpen(false); setText('') }, onError: (e) => toast.error(e.message) })
   if (!open) return <button type="button" className="link text-sm" onClick={() => setOpen(true)}>Report a mistake</button>
@@ -30,7 +38,7 @@ function Question({ whole, q, n, response, solution, locked, saved, onAnswer, on
     <article className="grid gap-4">
       <div className="flex flex-wrap items-center gap-2"><strong className="text-lg">Question {n}</strong><span className={clsx('badge capitalize', q.difficulty)}>{q.difficulty}</span><span className="badge">{unitById.get(q.unit)!.name}</span>{q.source && <span className="badge">{q.source}</span>}<span className="flex-1" /><button type="button" className="chip" aria-pressed={saved} aria-label={saved ? 'Remove bookmark' : 'Bookmark this question'} onClick={onSave}><Bookmark size={17} fill={saved ? 'currentColor' : 'none'} aria-hidden /></button></div>
       <h2 className="whitespace-pre-line text-[20px] font-semibold !leading-snug !tracking-[-0.01em]">{q.prompt}</h2>
-      {q.options ? <div className="grid gap-3" role="radiogroup" aria-label="Options">{q.options.map((o, i) => {
+      {q.options ? <div className="grid gap-3" role="radiogroup" aria-label="Options" onKeyDown={arrows}>{q.options.map((o, i) => {
         const right = solution?.answer === i, wrong = solution && value === i && !right
         return <button key={o} type="button" role="radio" aria-checked={value === i} className={clsx('option', right && 'right', wrong && 'wrong', !solution && value === i && 'chosen')} disabled={locked} onClick={() => onAnswer(i)}><span className="key">{right ? <Check size={18} aria-label="Right answer" /> : wrong ? <X size={18} aria-label="Your answer, wrong" /> : KEYS[i]}</span>{o}</button>
       })}</div> : <form className="flex flex-wrap items-center gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) onAnswer(number) }}><label htmlFor="number" className="font-bold">Your answer</label><input id="number" className="input !w-40" inputMode="text" autoComplete="off" value={text} disabled={locked} onChange={(e) => setText(e.target.value)} />{q.unitLabel && <span>{q.unitLabel}</span>}{!locked && <Button small type="submit" disabled={!valid || number === value}>{value === null ? 'Save answer' : number === value ? 'Saved' : 'Change answer'}</Button>}<span className="hint w-full">{whole ? 'Round to the nearest whole number, as in the exam.' : 'Type a number. A whole-number answer has to be exact, others may be off by 1%.'}</span></form>}
@@ -50,7 +58,7 @@ function Review({ paper, onSave }: { paper: Paper; onSave: (id: string) => void 
       <section className="marks"><div><span>{paper.timed ? 'Marks' : 'Right answers'}</span><strong>{paper.marks}<small> / {paper.maxMarks}</small></strong></div><dl>{[['Right', right], ['Wrong', wrong], ['Skipped', rows.length - right - wrong], ['Accuracy', right + wrong ? `${Math.round((right / (right + wrong)) * 100)}%` : '-'], ['Time', clock(seconds)]].map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>
       {Boolean(paper.xp || paper.newBadges?.length) && <p className="caption"><strong>+{paper.xp} XP.</strong>{paper.newBadges?.map((b) => ` New badge: ${BADGES.find((x) => x.id === b)!.name}.`)}</p>}
       {(subjects.length > 1 || units.length > 1) && <div className="grid items-start gap-6 md:grid-cols-2">
-        {subjects.length > 1 && <Panel title="By subject"><div className="scroll-x"><table className="plain"><thead><tr><th>Subject</th><th>Right</th><th>Wrong</th><th>Marks</th><th>Time</th></tr></thead><tbody>{subjects.map((s) => <tr key={s.k}><td>{SUBJECT_NAMES[s.k as 'physics']}</td><td>{s.right}/{s.total}</td><td>{s.wrong}</td><td>{s.right * paper.right + s.wrong * paper.wrong}</td><td>{clock(s.seconds)}</td></tr>)}</tbody></table></div></Panel>}
+        {subjects.length > 1 && <Panel title="By subject"><div className="scroll-x" tabIndex={0} role="region" aria-label="Marks by subject"><table className="plain"><thead><tr><th>Subject</th><th>Right</th><th>Wrong</th><th>Marks</th><th>Time</th></tr></thead><tbody>{subjects.map((s) => <tr key={s.k}><td>{SUBJECT_NAMES[s.k as 'physics']}</td><td>{s.right}/{s.total}</td><td>{s.wrong}</td><td>{s.right * paper.right + s.wrong * paper.wrong}</td><td>{clock(s.seconds)}</td></tr>)}</tbody></table></div></Panel>}
         <Panel title="Chapters to look at first"><ul className="recent">{units.slice(0, 6).map((u) => <li key={u.k}><Link className="link" to={`/learn/${u.k}`}>{unitById.get(u.k)!.name}</Link><span /><b className="tabular-nums">{u.right}/{u.total}</b></li>)}</ul></Panel>
       </div>}
       <div className="flex flex-wrap items-center gap-2"><h2 className="panel-title mr-3">Solutions</h2><Segments label="Show" value={only} options={[['all', 'All'], ['wrong', `Wrong (${wrong})`], ['skipped', `Skipped (${rows.length - right - wrong})`]]} onChange={setOnly} /></div>
