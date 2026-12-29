@@ -113,17 +113,17 @@ export default function Workbench({ game, level, judge, closed, top, head, after
           {head}
           <div><h2>{level.title}</h2></div>
           <p className="lead">{level.brief}</p>
-          <div className="given">{level.given.map((g) => <span key={g}>{g}</span>)}</div>
+          <div className="given">{level.given.map((g, i) => <span key={i}>{g}</span>)}</div>
           {controls.map((c, i) => (c.kind === 'dial'
-            ? <Dial key={c.label} control={c} value={move[i]} disabled={busy || closed} onChange={(x) => change(i, x)} />
-            : <div key={c.label}>
+            ? <Dial key={i} control={c} value={move[i]} disabled={busy || closed} onChange={(x) => change(i, x)} />
+            : <div key={i}>
                 <button type="button" className="slot" aria-expanded={slot === i} disabled={busy || closed} onClick={() => setSlot(i)}><span className="slot-name">{c.label}</span><b className={clsx(move[i] < 0 && 'none')}>{c.options[move[i]] ?? 'Choose'}</b></button>
                 {slot === i && !closed && <div className="choices" role="group" aria-label={c.label}>{c.options.map((o, k) => <button key={o} type="button" aria-pressed={move[i] === k} disabled={busy} onClick={() => pick(i, k)}>{o}</button>)}</div>}
               </div>))}
           {v && <div ref={said} role="status" style={{ display: 'grid', gap: 12 }}>
             <div className="verdict-line"><span className={v.solved ? 't-good' : 't-bad'}>{v.headline}</span><span className="num">{v.score}</span></div>
             {result.note}
-            {v.lines.length > 0 && <ul className="working">{v.lines.map((l) => <li key={l}>{l}</li>)}</ul>}
+            {v.lines.length > 0 && <ul className="working">{v.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>}
           </div>}
           {after}
           {problem && <p className="t-bad" role="alert">{problem}</p>}

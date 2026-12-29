@@ -15,9 +15,8 @@ import type { QuizService } from './quizService'
 import { masteryOf, type Rewards } from './rewards'
 
 const CUP_ROUNDS = 5
-/** Week of 4 January 2027. Before it there were twelve games, and a cup must not change its game while it runs. */
 /** How many games the cup draws from, and since which week. A new batch of games starts in a later week, so that a running cup never changes. */
-const POOLS = [[0, 12], [2975, 24], [2978, 42]] as const
+const POOLS = [[0, 12], [2975, 24], [2978, 42], [2981, 133]] as const
 const CUP_TRIES = 3
 interface PlayRow { id: number; user_id: number; game: string; level: string; tries: number; hints: number; score: number; solved: number }
 const state = (p: PlayRow): PlayState => ({ id: p.id, tries: p.tries, hints: p.hints, score: p.score, solved: p.solved === 1 })
