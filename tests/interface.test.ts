@@ -20,6 +20,10 @@ describe('answers of the AI helper', () => {
     expect(html('$$v^{2} = u_0 + \\frac{1}{2}at$$')).toContain('v<sup>2</sup> = u<sub>0</sub> + 1/2at')
     expect(html('*Range*: 2 * 3 * 4\n\n---\n\nend')).toContain('<em>Range</em>: 2 * 3 * 4</p><hr/><p')
     expect(html('| a | b |\n|---|:-:|\n| 1 | **2** |')).toContain('<td>1</td><td><strong>2</strong></td>')
+    // Formulas as the real AI service wrote them.
+    expect(html('$\\beta = \\frac{6\\times10^{-7}\\ m\\times 1\\ m}{5\\times10^{-4}\\ m}$')).toContain('β = (6×10<sup>-7</sup> m× 1 m)/(5×10<sup>-4</sup> m)')
+    expect(html('$d = 0.5\\,\\text{mm}$ and $\\sqrt{\\frac{2h}{g}}$')).toMatch(/d = 0\.5 mm.*√\(2h\/g\)/)
+    expect(html('$\\ce{2H2 + O2 -> 2H2O}$')).toContain('2H<sub>2</sub> + O<sub>2</sub> → 2H<sub>2</sub>O')
     expect(html('a file_name stays')).toContain('file_name')
   })
   it('ends for unfinished input', () => {

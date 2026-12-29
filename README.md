@@ -361,6 +361,7 @@ Set `TEST_DATABASE_URL` to an empty PostgreSQL database to run the same tests th
 - [Running, releasing, backing up and recovering](docs/OPERATIONS.md)
 - [Plan for downloadable apps](docs/APPS.md)
 - [Game quality tracker](docs/GAMES.md)
+- [Report of Stage 1](docs/STAGE-1.md)
 
 
 ## Known limits

@@ -1,10 +1,14 @@
 /** Shows the text of an AI answer: paragraphs, lists, bold, code and simple formulas. It only ever builds React elements, so nothing in an answer can become markup. */
 import { Fragment, type ReactNode } from 'react'
 
-const SIGNS: Record<string, string> = { alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', Delta: 'Δ', epsilon: 'ε', varepsilon: 'ε', theta: 'θ', lambda: 'λ', mu: 'μ', nu: 'ν', pi: 'π', rho: 'ρ', sigma: 'σ', Sigma: 'Σ', tau: 'τ', phi: 'φ', varphi: 'φ', Phi: 'Φ', psi: 'ψ', omega: 'ω', Omega: 'Ω', times: '×', cdot: '·', div: '÷', pm: '±', mp: '∓', leq: '≤', le: '≤', geq: '≥', ge: '≥', neq: '≠', approx: '≈', propto: '∝', infty: '∞', to: '→', rightarrow: '→', Rightarrow: '⇒', leftrightarrow: '↔', rightleftharpoons: '⇌', int: '∫', sum: 'Σ', partial: '∂', nabla: '∇', degree: '°', circ: '°', perp: '⊥', parallel: '∥', angle: '∠', in: '∈', ldots: '…', quad: '  ' }
+const SIGNS: Record<string, string> = { alpha: 'α', beta: 'β', gamma: 'γ', delta: 'δ', Delta: 'Δ', epsilon: 'ε', varepsilon: 'ε', theta: 'θ', lambda: 'λ', mu: 'μ', nu: 'ν', pi: 'π', rho: 'ρ', sigma: 'σ', Sigma: 'Σ', tau: 'τ', phi: 'φ', varphi: 'φ', Phi: 'Φ', psi: 'ψ', omega: 'ω', Omega: 'Ω', times: '×', cdot: '·', div: '÷', pm: '±', mp: '∓', leq: '≤', le: '≤', geq: '≥', ge: '≥', neq: '≠', approx: '≈', propto: '∝', infty: '∞', to: '→', rightarrow: '→', Rightarrow: '⇒', leftrightarrow: '↔', rightleftharpoons: '⇌', int: '∫', sum: 'Σ', partial: '∂', nabla: '∇', degree: '°', circ: '°', perp: '⊥', parallel: '∥', angle: '∠', in: '∈', ldots: '…', quad: '  ', prime: '′', gg: '≫', ll: '≪', equiv: '≡', eta: 'η', kappa: 'κ', chi: 'χ', xi: 'ξ', Gamma: 'Γ', Lambda: 'Λ', oint: '∮', cup: '∪', cap: '∩', subset: '⊂', therefore: '∴', hbar: 'ħ' }
+/** What stands between braces, with one more pair of braces allowed inside, as in \frac{6×10^{-7}}{5}. */
+const ARG = String.raw`\{((?:[^{}]|\{[^{}]*\})*)\}`
+const CHEM = new RegExp(String.raw`\\ce${ARG}`, 'g'), WORDS = new RegExp(String.raw`\\(?:text|textbf|mathrm|mathbf|mathit|vec|hat|bar|operatorname|boxed)${ARG}`, 'g'), FRACTION = new RegExp(String.raw`\\[dt]?frac\s*${ARG}\s*${ARG}`, 'g'), ROOT = new RegExp(String.raw`\\sqrt\s*${ARG}`, 'g')
+const whole = (x: string) => (/^[\w.°α-ωΑ-Ω²³]+$/.test(x.trim()) ? x.trim() : `(${x.trim()})`)
 const plainTex = (s: string) => {
-  let t = s.replace(/\\(?:text|mathrm|mathbf|vec|hat|bar|operatorname)\{([^{}]*)\}/g, '$1').replace(/\\(left|right|displaystyle|,|;|!)/g, '')
-  for (let i = 0; i < 4; i++) t = t.replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, (_, a: string, b: string) => { const w = (x: string) => (/^[\w.°α-ωΑ-Ω²³]+$/.test(x) ? x : `(${x})`); return `${w(a)}/${w(b)}` }).replace(/\\sqrt\{([^{}]*)\}/g, '√($1)')
+  let t = s.replace(/\\(left|right|displaystyle|!)/g, '').replace(/\\[ ,;:]/g, ' ').replace(/\\([%&#$])/g, '$1').replace(CHEM, (_, x: string) => x.replace(/([A-Za-z)\]])(\d+)/g, '$1_{$2}').replace(/<=>/g, '⇌').replace(/->/g, '→'))
+  for (let k = 0; k < 4; k++) t = t.replace(WORDS, '$1').replace(FRACTION, (_, a: string, b: string) => `${whole(a)}/${whole(b)}`).replace(ROOT, '√($1)')
   return t.replace(/\\([A-Za-z]+)/g, (_, w: string) => SIGNS[w] ?? w)
 }
 /** Raised and lowered parts. A lowered part is only read inside formulas, because an underscore in text is just an underscore. */
