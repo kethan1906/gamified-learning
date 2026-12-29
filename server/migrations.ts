@@ -270,4 +270,18 @@ CREATE TABLE audit_log (   -- what admins changed about accounts and content
   at TEXT NOT NULL
 )
 `,
+  // Forgotten passwords, and accounts that sign in with Google.
+  `
+ALTER TABLE users ADD COLUMN google_sub TEXT;                          -- Google's lasting name for the person
+ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0; -- the address was proven by a mail or by Google
+CREATE UNIQUE INDEX users_by_google ON users(google_sub);
+CREATE TABLE password_resets (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TEXT NOT NULL,
+  used INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX resets_by_user ON password_resets(user_id)
+`,
 ]

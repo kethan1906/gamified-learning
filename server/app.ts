@@ -23,6 +23,7 @@ import { createLearning } from './learn'
 import { createPapers, type PaperRequest } from './papers'
 import { createPeople } from './people'
 import { createQuizService } from './quizService'
+import { createRecovery, type GoogleConfig, type MailConfig } from './recovery'
 import { createRewards } from './rewards'
 
 const LEADERBOARD_SIZE = 20
@@ -47,9 +48,9 @@ const missionSave = z.object({
   solved: z.array(z.object({ question: z.string().regex(/^[a-z]+\d-q\d$/), day })).max(80),
 })
 
-interface AppOptions { secureCookie?: boolean; trustProxy?: number; addressHeader?: string; rateLimits?: boolean; clientDir?: string; now?: () => Date; adminToken?: string; ai?: AiConfig; fetcher?: typeof fetch; online?: (userId: number) => boolean; signOut?: (userId: number) => void; live?: () => { online: number; rooms: number } }
+interface AppOptions { secureCookie?: boolean; trustProxy?: number; addressHeader?: string; rateLimits?: boolean; clientDir?: string; now?: () => Date; adminToken?: string; ai?: AiConfig; mail?: MailConfig; google?: GoogleConfig; site?: string; fetcher?: typeof fetch; online?: (userId: number) => boolean; signOut?: (userId: number) => void; live?: () => { online: number; rooms: number } }
 
-export const createApp = (db: Db, { secureCookie = false, trustProxy, addressHeader, rateLimits = true, clientDir, now = () => new Date(), adminToken, ai, fetcher, online = () => false, signOut = () => {}, live = () => ({ online: 0, rooms: 0 }) }: AppOptions = {}) => {
+export const createApp = (db: Db, { secureCookie = false, trustProxy, addressHeader, rateLimits = true, clientDir, now = () => new Date(), adminToken, ai, mail, google, site = 'http://localhost:8080', fetcher, online = () => false, signOut = () => {}, live = () => ({ online: 0, rooms: 0 }) }: AppOptions = {}) => {
   const app = express()
   const auth = createAuth(db, secureCookie)
   const quizzes = createQuizService(db, now)
@@ -103,6 +104,8 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, addressHea
     if (user) signOut(user.id)
     res.sendStatus(204)
   })
+
+  api.use(createRecovery({ db, auth, now, mail, google, site, secureCookie, fetcher, signOut, limit, email, password: newPassword }))
 
   /** Who is signed in, or null. Never a 401, so the client can ask before anyone has signed in. */
   api.get('/session', async (req, res) => {

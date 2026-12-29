@@ -10,7 +10,11 @@ export type Role = 'student' | 'teacher' | 'admin'
 export interface User {
   id: number; name: string; email: string; onLeaderboard: boolean; createdAt: string
   role: Role; exam: Exam; dailyGoal: number; avatar: string; rating: number; classLevel: ClassLevel | null
+  /** Accounts made with Google start without one. */
+  hasPassword: boolean; google: boolean
 }
+/** What this server can do besides email and password. */
+export interface SignInOptions { email: boolean; google: boolean }
 export interface Stats {
   xp: number; quizzes: number; averageScore: number | null; streak: number; dailyDone: boolean; badges: { id: BadgeId; earnedAt: string }[]
 }
