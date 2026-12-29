@@ -1,5 +1,5 @@
 /** One topic game: the idea, the levels, and the way back to the syllabus. Guests can play; accounts keep their scores. */
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, BookOpen, Lightbulb } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -18,6 +18,7 @@ import { guest, guestGames, recordGuest } from '../topic/progress'
 import Workbench, { Backdrop, type Judged } from '../topic/Workbench'
 import NotFoundPage from './NotFoundPage'
 
+const DropZone = lazy(() => import('../dropzone/Solo'))
 const FRESH: PlayState = { id: 0, tries: 0, hints: 0, score: 0, solved: false }
 
 function Play({ game, level, signedIn, onBack, onNext, levels }: { game: TopicGame; level: Level<unknown>; signedIn: boolean; onBack: () => void; onNext: (() => void) | null; levels: React.ReactNode }) {
@@ -63,6 +64,7 @@ export default function PlayPage() {
   useEffect(() => { document.title = game ? `${game.name} | JEEVERSE` : 'JEEVERSE' }, [game])
   if (!game) return <NotFoundPage />
   const { unit, topic } = topicById.get(game.topic)!
+  if (game.action) return <div className="jv tg" style={{ '--night': SUBJECT_COLORS.physics } as React.CSSProperties}><Suspense fallback={null}><DropZone game={game} levels={levels} signedIn={signedIn} /></Suspense></div>
   const open = (l: Level<unknown>) => { wakeAudio(); sound('tap'); setParams({ level: l.id }) }
   const next = game.levels[game.levels.indexOf(chosen!) + 1], first = game.levels.find((l) => !levels[l.id]?.solved) ?? game.levels[0]
   const strip = <nav className="levels" aria-label="Levels">{game.levels.map((l, i) => <button key={l.id} type="button" className={levels[l.id]?.solved ? 'solved' : ''} aria-current={l === chosen ? 'step' : undefined} aria-label={`Level ${i + 1}: ${l.title}${levels[l.id]?.solved ? ', solved' : ''}`} onClick={() => open(l)}>{i + 1}</button>)}</nav>

@@ -1,11 +1,12 @@
 /** A match on the whole screen: the arena, or a duel on the workbench. */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, lazy, Suspense } from 'react'
 import clsx from 'clsx'
 import { LogOut, Wifi, WifiOff } from 'lucide-react'
 import '../jeeverse/ui/jeeverse.css'
 import '../topic/topic.css'
 import './match.css'
-import { gameById, seededLevel } from '../../shared/games'
+import { gameById, seededLevel, type Level } from '../../shared/games'
+import type { Mission } from '../../shared/dropzone/sim'
 import type { RoomInfo } from '../../shared/match'
 import { topicById, unitById } from '../../shared/syllabus'
 import Avatar from '../components/ui/Avatar'
@@ -62,6 +63,7 @@ function ArenaView({ m, room, leave }: { m: Match; room: RoomInfo; leave: () => 
   )
 }
 
+const DropZone = lazy(() => import('../dropzone/DropZone'))
 function DuelView({ m, room, leave }: { m: Match; room: RoomInfo; leave: () => void }) {
   const left = useClock(m.ends), game = gameById.get(room.subject)!, l = m.level, teacher = room.classroom && room.players.find((p) => p.id === room.you)?.host
   // Worked out while rendering, not afterwards: the workbench makes its answer slots from the first level it is given.
@@ -71,6 +73,13 @@ function DuelView({ m, room, leave }: { m: Match; room: RoomInfo; leave: () => v
   const top = <><button type="button" className="icon" aria-label="Leave the match" onClick={leave}><LogOut size={19} /></button><h1>{game.name}<small>{l ? `Level ${l.round + 1} of ${room.rounds}` : 'Get ready'}</small></h1><span className="fill" /><Line m={m} />{left !== null && <span className={clsx('timer num', left < 15 && 'low')}>{left > 60 ? `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : Math.ceil(left)}</span>}</>
   if (!l || !level) return <><header className="bar-top">{top}</header><div className="big-count">{left === null ? '' : Math.ceil(left)}</div><Scores room={room} /></>
   if (teacher) return <><header className="bar-top">{top}</header><div className="watch"><h2>{level.title}</h2><p className="lead">{level.brief}</p><div className="given">{level.given.map((g) => <span key={g}>{g}</span>)}</div>{m.solution && <ul className="working">{m.solution.lines.map((x) => <li key={x}>{x}</li>)}</ul>}</div><Scores room={room} others={m.others} /></>
+  if (game.action) return (
+    <>
+      <Suspense fallback={null}><DropZone key={l.seed} level={level as Level<Mission>} judge={judge} guide={false} top={top} closed={done || Boolean(m.solution)} deadline={m.ends}
+        after={m.solution ? <p><b className="note">{mine?.[1] ? `+${mine[1]} points` : 'No points this time'}</b></p> : <p className="note">Done. Waiting for the others.</p>} /></Suspense>
+      <Scores room={room} others={m.others} />
+    </>
+  )
   return (
     <>
       <Workbench key={l.seed} game={game} level={level} judge={judge} closed={done || Boolean(m.solution)} top={top}

@@ -20,8 +20,8 @@ export interface RoomHooks {
   finished: (result: Finished) => Promise<Map<number, { xp: number; ratingChange: number }>>
   closed: (code: string) => void
 }
-export interface Timing { countdown: number; question: number; reveal: number; level: number; between: number; grace: number }
-export const TIMING: Timing = { countdown: 4000, question: 20_000, reveal: 6500, level: 120_000, between: 9000, grace: 45_000 }
+export interface Timing { countdown: number; question: number; reveal: number; level: number; action?: number[]; between: number; grace: number }
+export const TIMING: Timing = { countdown: 4000, question: 20_000, reveal: 6500, level: 120_000, action: [150_000, 130_000, 235_000], between: 9000, grace: 45_000 }
 const ROUNDS: Record<Mode, number> = { arena: 7, duel: 3 }
 const DUEL_TRIES = 3
 
@@ -155,7 +155,7 @@ export class Room {
     this.round++
     if (this.round >= ROUNDS[this.mode]) return void this.end()
     this.phase = 'round'; this.startsAt = this.now()
-    this.endsAt = this.startsAt + (this.mode === 'arena' ? this.timing.question : this.timing.level)
+    this.endsAt = this.startsAt + (this.mode === 'arena' ? this.timing.question : gameById.get(this.subject)!.action ? this.timing.action?.[this.round] ?? this.timing.level : this.timing.level)
     for (const p of this.people.values()) Object.assign(p, { tries: 0, best: 0, done: false, doneAt: 0, padSince: this.startsAt })
     this.tell()
     if (this.mode === 'arena') this.all(this.questionMessage()); else for (const p of this.people.values()) this.hooks.send(p.id, this.levelMessage(p))
@@ -168,7 +168,7 @@ export class Room {
     const verdict = g.judge(level.data, move)
     p.tries++
     p.best = Math.max(p.best, finalScore(verdict.score, p.tries, 0))
-    p.done = verdict.solved || p.tries >= DUEL_TRIES
+    p.done = verdict.solved || Boolean(g.action) || p.tries >= DUEL_TRIES
     if (p.done) p.doneAt = this.now()
     // The worked solution waits until everybody has finished.
     this.hooks.send(p.id, { t: 'verdict', round: this.round, verdict: { ...verdict, lines: [] }, tries: p.tries, score: p.best, done: p.done })

@@ -141,7 +141,7 @@ export const createLearning = (db: Db, quizzes: QuizService, rewards: Rewards, n
         const p = await findPlay(userId, playId), g = gameById.get(p.game)!, level = g.levels.find((l) => l.id === p.level) as Level<unknown>
         if (p.solved) throw new HttpError(409, 'You have solved this level. Start it again to improve your score.')
         if (!legalMove(g, level, move)) throw new HttpError(400, 'That move is not possible in this level.')
-        const verdict = g.judge(level.data, move), tries = p.tries + 1, score = Math.max(p.score, finalScore(verdict.score, tries, p.hints)), day = today(zone), unit = g.topic.split('.')[0]
+        const verdict = g.judge(level.data, move), tries = p.tries + 1, score = Math.max(p.score, finalScore(verdict.score, g.action ? 1 : tries, p.hints)), day = today(zone), unit = g.topic.split('.')[0]
         await db.run('UPDATE plays SET tries = ?, score = ?, solved = ?, played_at = ? WHERE id = ?', tries, score, Number(verdict.solved), now().toISOString(), playId)
         let xp = 0, newBadges: MoveResult['newBadges'] = []
         if (verdict.solved) {
@@ -149,7 +149,7 @@ export const createLearning = (db: Db, quizzes: QuizService, rewards: Rewards, n
           await rewards.evidence(userId, unit, 'game', p.level, score / 100, 2, day)
           newBadges = await quizzes.awardBadges(userId, await quizzes.streakOf(userId, day))
         } else if (tries === 3) await rewards.evidence(userId, unit, 'game-miss', p.level, 0, 1, day)
-        return { verdict: verdict.solved || tries >= REVEAL_AFTER ? verdict : { ...verdict, lines: [] }, play: { id: playId, tries, hints: p.hints, score, solved: verdict.solved }, xp, newBadges }
+        return { verdict: verdict.solved || g.action || tries >= REVEAL_AFTER ? verdict : { ...verdict, lines: [] }, play: { id: playId, tries, hints: p.hints, score, solved: verdict.solved }, xp, newBadges }
       })
     },
 

@@ -6,6 +6,7 @@ import express, { type Request, type Response } from 'express'
 import { rateLimit } from 'express-rate-limit'
 import helmet from 'helmet'
 import { z } from 'zod'
+import { LOG_MAX } from '../shared/dropzone/sim'
 import { MISSION_IDS, type Run, type Save, type Solved } from '../shared/jeeverse'
 import { DAILY_GOALS, levelFor } from '../shared/progression'
 import { topicById, unitById } from '../shared/syllabus'
@@ -208,7 +209,7 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, rateLimits
 
   /* ---------- learning ---------- */
   const unitId = z.string().refine((id) => unitById.has(id), 'That unit is not in the syllabus.')
-  const moveBody = z.object({ move: z.array(z.number()).max(12) })
+  const moveBody = z.object({ move: z.array(z.number()).max(LOG_MAX + 1) })
   api.get('/learning', async (_req, res) => void res.json(await learn.learning(res.locals.user.id)))
   api.get('/dashboard', async (req, res) => {
     const { user } = res.locals
