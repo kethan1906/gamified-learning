@@ -14,7 +14,7 @@ JEEVERSE teaches JEE and NEET topics as 3D games. You calculate the launch, the 
 | Part | State |
 | --- | --- |
 | Syllabus index | 64 units and 166 topics from the official JEE Main 2027 and NEET documents, in `shared/syllabus.ts` |
-| Topic games | 24 games with 5 or 6 levels each, and the 4 original games. Together they cover **31 of 166 topics**. Every other topic has a designed game that is not built, and the site says so |
+| Topic games | 42 games with 5 or 6 levels each, and the 4 original games. Together they cover **49 of 166 topics**. Every other topic has a designed game that is not built, and the site says so |
 | Multiplayer | Rooms with codes, quick match with ratings, teams, classrooms, a shared 3D arena, game duels, reconnecting, a weekly cup |
 | Practice and tests | Practice per unit, unit and subject tests, full mocks in the pattern of JEE Main (75 questions) and NEET (180) |
 | Question bank | 96 written questions, about 80 rules that compute new numbers each time, and fact tables. In a full mock some rules can appear in related forms |
@@ -54,6 +54,12 @@ JEEVERSE teaches JEE and NEET topics as 3D games. You calculate the launch, the 
 | Land Surveyor | Area under a curve | Where a plot of land ends |
 | Gene Reader | Gene expression | The message and its amino acids |
 | Kidney Run | Excretion | What each part of a nephron does |
+| Dimension Scales, Tolerance Shop | Units, errors | The powers in a formula; the error of a result |
+| Ring Drone, Dock Master, Ramp Crew | Circular motion, momentum, friction | Acceleration, impulse, angle or force |
+| Buffer Stop, Rail Yard | Work and energy, collisions | A spring; the speed of a wagon |
+| Crane Balance, Bridge Load, Rolling Race, Ice Spin | Rotation | Where a mass hangs, where a truck parks, a head start, the reach of the arms |
+| Deep and High, Planet Clock | Gravitation | Height or depth; an orbit or a year |
+| Hanging Platform, Venturi Tuner, Syrup Drop, Perfect Bath, Cabin Wall | Matter | A wire, a throat, a bead, a mass, a thickness |
 
 ### DropZone
 
@@ -72,7 +78,7 @@ JEEVERSE is a progressive web app: a manifest, icons, and `public/sw.js`, which 
 ### How the new parts work
 
 - **Scores are judged on the server.** The rules of a topic game are pure functions in `shared/games`. The browser sends only what the player set, and the server works out the result with the same code. The four original games are real-time and still score in the browser, so they pay no leaderboard XP.
-- **Add a topic game:** write its rules in `shared/games`, register it in `shared/games/index.ts`, and add a scene in `src/topic/scenes`. The tests then check that every level, and 450 made-up ones, can be solved.
+- **Add a topic game:** write its rules in `shared/games` (`kit.ts` shortens games in which a few numbers are set), register it in `shared/games/index.ts`, and add a scene in `src/topic/scenes`. The tests then check that every level, and 450 made-up ones, can be solved.
 - **Multiplayer** is a WebSocket at `/ws` on the same server (`server/realtime`). The server moves the players, runs the clock and holds the answers. Rooms live in memory, so this version runs as **one process**; the file explains what to change for more. A restart ends running matches.
 - **Permissions** are checked in `server/classrooms.ts` and `server/admin.ts`, not in the pages. A teacher reads only their own classrooms and the students in them. Other people get "not found".
 - **Storage** is PostgreSQL when `DATABASE_URL` is set and SQLite otherwise. The same tests run on both.

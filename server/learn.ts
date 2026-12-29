@@ -16,7 +16,8 @@ import { masteryOf, type Rewards } from './rewards'
 
 const CUP_ROUNDS = 5
 /** Week of 4 January 2027. Before it there were twelve games, and a cup must not change its game while it runs. */
-const NEW_POOL = 2975
+/** How many games the cup draws from, and since which week. A new batch of games starts in a later week, so that a running cup never changes. */
+const POOLS = [[0, 12], [2975, 24], [2978, 42]] as const
 const CUP_TRIES = 3
 interface PlayRow { id: number; user_id: number; game: string; level: string; tries: number; hints: number; score: number; solved: number }
 const state = (p: PlayRow): PlayState => ({ id: p.id, tries: p.tries, hints: p.hints, score: p.score, solved: p.solved === 1 })
@@ -24,7 +25,7 @@ const state = (p: PlayRow): PlayState => ({ id: p.id, tries: p.tries, hints: p.h
 /** Weeks run Monday to Sunday in India, where the exams are. */
 export const cupOf = (at: Date) => {
   const india = new Date(at.getTime() + 5.5 * 3_600_000), monday = Math.floor((india.getTime() / 86_400_000 + 3) / 7)
-  const start = new Date((monday * 7 - 3) * 86_400_000), id = start.toISOString().slice(0, 10), pool = monday < NEW_POOL ? 12 : TOPIC_GAMES.length, game = TOPIC_GAMES[monday % pool]
+  const start = new Date((monday * 7 - 3) * 86_400_000), id = start.toISOString().slice(0, 10), pool = POOLS.findLast(([since]) => monday >= since)![1], game = TOPIC_GAMES[monday % pool]
   return { id, game, endsAt: new Date(start.getTime() + 7 * 86_400_000 - 5.5 * 3_600_000).toISOString() }
 }
 export const cupLevel = (cup: { id: string; game: TopicGame }, round: number) => seededLevel(cup.game, `cup|${cup.id}|${round}`, ([1, 1, 2, 2, 3] as const)[round])
