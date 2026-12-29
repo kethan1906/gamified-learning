@@ -14,6 +14,10 @@ import { buffer, dock, ramp, ring, scales, shop, yard } from './mechanics'
 import { balance, capbank, coil, flux, grid, induce, jockey, loads, magsort, meter, puller, radio, rescue, volts } from './electric'
 import { beats, blend, bounce, engine, piston, squeeze, strings, swarm } from './heat'
 import { bind, ewave, fibre, foil, gauge, mirror, polar, rect, scope, slits, tube, zener } from './light'
+import { boiling, formula, gibbs, grams, hess, hotel, ladder, mos, orbital, react } from './matterlab'
+import { hill, icy, ions, pushpull, rates, steady, titre, trade, vapour } from './solutions'
+import { ash, cleaner, dion, pblock, rare, salts, seats, split, trends } from './elements'
+import { auction, depot, dye, flip, isomers, life, route, shelter, traffic, twist } from './organic'
 import { battery, dose } from './reactions'
 import { area, conic } from './space'
 import type { Difficulty, Level, TopicGame } from './types'
@@ -23,7 +27,9 @@ export * from './types'
 export const TOPIC_GAMES: TopicGame[] = [arc, orbit, field, circuit, lens, molecule, leap, slope, drone, cell, heart, gene, loop, bank, pendulum, beam, photo, vault, battery, dose, conic, area, reader, kidney,
   scales, shop, ring, dock, ramp, buffer, yard, crane, span, race, skate, weigh, kepler, wire, venturi, bead, bath, wall,
   piston, squeeze, engine, swarm, blend, bounce, strings, beats, balance, flux, volts, capbank, puller, loads, jockey, coil, meter, magsort, induce, radio, grid, rescue,
-  mirror, fibre, scope, slits, polar, ewave, foil, bind, rect, zener, gauge, tube]
+  mirror, fibre, scope, slits, polar, ewave, foil, bind, rect, zener, gauge, tube,
+  grams, react, formula, orbital, hotel, ladder, mos, boiling, hess, gibbs, vapour, icy, pushpull, steady, trade, ions, rates, hill, titre,
+  trends, pblock, dion, rare, seats, split, cleaner, ash, salts, isomers, shelter, twist, depot, traffic, flip, auction, route, dye, life]
 /** Games that belong to no single topic. */
 export const ACTION_GAMES: TopicGame[] = [dropzone as unknown as TopicGame]
 export const gameById = new Map([...TOPIC_GAMES, ...ACTION_GAMES].map((g) => [g.id, g]))

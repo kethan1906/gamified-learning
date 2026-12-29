@@ -33,7 +33,8 @@ export const lab = <D>(g: Lab<D>) => {
 export { step }
 
 /* ---------- choosing instead of setting ---------- */
-export interface Slot { label: string; options: string[]; answer: number; why: string }
+/** `look` tells the scene what to draw for this slot. */
+export interface Slot { label: string; options: string[]; answer: number; why: string; look?: string }
 export interface Picks { slots: Slot[]; note?: string[] }
 type PickLevel<D> = [title: string, difficulty: Difficulty, data: D, brief: string, hint: string]
 export interface Chooser<D extends Picks> extends Pick<Lab<D>, 'id' | 'name' | 'topic' | 'tagline' | 'run' | 'goals' | 'ideas' | 'how' | 'formulas'> { good: string; levels: PickLevel<D>[]; make: (r: Rng, difficulty: Difficulty) => [data: D, brief: string, hint: string] }
@@ -49,3 +50,11 @@ export const chooser = <D extends Picks>(g: Chooser<D>) => {
 }
 /** Slots for sorting things into the same few groups. */
 export const sortInto = (options: string[], items: [name: string, group: number, why: string][]): Slot[] => items.map(([label, answer, why]) => ({ label, options, answer, why }))
+
+/* ---------- whole numbers that must all be right ---------- */
+export interface Exact<D> extends Omit<Lab<D>, 'out' | 'want' | 'tol' | 'say'> { say: [good: string, bad: string] }
+/** Every dial has one right value, such as the coefficients of an equation. Each right one counts. */
+export const exact = <D>(g: Exact<D>) => {
+  const base = lab<D>({ ...g, out: () => 1, want: () => 1, say: [g.say[0], g.say[1], g.say[1]] })
+  return { ...base, judge: (data: unknown, move: number[]) => { const a = g.answer(data as D), ok = a.filter((x, i) => Math.abs(x - move[i]) < 1e-6).length; return verdict(ok === a.length ? 100 : ok / a.length * 70, [g.say[0], ok ? `${g.say[1]}: ${ok} of ${a.length} right` : g.say[1]], g.lines(data as D, move)) } }
+}
