@@ -17,8 +17,8 @@ const TEAMS = ['Orange', 'Blue'] as const
 const when = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 const copy = (text: string, what: string) => navigator.clipboard.writeText(text).then(() => toast.success(`${what} copied`), () => toast.error('Your browser blocked copying. Select the text instead.'))
 /** Games for the exam of this class, grouped by subject. */
-const gamesFor = (exam: Exam) => TOPIC_GAMES.filter((g) => topicById.get(g.topic)!.unit.exams.includes(exam))
-const GameOptions = ({ exam }: { exam: Exam }) => <>{ACTION_GAMES.map((g) => <option key={g.id} value={g.id}>{g.name}: parachute, recoil and battle</option>)}{EXAMS[exam].subjects.map((s) => <optgroup key={s} label={SUBJECT_NAMES[s]}>{gamesFor(exam).filter((g) => topicById.get(g.topic)!.unit.subject === s).map((g) => <option key={g.id} value={g.id}>{g.name}: {topicById.get(g.topic)!.topic.name}</option>)}</optgroup>)}</>
+const gamesFor = (exam: Exam) => [...TOPIC_GAMES, ...ACTION_GAMES].filter((g) => topicById.get(g.topic)!.unit.exams.includes(exam))
+const GameOptions = ({ exam }: { exam: Exam }) => <>{EXAMS[exam].subjects.map((s) => <optgroup key={s} label={SUBJECT_NAMES[s]}>{gamesFor(exam).filter((g) => topicById.get(g.topic)!.unit.subject === s).map((g) => <option key={g.id} value={g.id}>{g.name}: {topicById.get(g.topic)!.topic.name}</option>)}</optgroup>)}</>
 const UnitOptions = ({ exam }: { exam: Exam }) => <>{EXAMS[exam].subjects.map((s) => <optgroup key={s} label={SUBJECT_NAMES[s]}>{unitsFor(exam, s).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}</optgroup>)}</>
 const Due = ({ a }: { a: { dueAt: string | null } }) => (a.dueAt ? <span className={clsx('badge', new Date(a.dueAt) < new Date() ? 'hard' : 'medium')}>{new Date(a.dueAt) < new Date() ? 'Was due' : 'Due'} {when(a.dueAt)}</span> : null)
 

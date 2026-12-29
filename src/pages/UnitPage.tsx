@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Check } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
-import { LIVE } from '../../shared/games'
+import { gamesOf, LIVE, MORE } from '../../shared/games'
 import { EXAMS, SUBJECT_NAMES, unitById } from '../../shared/syllabus'
 import Doubts from '../components/Doubts'
 import SubjectDiagram from '../components/ui/SubjectDiagram'
@@ -21,7 +21,7 @@ export default function UnitPage() {
   const { id = '' } = useParams(), unit = unitById.get(id), detail = useQuery({ queryKey: ['unit', id], queryFn: () => api.unit(id), enabled: Boolean(unit) }), start = useStartPaper(), learning = useQuery({ queryKey: ['learning'], queryFn: api.learning })
   useTitle(unit?.name ?? 'Chapter not found')
   if (!unit) return <PageHeader title="Chapter not found"><Link to="/learn" className="btn">All subjects</Link></PageHeader>
-  const live = unit.topics.flatMap((t) => (LIVE[t.id] ? [{ topic: t, game: LIVE[t.id] }] : []))
+  const live = unit.topics.flatMap((t) => gamesOf(t.id).map((game) => ({ topic: t, game })))
   return (
     <>
       <Crumbs to={[['Subjects', '/learn'], [SUBJECT_NAMES[unit.subject], `/learn?subject=${unit.subject}`]]} />
@@ -32,8 +32,8 @@ export default function UnitPage() {
           return (
             <div className={`grid items-start gap-6 lg:grid-cols-[7fr_5fr] ${unit.subject}`}>
               <div className="grid gap-6">
-                {live.length > 0 && <section className="grid gap-4 sm:grid-cols-2">{live.map(({ topic, game }) => <Link key={topic.id} to={game.to} className={`tile ${unit.subject}`}><img src={cover(game.id)} alt="" width="640" height="360" /><span className="tile-text"><strong>{game.name}</strong><span>{topic.name}</span></span></Link>)}</section>}
-                <Panel title="Topics"><ul className="grid">{unit.topics.map((t) => { const done = learning.data?.topics.includes(t.id); return <li key={t.id} className="rule grid grid-cols-[26px_minmax(0,1fr)] gap-x-3.5 gap-y-0.5 py-3.5 first:border-0 first:pt-0 last:pb-0"><span className={done ? 'state all' : 'state'}>{done && <Check size={15} strokeWidth={3} aria-label="Finished" />}</span><Link className="topic-link justify-self-start" to={`/topic/${t.id}`}>{t.name}</Link><p className="hint col-start-2">{LIVE[t.id] ? <>Playable as <Link className="link" to={LIVE[t.id].to}>{LIVE[t.id].name}</Link></> : `Game planned, not built yet: ${t.plan[0].toLowerCase()}${t.plan.slice(1)}`}</p></li> })}</ul></Panel>
+                {live.length > 0 && <section className="grid gap-4 sm:grid-cols-2">{live.map(({ topic, game }) => <Link key={topic.id + game.id} to={game.to} className={`tile ${unit.subject}`}><img src={cover(game.id)} alt="" width="640" height="360" /><span className="tile-text"><strong>{game.name}</strong><span>{topic.name}</span></span></Link>)}</section>}
+                <Panel title="Topics"><ul className="grid">{unit.topics.map((t) => { const done = learning.data?.topics.includes(t.id); return <li key={t.id} className="rule grid grid-cols-[26px_minmax(0,1fr)] gap-x-3.5 gap-y-0.5 py-3.5 first:border-0 first:pt-0 last:pb-0"><span className={done ? 'state all' : 'state'}>{done && <Check size={15} strokeWidth={3} aria-label="Finished" />}</span><Link className="topic-link justify-self-start" to={`/topic/${t.id}`}>{t.name}</Link><p className="hint col-start-2">{LIVE[t.id] ? <>Playable as <Link className="link" to={LIVE[t.id].to}>{LIVE[t.id].name}</Link>{MORE[t.id]?.map((g) => <span key={g.id}> and <Link className="link" to={g.to}>{g.name}</Link></span>)}</> : `Game planned, not built yet: ${t.plan[0].toLowerCase()}${t.plan.slice(1)}`}</p></li> })}</ul></Panel>
                 <Panel title="Key ideas"><ol className="ideas">{d.notes.map((n) => <li key={n}>{n}</li>)}</ol></Panel>
                 {video && <Panel title="Video lesson"><iframe className="aspect-video w-full rounded-xl border-0" src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(video)}`} title={`${unit.name} video lesson`} allowFullScreen loading="lazy" /></Panel>}
                 {d.video && !video && <p><a className="link" href={d.video} target="_blank" rel="noreferrer">Watch the video lesson</a></p>}

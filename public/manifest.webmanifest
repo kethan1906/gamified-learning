@@ -6,7 +6,7 @@
     { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Games", "url": "/games", "icons": [{ "src": "/icons/192.png", "sizes": "192x192" }] }, { "name": "DropZone", "url": "/play/dropzone", "icons": [{ "src": "/icons/192.png", "sizes": "192x192" }] }, { "name": "Multiplayer", "url": "/multiplayer", "icons": [{ "src": "/icons/192.png", "sizes": "192x192" }] }
+    { "name": "Games", "url": "/games", "icons": [{ "src": "/icons/192.png", "sizes": "192x192" }] }, { "name": "Subjects", "url": "/learn", "icons": [{ "src": "/icons/192.png", "sizes": "192x192" }] }, { "name": "Multiplayer", "url": "/multiplayer", "icons": [{ "src": "/icons/192.png", "sizes": "192x192" }] }
   ],
   "screenshots": [{ "src": "/icons/wide.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "DropZone" }, { "src": "/icons/tall.jpg", "sizes": "720x1280", "type": "image/jpeg", "form_factor": "narrow", "label": "DropZone on a phone" }]
 }

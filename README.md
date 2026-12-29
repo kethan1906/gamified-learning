@@ -24,9 +24,7 @@ It started as a hackathon prototype with a frontend only. The server, the databa
 
 | Part | What it does |
 | --- | --- |
-| Topic games | 133 games, 666 levels. With the 4 original games they cover **140 of 166 topics**: all of Physics, Chemistry and Mathematics, and 5 of 31 in Biology |
-| Original games | Velocity Rush, Acceleration X, River Rush and Reaction Lab: 12 driving, boat and laboratory missions with graphs of your run |
-| DropZone | A battle royale about physics: 12 levels, alone or against others |
+| Games | 133 topic games with 666 levels, four driving, river and laboratory games, and DropZone. Each one is listed in its chapter. Together they cover **140 of 166 topics**: all of Physics, Chemistry and Mathematics, and 5 of 31 in Biology |
 | Topic pages | Goals, a short explanation and a check question for all 166 topics, by class 11 and 12 |
 | Practice and tests | Practice per unit, unit and subject tests, full mocks in the pattern of JEE Main (75 questions) and NEET (180), with negative marking and a clock on the server |
 | Question bank | 96 written questions, about 80 rules that compute new numbers each time, and fact tables |
@@ -123,7 +121,7 @@ It started as a hackathon prototype with a frontend only. The server, the databa
 
 **DropZone** is one island: jump from a plane, steer a parachute in the wind, take the recoil of foam balls, and stay inside a shrinking zone. The browser sends a list of inputs, and the server plays the same simulation again to get the score.
 
-### The four original games
+### Driving, river and laboratory games
 
 | Game | Missions | What decides the score |
 | --- | --- | --- |

@@ -14,7 +14,6 @@ import SubjectPage from './pages/SubjectPage'
 const LoginPage = lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.LoginPage })))
 const RegisterPage = lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.RegisterPage })))
 const ChapterPage = lazy(() => import('./pages/ChapterPage'))
-const JeeversePage = lazy(() => import('./pages/JeeversePage'))
 const GamesPage = lazy(() => import('./pages/GamesPage'))
 const BreakPage = lazy(() => import('./pages/BreakPage'))
 const LearnPage = lazy(() => import('./pages/LearnPage'))
@@ -63,7 +62,8 @@ const Full = ({ children }: { children: React.ReactNode }) => <Suspense fallback
 /** Visitors see what JEEVERSE is, students go to their dashboard. Links such as /?game=velocity still open that game. */
 function Start() {
   const session = useSession(), { search } = useLocation()
-  if (new URLSearchParams(search).has('game')) return <Full><JeeversePage /></Full>
+  const game = new URLSearchParams(search).get('game')
+  if (game) return <Navigate to={`/play/${encodeURIComponent(game)}`} replace />
   if (session.isPending) return <div className="shell py-10"><Loading /></div>
   return session.data ? <Navigate to="/home" replace /> : <LandingPage />
 }
@@ -72,7 +72,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Start />} />
-      <Route path="/missions" element={<Full><JeeversePage /></Full>} />
+      <Route path="/missions" element={<Navigate to="/games" replace />} />
       <Route path="/play/:id" element={<Full><PlayPage /></Full>} />
       <Route path="/quizzes" element={<LandingPage />} />
       <Route element={<GuestOnly />}>

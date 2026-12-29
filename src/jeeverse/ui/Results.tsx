@@ -68,7 +68,7 @@ export function Results({ mission, result, reward, next, onRetry, onNext, onHome
           {news.map((n) => <p key={n} style={{ color: 'var(--gold)', fontWeight: 700 }}>{n}</p>)}
           <div className="given" style={{ justifyContent: 'center' }}>
             {next && after.unlocked[next] && <button type="button" className="go" onClick={onNext}>Next mission</button>}
-            <button type="button" className={next && after.unlocked[next] ? 'alt' : 'go'} onClick={onRetry}>Retry</button><button type="button" className="alt" onClick={onHome}>Lobby</button>
+            <button type="button" className={next && after.unlocked[next] ? 'alt' : 'go'} onClick={onRetry}>Retry</button><button type="button" className="alt" onClick={onHome}>All levels</button>
           </div>
         </aside>
         <div className="scroll stack" role="tabpanel">

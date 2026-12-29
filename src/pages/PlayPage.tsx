@@ -17,8 +17,10 @@ import { HARD } from '../lib/progress'
 import { SUBJECT_COLORS } from '../topic/diorama'
 import { guest, guestGames, recordGuest } from '../topic/progress'
 import Workbench, { Backdrop, type Judged } from '../topic/Workbench'
+import { GAMES as DRIVEN } from '../../shared/jeeverse'
 import NotFoundPage from './NotFoundPage'
 
+const Driven = lazy(() => import('./DrivenPage'))
 const DropZone = lazy(() => import('../dropzone/Solo'))
 const FRESH: PlayState = { id: 0, tries: 0, hints: 0, score: 0, solved: false }
 
@@ -62,7 +64,9 @@ export default function PlayPage() {
   const session = useSession(), signedIn = Boolean(session.data), learning = useQuery({ queryKey: ['learning'], queryFn: api.learning, enabled: signedIn }), local = useStore(guest).best
   const levels = useMemo(() => (signedIn ? learning.data?.games : guestGames(local))?.find((g) => g.game === id)?.levels ?? {}, [signedIn, learning.data, local, id])
   const chosen = game?.levels.find((l) => l.id === params.get('level'))
-  useEffect(() => { document.title = game ? `${game.name} | JEEVERSE` : 'JEEVERSE' }, [game])
+  useEffect(() => { document.title = `${game?.name ?? DRIVEN.find((g) => g.id === id)?.name ?? 'No such game'} | JEEVERSE` }, [game, id])
+  const driven = DRIVEN.find((g) => g.id === id)
+  if (driven) return <Suspense fallback={null}><Driven key={id} game={driven.id} /></Suspense>
   if (!game) return <NotFoundPage />
   const { unit, topic } = topicById.get(game.topic)!
   if (game.action) return <div className="jv tg" style={{ '--night': SUBJECT_COLORS.physics } as React.CSSProperties}><Suspense fallback={null}><DropZone game={game} levels={levels} signedIn={signedIn} /></Suspense></div>

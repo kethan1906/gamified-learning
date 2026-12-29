@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { Check, ChevronDown, Search, SearchX } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { LIVE } from '../../shared/games'
+import { gamesOf, MORE } from '../../shared/games'
 import { classOf, EXAMS, SUBJECT_NAMES, unitsFor, type Exam, type SubjectId, type Unit } from '../../shared/syllabus'
 import type { GameProgress, Learning } from '../../shared/types'
 import { HARD, pips, progressOf, type Status, type TopicProgress } from '../lib/progress'
@@ -12,14 +12,14 @@ import { Button, Empty, Meter, Ring, Segments, SubjectMark } from './ui'
 const STATUS: Record<Status, string> = { new: 'Not started', started: 'In progress', finished: 'Finished' }
 
 function TopicRow({ unit, topic, p }: { unit: Unit; topic: Unit['topics'][number]; p: TopicProgress }) {
-  const { game, solved, levels, next, status } = p, action = !game ? 'Study' : !solved ? 'Start' : next ? 'Continue' : 'Play again'
+  const { game, solved, levels, next, open, status } = p, action = !game ? 'Study' : !solved ? 'Start' : open ? 'Continue' : 'Play again'
   return (
     <li className="topic">
       <span className={clsx('state', status === 'finished' ? 'all' : solved > 0 && 'some')} style={{ '--share': `${levels ? solved / levels * 100 : 0}%` } as React.CSSProperties} title={STATUS[status]}>{status === 'finished' && <Check size={15} strokeWidth={3} aria-hidden />}<span className="sr-only">{STATUS[status]}</span></span>
       <div className="grid gap-1.5">
         <Link to={`/topic/${topic.id}`} className="topic-link justify-self-start">{topic.name}</Link>
         <p className="hint">{game ? <><b className="font-semibold text-ink">{game.name}.</b> {game.tagline}</> : `Notes and a check question. A game is planned: ${topic.plan[0].toLowerCase()}${topic.plan.slice(1)}`}</p>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5"><span className="badge">Class {classOf(topic.id)}</span>{next && <span className={clsx('badge', HARD[next].badge)}>{solved ? 'Next' : 'Starts'}: {HARD[next].name.toLowerCase()}</span>}{game?.topicGame ? <span className="flex items-center gap-2"><span className="pips w-28" aria-hidden>{pips(levels, solved).map((on, i) => <i key={i} className={on ? 'on' : ''} />)}</span><span className="hint tabular-nums">{solved} of {levels} levels</span></span> : levels > 0 && <span className="hint">{levels} missions</span>}</div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5"><span className="badge">Class {classOf(topic.id)}</span>{next && <span className={clsx('badge', HARD[next].badge)}>{solved ? 'Next' : 'Starts'}: {HARD[next].name.toLowerCase()}</span>}{levels > 0 && <span className="flex items-center gap-2"><span className="pips w-28" aria-hidden>{pips(levels, solved).map((on, i) => <i key={i} className={on ? 'on' : ''} />)}</span><span className="hint tabular-nums">{solved} of {levels} levels</span></span>}{game && MORE[topic.id]?.map((g) => <Link key={g.id} to={g.to} className="link hint">Also: {g.name}</Link>)}</div>
       </div>
       <Link to={p.to} className={clsx('btn btn-small', action !== 'Study' && action !== 'Play again' && 'btn-primary')} aria-label={`${action}: ${game ? `${game.name}, ` : ''}${topic.name}, ${unit.name}`}>{action}</Link>
     </li>
@@ -33,7 +33,7 @@ export default function Syllabus({ exam, subject, onSubject, learning, games }: 
   const query = text.trim().toLowerCase(), read = useMemo(() => progressOf(games, learning), [games, learning]), mastery = new Map(learning?.units.map((u) => [u.id, u.mastery])), filtering = Boolean(query || status || hard || level !== 'all')
   const units = useMemo(() => {
     const hit = (s: string) => query.split(/\s+/).every((w) => s.toLowerCase().includes(w))
-    return unitsFor(exam, query ? undefined : subject).map((unit) => ({ unit, topics: unit.topics.map((t) => ({ t, p: read(t.id) })).filter(({ t, p }) => (!query || hit(`${t.name} ${unit.name} ${unit.branch ?? ''} ${LIVE[t.id]?.name ?? ''}`)) && (level === 'all' || classOf(t.id) === Number(level)) && (!status || p.status === status) && (!hard || String(p.next) === hard)) })).filter((u) => u.topics.length)
+    return unitsFor(exam, query ? undefined : subject).map((unit) => ({ unit, topics: unit.topics.map((t) => ({ t, p: read(t.id) })).filter(({ t, p }) => (!query || hit(`${t.name} ${unit.name} ${unit.branch ?? ''} ${gamesOf(t.id).map((g) => g.name).join(' ')}`)) && (level === 'all' || classOf(t.id) === Number(level)) && (!status || p.status === status) && (!hard || String(p.next) === hard)) })).filter((u) => u.topics.length)
   }, [query, exam, subject, level, status, hard, read])
   const first = units.find((u) => u.topics.some(({ p }) => p.status !== 'finished'))?.unit.id, clear = () => { setText(''); setLevel('all'); setStatus(''); setHard('') }
   let branch = ''
