@@ -8,8 +8,9 @@ JEEVERSE teaches JEE and NEET topics as 3D games. You calculate the launch, the 
 
 | | |
 | --- | --- |
-| ![Games](screenshots/games.jpg) | ![Dashboard](screenshots/dashboard.jpg) |
-| ![Cell Explorer](screenshots/cell.jpg) | ![Answer Arena, two players](screenshots/arena.jpg) |
+| ![Start page](screenshots/landing.jpg) | ![Dashboard](screenshots/dashboard.jpg) |
+| ![A solved level](screenshots/game-result.jpg) | ![Subjects and chapters](screenshots/subjects.jpg) |
+| ![Dashboard, dark theme](screenshots/dashboard-dark.jpg) | ![Answer Arena, two players](screenshots/arena.jpg) |
 
 **Contents:** [Features](#features) · [Games](#games) · [Technology](#technology-stack) · [Architecture](#architecture) · [Setup](#setup) · [Environment variables](#environment-variables) · [Database](#database) · [Deployment](#deployment) · [AI doubt answers](#ai-doubt-answers) · [Adding a game](#adding-a-game) · [API](#api) · [Testing](#testing) · [Limits](#known-limits)
 
@@ -37,6 +38,7 @@ It started as a hackathon prototype with a frontend only. The server, the databa
 | Classrooms | A teacher makes a classroom and students join with its code. Assignments, teams, live matches and a report per student |
 | Doubts | Search over JEEVERSE's own notes. With an AI key, an answer written from them |
 | Admin | Accounts, activity, classrooms, questions, import, lessons, topic texts, hiding games, reports and an audit log |
+| Design | One design system, light and dark (follows the device, or chosen in Settings), with layouts for phone, tablet and desktop |
 | Guests | Can play every game without an account. Scores stay on the device |
 | App | Installable (PWA), with an offline page. This is not a native app |
 
@@ -191,6 +193,8 @@ tests/                      Vitest suites          dev/   tools for pictures and
 
 **The server decides.** The browser sends a move, never a score. The server judges it with the same code from `shared/`, stores it and pays the XP once. The exceptions are the four original games and the break games, which are measured in the browser: they stay on the player's own page and never count on the leaderboard.
 
+**One set of design tokens.** Colours, sizes, radii and shadows of the pages, for both themes, are in `src/styles/tokens.css`. The components that use them are in `src/styles/index.css` and `src/components/ui/`, and the navigation is one list in `src/components/layout/nav.ts`. The full-screen games keep their own scope (`.jv`) with the same type, shapes and violet.
+
 **Security.** Passwords are hashed with scrypt. The session token is in an `HttpOnly`, `SameSite=Strict` cookie, and only its hash is stored. Every admin and classroom route checks permission on the server. Inputs are checked with Zod, SQL uses parameters only, and sign-in is limited per visitor. A strict content security policy is set. Sockets from other sites are refused.
 
 ## Setup
@@ -336,7 +340,7 @@ npm run lint
 npm run build     # type check and production build
 ```
 
-Set `TEST_DATABASE_URL` to an empty PostgreSQL database to run the same tests there. They cover accounts, permissions, scoring, XP, streaks, the leaderboard, the cup, classrooms, matches, restarts, hostile requests, and every level of every topic game. The screens have no automated tests in this repository. They were checked in a headless browser at phone, tablet and desktop widths.
+Set `TEST_DATABASE_URL` to an empty PostgreSQL database to run the same tests there. They cover accounts, permissions, scoring, XP, streaks, the leaderboard, the cup, classrooms, matches, restarts, hostile requests, and every level of every topic game. Two small suites cover the text of AI answers (it can never become markup) and topic progress. The screens themselves have no automated tests in this repository. They were checked in a headless browser at phone, tablet and desktop widths, in both themes.
 
 ## Known limits
 

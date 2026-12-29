@@ -1,11 +1,12 @@
 /** All classrooms of a teacher or a student. */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { School } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { EXAMS, type Exam } from '../../shared/syllabus'
 import type { ClassSummary } from '../../shared/types'
-import { Button, PageHeader, Panel, QueryState } from '../components/ui'
+import { Button, Empty, ExamSwitch, PageHeader, Panel, QueryState } from '../components/ui'
 import { useMe } from '../hooks/useMe'
 import { api } from '../lib/api'
 
@@ -21,12 +22,12 @@ export default function ClassroomsPage() {
     <>
       <PageHeader title="Classrooms" intro={teacher ? 'Set work, run live matches and see how each student is doing.' : 'Join your teacher\'s classroom with its code. Your teacher then sees your progress in JEEVERSE.'} />
       <QueryState query={rooms}>{({ teaching, joined }) => <>
-        {teacher && <Panel title="You teach">{teaching.length ? <Rooms list={teaching} mine /> : <p className="soft">You have no classroom yet. Make one below and give its code to your students.</p>}</Panel>}
-        {(joined.length > 0 || !teacher) && <Panel title="You belong to">{joined.length ? <Rooms list={joined} mine={false} /> : <p className="soft">You are not in a classroom yet.</p>}</Panel>}
+        {teacher && <Panel title="You teach">{teaching.length ? <Rooms list={teaching} mine /> : <Empty icon={School} title="No classroom yet"><p>Make one below and give its code to your students.</p></Empty>}</Panel>}
+        {(joined.length > 0 || !teacher) && <Panel title="You belong to">{joined.length ? <Rooms list={joined} mine={false} /> : <Empty icon={School} title="You are not in a classroom yet"><p>Enter the code from your teacher below.</p></Empty>}</Panel>}
       </>}</QueryState>
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        {teacher && <Panel title="New classroom"><form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); create.mutate() }}><label className="grid gap-1.5"><span className="font-bold">Name</span><input className="input" maxLength={60} placeholder="Class 12 B, Physics" value={name} onChange={(e) => setName(e.target.value)} /></label><div className="flex gap-2" role="group" aria-label="Exam">{(['jee', 'neet'] as const).map((x) => <button key={x} type="button" className="toggle" aria-pressed={exam === x} onClick={() => setExam(x)}>{EXAMS[x].name}</button>)}</div><Button type="submit" variant="primary" className="justify-self-start" busy={create.isPending} disabled={name.trim().length < 2}>Create classroom</Button></form></Panel>}
-        <Panel title="Join a classroom"><form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); join.mutate() }}><label className="grid gap-1.5"><span className="font-bold">Classroom code</span><input className="input !w-44 uppercase tracking-widest" maxLength={10} value={code} onChange={(e) => setCode(e.target.value)} /></label><Button type="submit" variant={teacher ? undefined : 'primary'} busy={join.isPending} disabled={code.trim().length < 6}>Join</Button></form><p className="hint mt-3">Six letters and digits from your teacher. This is not the code of a match room.</p></Panel>
+        {teacher && <Panel title="New classroom"><form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); create.mutate() }}><label className="grid gap-1.5"><span className="font-semibold">Name</span><input className="input" maxLength={60} placeholder="Class 12 B, Physics" value={name} onChange={(e) => setName(e.target.value)} /></label><div><ExamSwitch exam={exam} onChange={setExam} /></div><Button type="submit" variant="primary" className="justify-self-start" busy={create.isPending} disabled={name.trim().length < 2}>Create classroom</Button></form></Panel>}
+        <Panel title="Join a classroom"><form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); join.mutate() }}><label className="grid gap-1.5"><span className="font-semibold">Classroom code</span><input className="input !w-44 uppercase tracking-widest" maxLength={10} value={code} onChange={(e) => setCode(e.target.value)} /></label><Button type="submit" variant={teacher ? undefined : 'primary'} busy={join.isPending} disabled={code.trim().length < 6}>Join</Button></form><p className="hint mt-3">Six letters and digits from your teacher. This is not the code of a match room.</p></Panel>
       </div>
     </>
   )

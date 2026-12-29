@@ -62,7 +62,7 @@ function Lobby({ game, setGame, go, user, links, signIn, more }: { game: GameKey
     <div className="lobby">
       <header>
         <button type="button" className="who" onClick={() => go({ at: 'history' })} aria-label={`${user?.name ?? save.name}, level ${p.level}. Open history`}>
-          <span className="lvl num">{p.level}</span><span style={{ display: 'grid', textAlign: 'left', width: 158, whiteSpace: 'nowrap' }}><b style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.name ?? save.name}</b><span className="bar"><i style={{ width: `${(p.into / p.span) * 100}%` }} /></span><small className="dim num"><span className="rank">{p.rank}, </span>{p.into}/{p.span} XP</small></span>
+          <span className="lvl num">{p.level}</span><span style={{ display: 'grid', textAlign: 'left', width: 158, whiteSpace: 'nowrap' }}><b style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user?.name ?? save.name}</b><span className="bar"><i style={{ width: `${(p.into / p.span) * 100}%` }} /></span><small className="dim num"><span className="title">{p.rank}, </span>{p.into}/{p.span} XP</small></span>
         </button>
         <span className="who num streak" style={{ padding: '10px 14px' }} title="Days in a row"><Flame size={18} aria-hidden />{p.streak}</span>
         <span className="fill" />
@@ -116,8 +116,8 @@ function Brief({ mission, onBack, onStart }: { mission: MissionId; onBack: () =>
     <div className="sheet solid"><Head title={m.title} onBack={onBack}><div role="tablist" className="given" style={{ flexWrap: 'nowrap' }}>{([['learn', 'Learn'], ['mission', 'Mission'], ['jee', 'JEE questions']] as const).map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className="tab" onClick={() => setTab(id)}>{label}</button>)}</div></Head>
       {tab === 'learn' && <div className="scroll stack" role="tabpanel">
         <div className="cards">{lesson.cards.map((c) => <section key={c.title} className="box"><h3>{c.title}</h3>{c.visual && <Visual id={c.visual} />}<p>{c.text}</p></section>)}
-          <section className="box"><h3>Formulas</h3>{lesson.formulas.map((f) => <div key={f.math} className="formula"><b>{f.math}</b><span className="dim">{f.means}</span></div>)}</section>
-          <section className="box"><h3>Words you need</h3>{lesson.terms.map(([t, d]) => <div key={t} className="formula"><b>{t}</b><span className="dim">{d}</span></div>)}</section></div>
+          <section className="box"><h3>Formulas</h3>{lesson.formulas.map((f) => <div key={f.math} className="fact"><b>{f.math}</b><span className="dim">{f.means}</span></div>)}</section>
+          <section className="box"><h3>Words you need</h3>{lesson.terms.map(([t, d]) => <div key={t} className="fact"><b>{t}</b><span className="dim">{d}</span></div>)}</section></div>
         <div style={{ position: 'sticky', bottom: 0, display: 'flex', justifyContent: 'flex-end' }}><button type="button" className="go" onClick={() => setTab('mission')}>To the mission</button></div>
       </div>}
       {tab === 'mission' && <div className="two" role="tabpanel" style={{ minHeight: 0 }}>

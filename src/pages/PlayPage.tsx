@@ -1,7 +1,7 @@
 /** One topic game: the idea, the levels, and the way back to the syllabus. Guests can play; accounts keep their scores. */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, BookOpen, Lightbulb } from 'lucide-react'
+import { ArrowLeft, BookOpen, Check, Lightbulb } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import '../jeeverse/ui/jeeverse.css'
 import '../topic/topic.css'
@@ -13,6 +13,7 @@ import { useSession } from '../hooks/useMe'
 import { play as sound, wakeAudio } from '../jeeverse/core/audio'
 import { useStore } from '../jeeverse/core/store'
 import { api } from '../lib/api'
+import { HARD } from '../lib/progress'
 import { SUBJECT_COLORS } from '../topic/diorama'
 import { guest, guestGames, recordGuest } from '../topic/progress'
 import Workbench, { Backdrop, type Judged } from '../topic/Workbench'
@@ -34,7 +35,7 @@ function Play({ game, level, signedIn, onBack, onNext, levels }: { game: TopicGa
     const begun = state.id ? state : await api.startPlay(game.id, level.id), r = await api.move(begun.id, move)
     setState(r.play)
     if (r.verdict.solved) for (const key of ['me', 'learning', 'dashboard', 'unit', 'leaderboard', 'notifications', 'shop']) void client.invalidateQueries({ queryKey: [key] })
-    return { verdict: r.verdict, note: r.verdict.solved ? <p>{r.play.score < r.verdict.score && <>Your score is <b>{r.play.score}</b> after {r.play.tries} {r.play.tries === 1 ? 'try' : 'tries'}{r.play.hints ? ' and a hint' : ''}. </>}<b className="note">{r.xp ? `+${r.xp} XP` : 'No new XP: your best score stands.'}</b>{r.newBadges.map((id) => <b key={id} className="note"> New badge: {BADGES.find((b) => b.id === id)!.name}.</b>)}</p> : undefined }
+    return { verdict: r.verdict, note: r.verdict.solved ? <p>{r.play.score < r.verdict.score && <>Your score is <b>{r.play.score}</b> after {r.play.tries} {r.play.tries === 1 ? 'try' : 'tries'}{r.play.hints ? ' and a hint' : ''}. </>}{r.xp ? <b className="earned">+{r.xp} XP</b> : <b className="note">No new XP: your best score stands.</b>}{r.newBadges.map((id) => <b key={id} className="note"> New badge: {BADGES.find((b) => b.id === id)!.name}.</b>)}</p> : undefined }
   }, [client, game, level, signedIn, state])
 
   const askHint = async () => {
@@ -75,9 +76,10 @@ export default function PlayPage() {
           <Backdrop game={game} />
           <header className="bar-top" style={{ zIndex: 5 }}><button type="button" className="icon" aria-label="Back" onClick={() => (history.length > 1 ? navigate(-1) : navigate('/games'))}><ArrowLeft size={20} /></button><span className="fill" /><Link className="alt" to={`/learn/${unit.id}`}><BookOpen size={18} aria-hidden />{unit.name}</Link></header>
           <main className="intro"><div>
-            <div><p className="dim" style={{ marginBottom: 10 }}>{SUBJECT_NAMES[unit.subject]}, {topic.name.toLowerCase()}</p><h1>{game.name}</h1></div>
+            <div><p className="dim" style={{ marginBottom: 10, fontSize: 15.5 }}>{SUBJECT_NAMES[unit.subject]}: {topic.name}</p><h1>{game.name}</h1></div>
             <p className="lead">{game.tagline}</p>
-            <div className="given" style={{ gap: 12, alignItems: 'center' }}><button type="button" className="go" style={{ width: 'auto', minWidth: 190 }} onClick={() => open(first)}>{Object.values(levels).some((l) => l.solved) ? 'Continue' : 'Play'}</button>{strip}</div>
+            <button type="button" className="go" style={{ minWidth: 190, minHeight: 54, justifySelf: 'start' }} onClick={() => open(first)}>{Object.values(levels).some((l) => l.solved) ? 'Continue' : 'Play'}</button>
+            <section><h3>Levels</h3><ol className="pick">{game.levels.map((l, i) => { const mine = levels[l.id]; return <li key={l.id}><button type="button" className={l === first ? 'now' : ''} onClick={() => open(l)}><strong>{i + 1}. {l.title}</strong><span><span className="hard">{([1, 2, 3] as const).map((n) => <i key={n} className={n <= l.difficulty ? 'on' : ''} />)}<em>{HARD[l.difficulty].name}</em></span>{mine?.solved && <span className="done"><Check size={15} strokeWidth={3} aria-label="Solved, best score" />{mine.best}</span>}</span></button></li> })}</ol></section>
             {game.ideas.map((c) => <section key={c.title} className="idea"><h3>{c.title}</h3><p>{c.text}</p></section>)}
             <section><h3>How to play</h3><ol>{game.how.map((h) => <li key={h}>{h}</li>)}</ol></section>
             <section><h3>Afterwards you can</h3><ul>{game.goals.map((g) => <li key={g}>{g}</li>)}</ul></section>

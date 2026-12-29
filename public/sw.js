@@ -2,7 +2,7 @@
  * Makes JEEVERSE installable and quick to open. Built files have a hash in their name and never change, so they are kept.
  * Pages always come from the network first. Nothing under /api is ever stored: scores and accounts must be live.
  */
-const KEEP = 'jeeverse-1', MOST = 220
+const KEEP = 'jeeverse-2', MOST = 220
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(KEEP).then((c) => c.addAll(['/offline.html', '/favicon.svg']))); self.skipWaiting() })
 self.addEventListener('activate', (e) => { e.waitUntil((async () => { for (const k of await caches.keys()) if (k !== KEEP) await caches.delete(k); await self.clients.claim() })()) })
 self.addEventListener('fetch', (e) => {

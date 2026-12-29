@@ -1,6 +1,7 @@
 /** The scene and the panel beside it. Solo play, the weekly cup and duels all use this; they differ in who judges the move. */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
+import { Check, X } from 'lucide-react'
 import type { Control, Level, TopicGame, Verdict } from '../../shared/games/types'
 import { topicById } from '../../shared/syllabus'
 import { wakeAudio } from '../jeeverse/core/audio'
@@ -88,7 +89,8 @@ export default function Workbench({ game, level, judge, closed, top, head, after
     }).catch((e: unknown) => { console.error(e); if (alive) setDead(true) })
     return () => { alive = false; watch.disconnect(); stage.current = null; d?.dispose(); canvas.remove() }
   }, [game, level, subject, pick])
-  useEffect(() => { if (!busy) stage.current?.scene.preview(move) }, [move, busy, ready])
+  // What happened stays on the screen beside its explanation until a value is changed.
+  useEffect(() => { if (!busy && !result) stage.current?.scene.preview(move) }, [move, busy, ready, result])
   useEffect(() => { onMove?.(move) }, [move, onMove])
 
   const said = useRef<HTMLDivElement>(null)
@@ -99,7 +101,7 @@ export default function Workbench({ game, level, judge, closed, top, head, after
     wakeAudio(); setBusy(true); setResult(null); setProblem('')
     try {
       const judged = await judge(move)
-      if (stage.current) { await stage.current.scene.run(move, judged.verdict); stage.current?.scene.reveal?.(move, judged.verdict) }
+      if (stage.current) { stage.current.scene.preview(move); await stage.current.scene.run(move, judged.verdict); stage.current?.scene.reveal?.(move, judged.verdict) }
       setResult(judged)
     } catch (e) { setProblem((e as Error).message) } finally { setBusy(false) }
   }
@@ -108,6 +110,7 @@ export default function Workbench({ game, level, judge, closed, top, head, after
     <>
       <div ref={host} className="view" />
       {dead && <p style={{ position: 'absolute', top: 90, left: 20, maxWidth: 420 }}>This device cannot start WebGL 2, so the 3D scene is missing. You can still set the values and have them judged.</p>}
+      {!ready && !dead && <p className="busy" role="status"><i aria-hidden />Setting up the scene</p>}
       <header className="bar-top">{top}</header>
       <section ref={panel} className="work" aria-label="Your work">
         <div className="scroll">
@@ -121,8 +124,8 @@ export default function Workbench({ game, level, judge, closed, top, head, after
                 <button type="button" className="slot" aria-expanded={slot === i} disabled={busy || closed} onClick={() => setSlot(i)}><span className="slot-name">{c.label}</span><b className={clsx(move[i] < 0 && 'none')}>{c.options[move[i]] ?? 'Choose'}</b></button>
                 {slot === i && !closed && <div className="choices" role="group" aria-label={c.label}>{c.options.map((o, k) => <button key={o} type="button" aria-pressed={move[i] === k} disabled={busy} onClick={() => pick(i, k)}>{o}</button>)}</div>}
               </div>))}
-          {v && <div ref={said} role="status" style={{ display: 'grid', gap: 12 }}>
-            <div className="verdict-line"><span className={v.solved ? 't-good' : 't-bad'}>{v.headline}</span><span className="num">{v.score}</span></div>
+          {v && <div ref={said} role="status" className={clsx('outcome', !v.solved && 'not')}>
+            <div className="verdict-line"><i aria-hidden>{v.solved ? <Check size={20} strokeWidth={3} /> : <X size={20} strokeWidth={3} />}</i><span>{v.headline}</span><span className="num">{v.score}<small>of 100</small></span></div>
             {result.note}
             {v.lines.length > 0 && <ul className="working">{v.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>}
           </div>}

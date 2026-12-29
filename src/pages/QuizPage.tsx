@@ -7,13 +7,13 @@ import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { BADGES } from '../../shared/progression'
 import type { AnswerResult, Attempt, QuizResult } from '../../shared/types'
-import { Button, Meter, Panel, QueryState } from '../components/ui'
+import { Button, Meter, Panel, QueryState, useTitle } from '../components/ui'
 import ScoreRing from '../components/ui/ScoreRing'
 import { api } from '../lib/api'
 
 const KEYS = ['A', 'B', 'C', 'D']
 
-const exitFor = (attempt: Attempt) => (attempt.subjectId ? { to: `/subjects/${attempt.subjectId}`, label: 'Back to the subject' } : { to: '/home', label: 'Back home' })
+const exitFor = (attempt: Attempt) => (attempt.subjectId ? { to: `/subjects/${attempt.subjectId}`, label: 'Back to the subject' } : { to: '/home', label: 'Back to the dashboard' })
 
 function Results({ attempt, answers, result, onRetry }: { attempt: Attempt; answers: Record<string, AnswerResult>; result: QuizResult; onRetry: () => void }) {
   const share = result.score / result.total
@@ -25,8 +25,8 @@ function Results({ attempt, answers, result, onRetry }: { attempt: Attempt; answ
         <h1 className="page-title">{share === 1 ? 'Perfect!' : share >= 0.6 ? 'Nice work!' : 'Good practice!'}</h1>
         <ScoreRing share={share}>
           <span className="soft">You scored</span>
-          <span className="font-display text-[44px] font-semibold leading-none tracking-[-0.04em]">{result.score}/{result.total}</span>
-          <span className="tag justify-self-center !bg-pop !text-[#14100a]">+{result.xp} XP</span>
+          <span className="text-[44px] font-semibold leading-none tracking-[-0.04em]">{result.score}/{result.total}</span>
+          <span className="badge xp justify-self-center">+{result.xp} XP</span>
         </ScoreRing>
         <div className="grid justify-items-center gap-2">
           {result.levelUp && <p className="caption"><strong>Level up!</strong> You are now a {result.levelUp}.</p>}
@@ -88,6 +88,7 @@ function Player({ attempt, onRetry }: { attempt: Attempt; onRetry: () => void })
     return () => window.removeEventListener('keydown', onKey)
   })
 
+  useTitle(attempt.title)
   if (showResults && result) return <Results attempt={attempt} answers={answers} result={result} onRetry={onRetry} />
 
   const answered = Object.keys(answers).length
@@ -114,7 +115,7 @@ function Player({ attempt, onRetry }: { attempt: Attempt; onRetry: () => void })
           <div aria-live="polite">
             {answer && (
               <div className="grid gap-4">
-                <div className="explain"><strong className="text-lg font-semibold">{answer.correct ? 'Correct!' : 'Not quite.'}{answer.xp > 0 && ` +${answer.xp} XP`}</strong><p className="mt-1">{answer.explanation}</p></div>
+                <div className="explain"><strong className="text-lg font-semibold">{answer.correct ? 'Correct!' : 'Not quite.'}</strong>{answer.xp > 0 && <span className="badge xp ml-2.5">+{answer.xp} XP</span>}<p className="mt-1">{answer.explanation}</p></div>
                 <button ref={nextButton} type="button" className="btn btn-primary justify-self-end" onClick={() => (isLast ? setShowResults(true) : setIndex(index + 1))}>{isLast ? 'See results' : 'Next question'}</button>
               </div>
             )}

@@ -1,0 +1,41 @@
+/* Design tokens. Every colour, size and shadow of the pages comes from here. The games have their own scope (.jv). */
+:root {
+  color-scheme: light;
+  /* Surfaces, from the page upwards */
+  --paper: #f6f7fc; --surface: #ffffff; --raised: #ffffff; --sunken: #eceef7; --overlay: rgb(14 18 38 / .55);
+  /* Text and lines */
+  --ink: #12162d; --ink-soft: #555c7c; --hair: #e1e4f0; --field-line: #858ba8;
+  /* Brand: violet acts, blue supports, gold is only ever XP and rewards */
+  --brand: #6250f0; --brand-hover: #5140dc; --brand-ink: #4c3bd4; --brand-tint: #ebe8ff; --on-brand: #ffffff;
+  --blue: #2f6bff; --highlight: linear-gradient(115deg, #6250f0, #3a6df6);
+  --gold: #ffc53d; --gold-ink: #7a4f00; --gold-tint: #fff3d3; --on-gold: #2b1d00;
+  /* Meaning */
+  --good: #0c7a50; --good-tint: #dcf5e9; --warn: #8a5a00; --warn-tint: #fff0cc; --bad: #c02d3f; --bad-tint: #ffe6e8; --on-state: #ffffff;
+  /* Subjects: `-c` for lines and text, `-tint` behind them, `-deep` behind white text and pictures */
+  --physics-c: #1f63e0; --physics-tint: #e4edff; --chemistry-c: #0b7d6c; --chemistry-tint: #d9f4ee; --mathematics-c: #7b3fd6; --mathematics-tint: #f1e6ff; --biology-c: #c02f63; --biology-tint: #ffe5ee;
+  --physics-deep: #17365e; --chemistry-deep: #0d4b46; --mathematics-deep: #4b2d6e; --biology-deep: #5e2238;
+  /* Shape and depth */
+  --r-s: 8px; --r-m: 12px; --r-l: 18px; --r-xl: 26px; --r-full: 99px;
+  --shadow-1: 0 1px 2px rgb(24 28 66 / .05); --shadow-2: 0 10px 30px -12px rgb(24 28 66 / .22);
+  --speed: .16s; --ease: cubic-bezier(.2, .8, .2, 1);
+  /* Older names that many pages use */
+  --panel: var(--surface); --field: var(--surface); --track: var(--sunken); --caption: var(--sunken); --pop: var(--gold); --on-tone: var(--on-gold); --link: var(--brand-ink); --zap: var(--brand); --primary: var(--brand); --primary-hover: var(--brand-hover); --on-primary: var(--on-brand);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #0b0f20; --surface: #141930; --raised: #1b2140; --sunken: #20274a; --overlay: rgb(4 6 16 / .7);
+  --ink: #eef0fc; --ink-soft: #a7aece; --hair: #272e52; --field-line: #6d76a3;
+  --brand: #6f5ff5; --brand-hover: #7f70ff; --brand-ink: #b0a6ff; --brand-tint: #262551; --blue: #6c9bff; --highlight: linear-gradient(115deg, #5a48e6, #2f5fdc);
+  --gold-ink: #ffd36b; --gold-tint: #37301b;
+  --good: #5fd6a2; --good-tint: #14372f; --warn: #ffcb66; --warn-tint: #392f18; --bad: #ff8f9b; --bad-tint: #40202f; --on-state: #0b0f20;
+  --physics-c: #7fa9ff; --physics-tint: #1a2b55; --chemistry-c: #58d1ba; --chemistry-tint: #123a3a; --mathematics-c: #c49bff; --mathematics-tint: #31244f; --biology-c: #ff8fb2; --biology-tint: #44203a;
+  --shadow-1: none; --shadow-2: 0 14px 34px -14px rgb(0 0 0 / .7);
+}
+
+/* One subject at a time: inside these, --c, --tint and --deep follow the subject. */
+.physics { --c: var(--physics-c); --tint: var(--physics-tint); --deep: var(--physics-deep); }
+.chemistry { --c: var(--chemistry-c); --tint: var(--chemistry-tint); --deep: var(--chemistry-deep); }
+.mathematics { --c: var(--mathematics-c); --tint: var(--mathematics-tint); --deep: var(--mathematics-deep); }
+.biology { --c: var(--biology-c); --tint: var(--biology-tint); --deep: var(--biology-deep); }
+.neet, .daily, .mixed { --c: var(--brand-ink); --tint: var(--brand-tint); --deep: #2b2a6b; }

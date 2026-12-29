@@ -8,7 +8,7 @@ import { toast } from 'sonner'
 import { BADGES } from '../../shared/progression'
 import { SUBJECT_NAMES, unitById } from '../../shared/syllabus'
 import type { Paper, PaperQuestion, Response, Solution } from '../../shared/types'
-import { Button, Meter, PageHeader, Panel, QueryState } from '../components/ui'
+import { Button, Confirm, Meter, PageHeader, Panel, QueryState, Segments, useTitle } from '../components/ui'
 import { api } from '../lib/api'
 
 const KEYS = ['A', 'B', 'C', 'D']
@@ -28,7 +28,7 @@ function Question({ q, n, response, solution, locked, saved, onAnswer, onSave }:
   return (
     <article className="grid gap-4">
       <div className="flex flex-wrap items-center gap-2"><strong className="text-lg">Question {n}</strong><span className={clsx('badge capitalize', q.difficulty)}>{q.difficulty}</span><span className="badge">{unitById.get(q.unit)!.name}</span>{q.source && <span className="badge">{q.source}</span>}<span className="flex-1" /><button type="button" className="chip" aria-pressed={saved} aria-label={saved ? 'Remove bookmark' : 'Bookmark this question'} onClick={onSave}><Bookmark size={17} fill={saved ? 'currentColor' : 'none'} aria-hidden /></button></div>
-      <h2 className="whitespace-pre-line text-[21px] font-medium leading-snug">{q.prompt}</h2>
+      <h2 className="whitespace-pre-line text-[20px] font-semibold !leading-snug !tracking-[-0.01em]">{q.prompt}</h2>
       {q.options ? <div className="grid gap-3" role="radiogroup" aria-label="Options">{q.options.map((o, i) => {
         const right = solution?.answer === i, wrong = solution && value === i && !right
         return <button key={o} type="button" role="radio" aria-checked={value === i} className={clsx('option', right && 'right', wrong && 'wrong', !solution && value === i && 'chosen')} disabled={locked} onClick={() => onAnswer(i)}><span className="key">{right ? <Check size={18} aria-label="Right answer" /> : wrong ? <X size={18} aria-label="Your answer, wrong" /> : KEYS[i]}</span>{o}</button>
@@ -50,9 +50,9 @@ function Review({ paper, onSave }: { paper: Paper; onSave: (id: string) => void 
       {Boolean(paper.xp || paper.newBadges?.length) && <p className="caption"><strong>+{paper.xp} XP.</strong>{paper.newBadges?.map((b) => ` New badge: ${BADGES.find((x) => x.id === b)!.name}.`)}</p>}
       {(subjects.length > 1 || units.length > 1) && <div className="grid items-start gap-6 md:grid-cols-2">
         {subjects.length > 1 && <Panel title="By subject"><table className="plain"><thead><tr><th>Subject</th><th>Right</th><th>Wrong</th><th>Marks</th><th>Time</th></tr></thead><tbody>{subjects.map((s) => <tr key={s.k}><td>{SUBJECT_NAMES[s.k as 'physics']}</td><td>{s.right}/{s.total}</td><td>{s.wrong}</td><td>{s.right * paper.right + s.wrong * paper.wrong}</td><td>{clock(s.seconds)}</td></tr>)}</tbody></table></Panel>}
-        <Panel title="Units to look at first"><ul className="recent">{units.slice(0, 6).map((u) => <li key={u.k}><Link className="link" to={`/learn/${u.k}`}>{unitById.get(u.k)!.name}</Link><span /><b className="tabular-nums">{u.right}/{u.total}</b></li>)}</ul></Panel>
+        <Panel title="Chapters to look at first"><ul className="recent">{units.slice(0, 6).map((u) => <li key={u.k}><Link className="link" to={`/learn/${u.k}`}>{unitById.get(u.k)!.name}</Link><span /><b className="tabular-nums">{u.right}/{u.total}</b></li>)}</ul></Panel>
       </div>}
-      <div className="flex flex-wrap items-center gap-2"><h2 className="panel-title mr-3">Solutions</h2>{([['all', 'All'], ['wrong', `Wrong (${wrong})`], ['skipped', `Skipped (${rows.length - right - wrong})`]] as const).map(([k, l]) => <button key={k} type="button" className="toggle" aria-pressed={only === k} onClick={() => setOnly(k)}>{l}</button>)}</div>
+      <div className="flex flex-wrap items-center gap-2"><h2 className="panel-title mr-3">Solutions</h2><Segments label="Show" value={only} options={[['all', 'All'], ['wrong', `Wrong (${wrong})`], ['skipped', `Skipped (${rows.length - right - wrong})`]]} onChange={setOnly} /></div>
       {wrong > 0 && <p className="hint">The {wrong} you got wrong {wrong === 1 ? 'is' : 'are'} on your <Link className="link" to="/revise">revision list</Link> for tomorrow.</p>}
       {shown.length === 0 && <p className="soft">None.</p>}
       {shown.map(({ q, n, s, r }) => <Panel key={q.id}><Question q={q} n={n} response={r} solution={s} locked saved={paper.saved.includes(q.id)} onAnswer={() => {}} onSave={() => onSave(q.id)} /></Panel>)}
@@ -64,6 +64,7 @@ function Sitting({ paper }: { paper: Paper }) {
   const client = useQueryClient(), key = ['paper', paper.id], patch = (f: (p: Paper) => Paper) => client.setQueryData<Paper>(key, (p) => p && f(p))
   const [index, setIndex] = useState(() => Math.max(0, paper.questions.findIndex((q) => paper.responses[q.id]?.value == null))), [ask, setAsk] = useState(false), [now, setNow] = useState(Date.now())
   const q = paper.questions[index], response = paper.responses[q.id], solution = paper.solutions[q.id], since = useRef(Date.now()), spent = useRef<Record<string, number>>({}), palette = useRef<HTMLDialogElement>(null)
+  useTitle(paper.title)
   // The page may have the wrong time. Only the difference to the server's clock matters.
   const offset = useMemo(() => Date.parse(paper.now) - Date.now(), [paper.now]), left = paper.endsAt ? (Date.parse(paper.endsAt) - now - offset) / 1000 : null
 
@@ -100,7 +101,7 @@ function Sitting({ paper }: { paper: Paper }) {
       </div>
       <aside className="panel hidden !p-5 lg:grid lg:gap-5"><p className="hint">{answered} answered, {paper.questions.length - answered} left{paper.timed ? `, ${marked} marked` : ''}</p><div className="grid max-h-[60vh] gap-4 overflow-y-auto pr-1">{grid}</div><Button variant="primary" busy={submitting} onClick={() => (paper.timed ? setAsk(true) : submit())}>{paper.timed ? 'Submit paper' : 'Finish'}</Button></aside>
       <dialog ref={palette} className="sheet" aria-label="Questions"><div className="grid gap-4">{grid}<Button variant="primary" onClick={() => { palette.current?.close(); if (paper.timed) setAsk(true); else submit() }}>{paper.timed ? 'Submit paper' : 'Finish'}</Button><Button onClick={() => palette.current?.close()}>Close</Button></div></dialog>
-      {ask && <div className="modal" role="alertdialog" aria-label="Submit the paper?"><div className="panel grid gap-4"><h2 className="panel-title">Submit the paper?</h2><p>{answered} of {paper.questions.length} answered{marked ? `, ${marked} still marked for review` : ''}. You cannot change anything afterwards.</p><div className="flex gap-3"><Button variant="primary" busy={submitting} onClick={() => { setAsk(false); submit() }}>Submit</Button><Button onClick={() => setAsk(false)}>Keep working</Button></div></div></div>}
+      <Confirm open={ask} title="Submit the paper?" action="Submit" primary busy={submitting} onYes={() => { setAsk(false); submit() }} onNo={() => setAsk(false)}><p>{answered} of {paper.questions.length} answered{marked ? `, ${marked} still marked for review` : ''}. You cannot change anything afterwards.</p></Confirm>
     </div>
   )
 }
