@@ -1,2 +1,3 @@
-# GitHub asks these people to review changes. New games in modules/ too: somebody has to play them.
+# Code that is merged runs on the live server, next to the database password. The owner reviews all of it.
+# This counts only when the rule for main has "Require review from Code Owners" switched on.
 * @kethan1906

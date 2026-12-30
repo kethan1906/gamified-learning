@@ -97,7 +97,8 @@ export const createAuth = (db: Db, secureCookie: boolean, roles?: Pick<Roles, 's
 
     /** After a link from an email, which also proves the address. Every device is signed out and every link stops working. */
     async setPassword(userId: number, passwordHash: string) {
-      await db.run('UPDATE users SET password_hash = ?, email_verified = 1 WHERE id = ?', passwordHash, userId)
+      // Until now anybody could have signed up with this address and connected a Google account of their own. That way in ends here.
+      await db.run('UPDATE users SET password_hash = ?, google_sub = CASE WHEN email_verified = 1 THEN google_sub ELSE NULL END, email_verified = 1 WHERE id = ?', passwordHash, userId)
       await db.run('UPDATE password_resets SET used = 1 WHERE user_id = ?', userId)
       await db.run('DELETE FROM sessions WHERE user_id = ?', userId)
     },

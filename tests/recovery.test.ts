@@ -114,6 +114,27 @@ describe('Google', () => {
     expect(await visit(b, {}, '/api/auth/google?connect=1')).toBe('/settings?google=taken')
     expect(await visit(request.agent(app))).toBe('/home')
   })
+  test('whoever signed up first with an address they do not own loses their way in once the owner proves it', async () => {
+    // The attacker takes the address of somebody else and connects a Google account of their own to it.
+    const app = make(), attacker = { sub: 'g-attacker', email: 'attacker@example.com' }, a = request.agent(app); await a.post('/api/auth/register').send(asha).expect(201)
+    expect(await visit(a, attacker, '/api/auth/google?connect=1')).toBe('/settings?google=connected')
+    // The super admin has invited that address, and its owner proves it as the invitation says.
+    const boss = await db.insert("INSERT INTO users (name, email, password_hash, role, friend_code, created_at, email_verified) VALUES ('Boss', 'boss@example.com', '', 'super_admin', 'BOSSCODE', ?, 1)", new Date(time).toISOString())
+    await db.run('INSERT INTO admin_invites (email, permissions, invited_by, created_at) VALUES (?, ?, ?, ?)', asha.email, '["users"]', boss, new Date(time).toISOString())
+    await request(app).post('/api/auth/forgot').send({ email: asha.email }); await new Promise((f) => setTimeout(f, 250))
+    await request(app).post('/api/auth/reset').send({ token: token(), password: 'second-password' }).expect(204)
+    const owner = request.agent(app); await owner.post('/api/auth/login').send({ email: asha.email, password: 'second-password' }).expect(200)
+    expect((await owner.get('/api/session')).body.user).toMatchObject({ role: 'admin', google: false })
+    // The Google account of the attacker opens an account of its own, never the one of the owner.
+    const again = request.agent(app); await visit(again, attacker); const now = (await again.get('/api/session')).body?.user
+    expect(now?.email).not.toBe(asha.email); expect(now?.role).not.toBe('admin'); await again.get('/api/admin/users').expect(403)
+  })
+  test('a new password by email keeps the Google account of an address that was proven before', async () => {
+    const app = make(), a = request.agent(app); await visit(a)
+    await request(app).post('/api/auth/forgot').send({ email: asha.email }); await new Promise((f) => setTimeout(f, 250))
+    await request(app).post('/api/auth/reset').send({ token: token(), password: 'second-password' }).expect(204)
+    const b = request.agent(app); expect(await visit(b)).toBe('/home'); expect((await b.get('/api/session')).body.user).toMatchObject({ email: asha.email, hasPassword: true, google: true })
+  })
   test('refuses answers that do not belong to this sign-in', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {}), app = make()
     for (const bad of [{ aud: 'someone-else' }, { nonce: 'other' }, { exp: 1 }, { iss: 'https://evil.test' }, { email_verified: false }]) expect(await visit(request.agent(app), bad)).toBe('/login?google=failed')
