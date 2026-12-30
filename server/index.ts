@@ -16,12 +16,14 @@ for (const problem of config.settingsProblems) console.warn(problem)
 const db = await Db.open(config.databaseUrl)
 let realtime: Realtime | null = null
 const app = createApp(db, { ...config, online: (id) => realtime?.online(id) ?? false, signOut: (id) => realtime?.signOut(id), live: () => { const s = realtime?.stats(); return { online: s?.online ?? 0, rooms: s?.rooms ?? 0 } } })
-const { auth, quizzes, rewards, people, classrooms } = app.services
+const { auth, quizzes, rewards, people, classrooms, recovery } = app.services
 realtime = createRealtime({ db, quizzes, rewards, findUser: auth.findUser, areFriends: people.areFriends, classes: classrooms })
 const server = createServer(app)
 realtime.attach(server)
 server.listen(config.port, () => {
   console.log(`JEEVERSE is running on http://localhost:${config.port} with ${db.kind === 'postgres' ? 'PostgreSQL' : 'SQLite'}`)
+  // Says at every start whether emails work, instead of waiting for the first student who forgets a password. A problem is logged by the check itself.
+  if (config.mail) void recovery.check().then((problem) => { if (!problem) console.log('Emails: the mail script answers.') })
 })
 
 const stop = () => {

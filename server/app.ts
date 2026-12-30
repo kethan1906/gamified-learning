@@ -351,5 +351,5 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, addressHea
     app.get('/{*path}', (_req, res) => res.sendFile(path.join(clientDir, 'index.html')))
   }
   app.use(errorHandler)
-  return Object.assign(app, { services: { auth, quizzes, rewards, people, classrooms } })
+  return Object.assign(app, { services: { auth, quizzes, rewards, people, classrooms, recovery } })
 }

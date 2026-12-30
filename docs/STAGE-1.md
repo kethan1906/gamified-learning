@@ -59,3 +59,7 @@
 - The privacy page is written from what the code does. No lawyer has read it. India's data protection law has special rules for people under 18, so get advice before many students join.
 - On the free plan the server sleeps when nobody visits. The first visit is then slow, and running matches end when it restarts.
 - Known bugs: none.
+
+## Forgotten passwords, 30 December
+
+The first real tries on the live site failed: Google answered 403 before the mail script ran. Fixed in the code: the server now names the reason in its log and in Admin at every start, a page that cannot send says so to everybody, and an email that was refused no longer uses up one of the five tries a day. The script has an "allow" function and a page that shows whether it can be reached. Items 5, 6 and 7 stay open until an email and a Google sign-in have worked on the live site.

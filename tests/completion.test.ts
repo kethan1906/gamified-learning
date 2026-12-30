@@ -43,6 +43,11 @@ describe('the Gmail script itself', () => {
     await request(app).post('/api/auth/reset').send({ token, password: 'new-password' }).expect(204)
     await request(app).post('/api/auth/login').send({ email: 'asha@example.com', password: 'new-password' }).expect(200)
   })
+  test('answers the check without sending, and a wrong secret is found before a student waits for an email', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {}); expect(await make({ mail: { url: address, secret: SECRET } }).services.recovery.check()).toBeNull(); expect(sent).toHaveLength(0)
+    const wrong = make({ mail: { url: address, secret: 'z'.repeat(30) } }); expect(await wrong.services.recovery.check()).toContain('must be the same text')
+    await request(wrong).post('/api/auth/forgot').send({ email: 'nobody@example.com' }).expect(503); quota = 0; expect(await make({ mail: { url: address, secret: SECRET } }).services.recovery.check()).toContain('no emails left'); log.mockRestore()
+  })
   test('refuses strangers, a short secret and an empty quota, and the admin is told why', async () => {
     const app = make({ mail: { url: address, secret: SECRET } }), boss = await signUp(app, 'boss'), asha = await signUp(app, 'asha'); await boss.post('/api/admin/claim').send({ token: 'x'.repeat(32) }).expect(200)
     await asha.post('/api/admin/test-email').expect(403)
