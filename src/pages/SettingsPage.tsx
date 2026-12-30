@@ -16,7 +16,7 @@ import { useTheme } from '../lib/theme'
 import { nameSchema, passwordSchema } from '../lib/schemas'
 import { GoogleButton, useSignInOptions } from './AuthPages'
 
-const NOTES: Record<string, [ok: boolean, text: string]> = { connected: [true, 'Google is connected'], taken: [false, 'That Google account belongs to another JEEVERSE account.'], cancelled: [false, 'You left Google before it was connected, so nothing was changed.'], failed: [false, 'Google could not be connected this time. Try again.'] }
+const NOTES: Record<string, [ok: boolean, text: string]> = { connected: [true, 'Google is connected'], taken: [false, 'That Google account belongs to another JEEVERSE account.'], setup: [false, 'Google sign-in is not ready on this site yet.'], cancelled: [false, 'You left Google before it was connected, so nothing was changed.'], failed: [false, 'Google could not be connected this time. Try again.'] }
 const showError = (error: Error) => toast.error(error.message)
 
 function SwitchRow({ id, label, hint, checked, disabled, onChange }: { id: string; label: string; hint: string; checked: boolean; disabled?: boolean; onChange: (value: boolean) => void }) {

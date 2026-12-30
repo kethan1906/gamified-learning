@@ -104,8 +104,29 @@ export const createRecovery = ({ db, auth, now, mail, google, site, secureCookie
     res.sendStatus(204)
   })
 
+  /** Would Google let anybody in? Asks with the real settings but nobody's sign-in. A problem holds no secret. When Google cannot be reached or says something new, sign-in stays open. */
+  let trust: { problem: string | null; until: number } | null = null, trying: Promise<string | null> | null = null
+  const askGoogle = async (): Promise<string | null> => {
+    const page = await fetcher(`https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ client_id: google!.id, redirect_uri: callback, response_type: 'code', scope: 'openid email profile' })}`, { signal: AbortSignal.timeout(6000) })
+    // Google names the error at the start of a parameter in the address of its error page.
+    const packed = URL.canParse(page.url) && new URL(page.url).pathname.endsWith('/oauth/error') ? new URL(page.url).searchParams.get('authError') : null, error = packed && (Buffer.from(packed, 'base64url').toString('latin1').match(/[a-z]+(?:_[a-z]+)+/)?.[0] ?? 'unknown')
+    if (error === 'redirect_uri_mismatch') return `Google does not know the redirect address of this site. In Google Cloud, open the client whose ID is in GOOGLE_CLIENT_ID and add this under "Authorized redirect URIs": ${callback}`
+    if (error) return `Google refuses GOOGLE_CLIENT_ID (${error}). Copy the ID of a client of type "Web application" again.`
+    // A made-up code: with the right secret Google complains about the code, with a wrong one about the client.
+    const answer = await fetcher('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code: 'check', client_id: google!.id, client_secret: google!.secret, redirect_uri: callback, grant_type: 'authorization_code' }).toString(), signal: AbortSignal.timeout(6000) }).then((r) => r.json()) as { error?: string }
+    return answer.error === 'invalid_client' ? 'Google refuses GOOGLE_CLIENT_SECRET. It must be the secret of the client in GOOGLE_CLIENT_ID.' : null
+  }
+  const checkGoogle = async (): Promise<string | null> => {
+    if (!google) return null
+    if (trust && Date.now() < trust.until) return trust.problem
+    trying ??= askGoogle().catch(() => null).then((problem) => { if (problem && problem !== trust?.problem) console.error('Google sign-in cannot work:', problem); trust = { problem, until: Date.now() + (problem ? 20_000 : 3_600_000) }; trying = null; return problem })
+    return trying
+  }
+
   router.get('/auth/google', limit(40), async (req, res) => {
     if (!google) return res.redirect('/login')
+    // Better our own words than an error page of Google with no way back.
+    if (await checkGoogle()) return res.redirect(`${req.query.connect ? '/settings' : '/login'}?google=setup`)
     const state = random(), nonce = random(), verifier = random(), user = req.query.connect ? await auth.findUser(req) : undefined
     if (req.query.connect && !user) return res.redirect('/login')
     for (const [k, w] of waiting) if (w.until < Date.now() || waiting.size > 5000) waiting.delete(k)
@@ -155,9 +176,7 @@ export const createRecovery = ({ db, auth, now, mail, google, site, secureCookie
   })
   return Object.assign(router, {
     /** For the admin page: the address that has to be entered at Google, and a mail that shows whether the settings work. */
-    callback, check,
-    /** What the last check found, for the admin page. */
-    problem: () => health?.problem ?? null,
+    callback, check, checkGoogle,
     async test(to: string) {
       if (!mail) throw new HttpError(409, 'Set MAIL_SCRIPT_URL and MAIL_SCRIPT_SECRET on the server first.')
       health = null

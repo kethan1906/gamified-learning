@@ -42,6 +42,7 @@ function AuthShell({ title, intro, error, footer, children }: { title: string; i
 /** What went wrong at Google, in words. */
 const GOOGLE_NOTES: Record<string, string> = {
   exists: 'This email already has a JEEVERSE account. Sign in with your password, then connect Google in Settings. If you forgot the password, choose a new one below.',
+  setup: 'Google sign-in is not ready on this site yet. Use your email and password for now.',
   cancelled: 'You left Google before signing in, so nothing was changed.',
   again: 'That took too long. Press the Google button again.', failed: 'Google sign-in did not work this time. Try again, or use your email.', suspended: 'This account has been suspended. Ask the person who runs JEEVERSE.',
 }

@@ -63,3 +63,5 @@
 ## Forgotten passwords, 30 December
 
 The first real tries on the live site failed: Google answered 403 before the mail script ran. Fixed in the code: the server now names the reason in its log and in Admin at every start, a page that cannot send says so to everybody, and an email that was refused no longer uses up one of the five tries a day. The script has an "allow" function and a page that shows whether it can be reached. Items 5, 6 and 7 stay open until an email and a Google sign-in have worked on the live site.
+
+Later that day the mail script answered. Google sign-in stopped at redirect_uri_mismatch: the site sent the right address, but the client at Google did not list it. The server now asks Google at every start whether it accepts the ID, the secret and the address, and names what is wrong.
