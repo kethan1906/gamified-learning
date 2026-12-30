@@ -16,7 +16,7 @@ Use Chrome on Android or Safari on an iPhone. Write down the phone, what you did
 
 ## B. Emails from Gmail
 
-Follow the four steps at the top of [gmail-sender.gs](gmail-sender.gs). Then in Admin, Overview, press **Send me a test email**. After that use "Forgot password?" with your own address.
+Follow the five steps at the top of [gmail-sender.gs](gmail-sender.gs). In a private window, the /exec address must say "The JEEVERSE mail script is running." If it asks you to sign in or says that access is denied, "Who has access" is not set to "Anyone". Then in Admin, Overview, press **Send me a test email**. After that use "Forgot password?" with your own address.
 
 ## C. Google sign-in
 

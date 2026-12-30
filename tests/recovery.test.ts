@@ -6,9 +6,9 @@ import { Db } from '../server/db'
 import { freshDatabase } from './database'
 
 const SITE = 'https://jeeverse.test', mails: { to: string; text: string; secret: string }[] = [], GOOGLE = { id: 'client-1', secret: 'shh' }
-let db: Db, time: number, person: Record<string, unknown>, mailWorks: boolean, asked: URLSearchParams
+let db: Db, time: number, person: Record<string, unknown>, mailWorks: boolean, blocked: [number, string] | null, asked: URLSearchParams
 const fetcher = (async (url: string, init: RequestInit) => {
-  if (url === 'https://mail.test/exec') { if (!mailWorks) return new Response('<html>Error</html>'); mails.push(JSON.parse(String(init.body))); return Response.json({ ok: true }) }
+  if (url === 'https://mail.test/exec') { const m = JSON.parse(String(init.body)); if (blocked) return new Response(blocked[1], { status: blocked[0] }); if (m.check) return Response.json({ ok: true }); if (!mailWorks) return new Response('<html>Error</html>'); mails.push(m); return Response.json({ ok: true }) }
   asked = new URLSearchParams(String(init.body))
   return Response.json({ id_token: `x.${Buffer.from(JSON.stringify(person)).toString('base64url')}.y` })
 }) as unknown as typeof fetch
@@ -16,7 +16,7 @@ const make = (extra = {}) => createApp(db, { rateLimits: false, site: SITE, fetc
 const asha = { name: 'Asha', email: 'asha@example.com', password: 'first-password' }
 const token = () => mails.at(-1)!.text.match(/#(\S+)/)![1]
 
-beforeEach(async () => { db = await Db.open(await freshDatabase()); mails.length = 0; time = Date.now(); mailWorks = true })
+beforeEach(async () => { db = await Db.open(await freshDatabase()); mails.length = 0; time = Date.now(); mailWorks = true; blocked = null })
 afterEach(() => db.close())
 
 describe('forgotten password', () => {
@@ -55,6 +55,22 @@ describe('forgotten password', () => {
     const app = make(); await request(app).post('/api/auth/register').send(asha)
     await request(app).post('/api/auth/forgot').set('Host', 'evil.test').set('X-Forwarded-Host', 'evil.test').send({ email: asha.email }); await new Promise((f) => setTimeout(f, 250))
     expect(mails[0].text).not.toContain('evil')
+  })
+  test('when Google blocks the script, everybody gets the same honest answer and the log says why', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {}), app = make(); await request(app).post('/api/auth/register').send(asha)
+    blocked = [403, '<html><title>Access Denied</title>owner@gmail.com</html>']
+    const known = await forgot(app), unknown = await forgot(app, 'nobody@example.com')
+    expect(known.status).toBe(503); expect(known.body.error).toContain('cannot send emails'); expect([unknown.status, unknown.body]).toEqual([known.status, known.body])
+    const said = JSON.stringify(log.mock.calls); expect(said).toContain('Who has access: Anyone'); expect(said).toContain('403, Access Denied'); for (const x of [asha.email, 's'.repeat(24), 'mail.test', 'owner@']) expect(said).not.toContain(x)
+    for (const [page, status, word] of [['<title>Error</title>Script function not found: doPost', 200, 'no doPost'], ['<title>Not found</title>', 404, 'Copy the web app address again'], ['Authorization is required to perform that action.', 200, 'Run \\"allow\\"']] as const) {
+      blocked = [status, page]; await forgot(make()); expect(JSON.stringify(log.mock.calls.at(-1))).toContain(word)
+    }
+    expect(mails).toHaveLength(0); expect(await db.all('SELECT * FROM password_resets')).toHaveLength(0); log.mockRestore()
+  })
+  test('an email that was refused does not use up a try, so the next one goes out at once', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {}), app = make(); await request(app).post('/api/auth/register').send(asha)
+    mailWorks = false; for (let i = 0; i < 7; i++) await forgot(app)
+    expect(await db.all('SELECT * FROM password_resets')).toHaveLength(0); mailWorks = true; await forgot(app); expect(mails).toHaveLength(1); log.mockRestore()
   })
   test('says so when emails are not set up, and logs a mail that failed', async () => {
     await request(make({ mail: undefined })).post('/api/auth/forgot').send({ email: asha.email }).expect(503)
@@ -102,7 +118,8 @@ describe('Google', () => {
     // The link of an attacker, opened in the browser of a victim: the state is real, but this browser never asked.
     const q = new URL((await request.agent(app).get('/api/auth/google')).headers.location).searchParams; person = claims(q.get('nonce')!)
     expect((await request(app).get(`/api/auth/google/callback?code=abc&state=${q.get('state')}`)).headers.location).toBe('/login?google=again')
-    expect((await request(app).get('/api/auth/google/callback?error=access_denied')).headers.location).toBe('/login')
+    expect((await request(app).get('/api/auth/google/callback?error=access_denied')).headers.location).toBe('/login?google=cancelled')
+    expect((await request(app).get('/api/auth/google/callback?error=temporarily_unavailable')).headers.location).toBe('/login?google=failed')
     expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM users'))!.n).toBe(0); log.mockRestore()
   })
   test('a suspended account stays outside', async () => {

@@ -28,7 +28,7 @@ interface Row { id: number; unit: string; exam: 'jee' | 'neet' | null; difficult
 const show = (r: Row): CustomQuestion => ({ id: r.id, unit: r.unit, exam: r.exam, difficulty: r.difficulty, prompt: r.prompt, options: r.options ? JSON.parse(r.options) : null, answer: r.answer, explanation: r.explanation, source: r.source, year: r.year, live: r.live === 1 })
 
 /** What the admin pages need from the rest of the server. */
-export interface AdminDeps { auth: Auth; learn: Learn; doubts: Doubts; signOut: (userId: number) => void; live: () => { online: number; rooms: number }; now: () => Date; mail: boolean; google: boolean; recovery: { callback: string; test: (to: string) => Promise<void> }; settingsProblems: string[] }
+export interface AdminDeps { auth: Auth; learn: Learn; doubts: Doubts; signOut: (userId: number) => void; live: () => { online: number; rooms: number }; now: () => Date; mail: boolean; google: boolean; recovery: { callback: string; test: (to: string) => Promise<void>; check: () => Promise<string | null> }; settingsProblems: string[] }
 
 export const adminRoutes = (db: Db, { auth, learn, doubts, signOut, live, now, mail, google, recovery, settingsProblems }: AdminDeps) => {
   const api = express.Router()
@@ -87,7 +87,7 @@ export const adminRoutes = (db: Db, { auth, learn, doubts, signOut, live, now, m
       papers: (await db.all<{ kind: AdminInsight['papers'][number]['kind']; started: number; finished: number; marks: number | null; most: number | null }>('SELECT kind, COUNT(*) AS started, COUNT(submitted_at) AS finished, SUM(CASE WHEN submitted_at IS NOT NULL THEN marks END) AS marks, SUM(CASE WHEN submitted_at IS NOT NULL THEN max_marks END) AS most FROM papers WHERE started_at > ? GROUP BY kind ORDER BY COUNT(*) DESC', since)).map(({ marks, most, ...p }) => ({ ...p, percent: most ? Math.round(100 * (marks ?? 0) / most) : null })),
       games: await db.all('SELECT game, COUNT(*) AS plays, COUNT(DISTINCT user_id) AS players, SUM(solved) AS solved FROM plays WHERE started_at > ? AND tries > 0 GROUP BY game ORDER BY COUNT(*) DESC, game LIMIT 15', since),
       doubts: asked,
-      health: { database: db.kind, databaseMs, schema, upSince: START, memoryMb: Math.round(process.memoryUsage().rss / 1_048_576), version: (process.env.RENDER_GIT_COMMIT ?? 'local').slice(0, 7), errors: problems.count, lastError: problems.last, ai: doubts.enabled, mail, google, googleCallback: recovery.callback, problems: settingsProblems },
+      health: { database: db.kind, databaseMs, schema, upSince: START, memoryMb: Math.round(process.memoryUsage().rss / 1_048_576), version: (process.env.RENDER_GIT_COMMIT ?? 'local').slice(0, 7), errors: problems.count, lastError: problems.last, ai: doubts.enabled, mail, google, googleCallback: recovery.callback, problems: [...settingsProblems, ...[await recovery.check()].filter((p) => p !== null)] },
     } satisfies AdminInsight)
   })
   /** To the admin's own address and to nobody else. */

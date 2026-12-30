@@ -4,7 +4,7 @@
 
 | What | How | Result |
 | --- | --- | --- |
-| Automated tests | `npm test` on SQLite, and in CI on PostgreSQL 18 | 474 passed, 1 skipped |
+| Automated tests | `npm test` on SQLite, and in CI on PostgreSQL 18 | 477 passed, 1 skipped |
 | Lint, types, build | `npm run lint`, `npm run build` | No errors |
 | Keyboard only | 17 pages with Tab; a whole test from the dashboard to the marks without a mouse | Every stop visible and marked; dialogs hold the focus and give it back |
 | Screen reader | A simulated one (Guidepup) read 10 pages from start to end | No control without a name |
