@@ -48,7 +48,8 @@ afterEach(async () => { realtime.close(); server.closeAllConnections(); await ne
 
 const signUp = async (name: string, role = 'student') => {
   const res = await fetch(`${base}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, email: `${name}@example.com`, password: 'password1', role }) })
-  return { cookie: res.headers.get('set-cookie')!.split(';')[0], user: (await res.json()).user as { id: number } }
+  const { user } = await res.json() as { user: { id: number } }; if (role !== 'student') await db.run('UPDATE users SET role = ? WHERE id = ?', role, user.id)
+  return { cookie: res.headers.get('set-cookie')!.split(';')[0], user }
 }
 const player = async (name: string, role?: string) => { const { cookie } = await signUp(name, role), c = await Client.open(base, cookie, name); clients.push(c); return c }
 const get = async (c: Client, path: string) => (await fetch(`${base}/api${path}`, { headers: { cookie: c.cookie } })).json()

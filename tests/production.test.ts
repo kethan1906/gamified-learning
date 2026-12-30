@@ -15,6 +15,7 @@ import { Room, TIMING, type Finished } from '../server/realtime/room'
 import { createRealtime, type Realtime } from '../server/realtime/server'
 import type { ServerMessage } from '../shared/match'
 import { freshDatabase } from './database'
+import { promote } from './roles'
 
 let db: Db, server: Server, realtime: Realtime, base: string, target: string, folder: string
 beforeEach(async () => {
@@ -24,7 +25,7 @@ beforeEach(async () => {
 })
 const start = async () => {
   db = await Db.open(target)
-  const app = createApp(db, { rateLimits: false, adminToken: 'x'.repeat(32), signOut: (id) => realtime.signOut(id) }), { auth, quizzes, rewards, people } = app.services
+  const app = createApp(db, { rateLimits: false, signOut: (id) => realtime.signOut(id) }), { auth, quizzes, rewards, people } = app.services
   realtime = createRealtime({ db, quizzes, rewards, findUser: auth.findUser, areFriends: people.areFriends })
   server = createServer(app); realtime.attach(server)
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok))
@@ -73,16 +74,16 @@ describe('hostile requests', () => {
   })
 
   test('every admin address refuses visitors, students and teachers', async () => {
-    const { agent } = await signUp(), { agent: teacher } = await signUp({ ...account, email: 'rao@example.com', role: 'teacher' })
-    const routes = [...readFileSync('server/admin.ts', 'utf8').matchAll(/api\.(get|post|put|patch|delete)\('([^']+)'/g)].map((m) => [m[1], `/api/admin${m[2].replace(/:\w+/g, '1')}`] as ['get', string])
-    expect(routes.length).toBeGreaterThan(7)
+    const { agent } = await signUp(), { agent: teacher } = await signUp({ ...account, email: 'rao@example.com', role: 'teacher' }); await promote(db, teacher, 'teacher')
+    const routes = [...(readFileSync('server/admin.ts', 'utf8') + readFileSync('server/contentAdmin.ts', 'utf8')).matchAll(/api\.(get|post|put|patch|delete)\('([^']+)'/g)].map((m) => [m[1], `/api/admin${m[2].replace(/:\w+/g, '1')}`] as ['get', string])
+    expect(routes.length).toBeGreaterThan(40)
     for (const [method, url] of routes) {
       expect((await request(server)[method](url)).status, `${method} ${url}`).toBe(401)
       expect((await agent[method](url)).status, `${method} ${url}`).toBe(403)
       expect((await teacher[method](url)).status, `${method} ${url}`).toBe(403)
     }
-    expect((await request(server).post('/api/auth/register').send({ ...account, email: 'eve@example.com', role: 'admin' })).status).toBe(400)
-    await agent.patch('/api/me').send({ role: 'admin', rating: 9999, xp: 1e6 })
+    expect((await request(server).post('/api/auth/register').send({ ...account, email: 'eve@example.com', role: 'admin' })).body.user.role).toBe('student')
+    await agent.patch('/api/me').send({ role: 'admin', permissions: ['users'], email_verified: 1, rating: 9999, xp: 1e6 })
     expect((await agent.get('/api/session')).body.user).toMatchObject({ role: 'student', rating: 1000 })
   })
 

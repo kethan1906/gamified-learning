@@ -8,6 +8,7 @@ import './styles/index.css'
 import App from './App'
 import Crash from './components/Crash'
 import './hooks/useInstall'
+import { startContent } from './lib/content'
 import { queryClient } from './lib/queryClient'
 import { startTheme } from './lib/theme'
 
@@ -27,11 +28,15 @@ addEventListener('vite:preloadError', (event) => {
   event.preventDefault(); sessionStorage.setItem('jeeverse-reloaded', String(Date.now())); location.reload()
 })
 
-createRoot(document.getElementById('root')!).render(
+const root = createRoot(document.getElementById('root')!)
+let version = 0
+/** A new key makes every page read the changed names again. */
+const draw = () => root.render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter><Crash><App /></Crash></BrowserRouter>
+      <BrowserRouter><Crash><App key={version} /></Crash></BrowserRouter>
       <Toaster position="top-center" offset={74} mobileOffset={70} toastOptions={{ style: toastStyle }} />
     </QueryClientProvider>
   </StrictMode>,
 )
+void startContent(() => { version += 1; draw() }).then(draw)

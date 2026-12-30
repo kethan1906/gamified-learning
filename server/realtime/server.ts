@@ -10,6 +10,7 @@ import type { IncomingMessage, Server } from 'node:http'
 import { WebSocket, WebSocketServer } from 'ws'
 import { z } from 'zod'
 import { LOG_MAX } from '../../shared/dropzone/sim'
+import { gameHidden } from '../../shared/content'
 import { gameById } from '../../shared/games'
 import { ARENA, MODES, type ClientMessage, type Mode, type ServerMessage } from '../../shared/match'
 import { SUBJECT_NAMES, unitById, UNITS, type SubjectId } from '../../shared/syllabus'
@@ -118,7 +119,7 @@ export const createRealtime = ({ db, quizzes, rewards, findUser, areFriends, cla
     const fail = (message: string) => send(user.id, { t: 'error', message }), room = roomOf.get(user.id)
     if (m.t === 'ping') return send(user.id, { t: 'pong', at: m.at })
     if (m.t === 'create' || m.t === 'quick') {
-      if (!titleOf(m.mode, m.subject)) return fail('That choice does not exist.')
+      if (!titleOf(m.mode, m.subject) || (m.mode === 'duel' && gameHidden(m.subject))) return fail('That choice does not exist.')
       if (room?.playing) return fail('Finish or leave your match first.')
       // Read again, so a new avatar or rating counts at once.
       const fresh = (await db.get<UserRow>('SELECT * FROM users WHERE id = ?', user.id))!, person: Person = { id: fresh.id, name: fresh.name, avatar: fresh.avatar, rating: fresh.rating }

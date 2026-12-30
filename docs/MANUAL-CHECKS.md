@@ -33,10 +33,10 @@ Google changes these pages now and then, so a name may differ a little.
 
 ## D. Your admin account
 
-1. In Render open the service, Environment, and show the value of `ADMIN_TOKEN`. If you did not choose it yourself, or anybody else has seen it, replace it first with at least 24 random characters and save.
-2. Sign in to JEEVERSE with your own account, not a test account.
-3. Open `/admin`, paste the token and press Continue. Never send it to anybody.
-4. Look at Overview. The server keeps no copy of what you typed.
+1. Sign in with the address that is in `SUPER_ADMIN_EMAIL` on Render. Click your picture at the top right: **Admin** must be there.
+2. Look at Overview and Team. You must be listed as Super admin.
+3. In Render, delete `ADMIN_TOKEN`. It is no longer used.
+4. Invite your partner, see [ADMIN.md](ADMIN.md).
 
 ## E. A teacher
 

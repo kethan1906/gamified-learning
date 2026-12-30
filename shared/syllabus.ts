@@ -9,6 +9,8 @@
  * A topic is written "Name > the experience designed for it". Whether that experience can be played yet is decided by
  * shared/games: a topic is live only when a game there names it.
  */
+import { watch } from './content'
+
 export type Exam = 'jee' | 'neet'
 export type SubjectId = 'physics' | 'chemistry' | 'mathematics' | 'biology'
 export interface Topic { id: string; name: string; plan: string }
@@ -122,8 +124,9 @@ export type ClassLevel = 11 | 12
 const CLASS_12 = new Set(['electrostatics', 'current', 'magnetism', 'emi', 'em-waves', 'optics', 'dual', 'atoms', 'devices', 'solutions', 'redox', 'kinetics', 'p-block', 'd-f-block', 'coordination', 'halides', 'oxygen', 'nitrogen', 'biomolecules', 'practical', 'matrices', 'limits', 'integrals', 'diff-eq', 'space', 'vectors', 'chance', 'reproduction', 'genetics', 'welfare', 'biotech', 'ecology'])
 /** Topics that sit in the other class than the rest of their unit. */
 const EXCEPT: Record<string, ClassLevel> = { 'redox.oxidation-numbers-and-balancing': 11, 'limits.limits-and-continuity': 11, 'chance.mean-variance-and-deviation': 11 }
+const added = new Map<string, ClassLevel>()
 /** The school class in which NCERT books teach a topic. */
-export const classOf = (topic: string): ClassLevel => EXCEPT[topic] ?? (CLASS_12.has(topic.split('.')[0]) ? 12 : 11)
+export const classOf = (topic: string): ClassLevel => added.get(topic) ?? EXCEPT[topic] ?? (CLASS_12.has(topic.split('.')[0]) ? 12 : 11)
 
 /** Which unit each of the original 16 quiz chapters belongs to. */
 export const CHAPTER_UNIT: Record<string, string> = {
@@ -132,3 +135,28 @@ export const CHAPTER_UNIT: Record<string, string> = {
   'cell-biology': 'cell', genetics: 'genetics', 'human-physiology': 'human', 'plant-physiology': 'plant',
   quadratics: 'complex', trigonometry: 'trig', calculus: 'limits', probability: 'chance',
 }
+
+/* What admins changed. Hidden chapters and topics leave the lists, but can still be looked up, because old results name them. */
+const BUILT_IN = UNITS.map((u) => ({ ...u, topics: [...u.topics] })), BUILT_IN_NAMES = { ...SUBJECT_NAMES }
+let changed = false
+watch((c) => {
+  Object.assign(SUBJECT_NAMES, BUILT_IN_NAMES, Object.fromEntries(c.subjects.map((s) => [s.id, s.name])))
+  if (!changed && !c.units.length && !c.topics.length) return
+  changed = true; added.clear(); unitById.clear(); topicById.clear(); UNITS.length = 0
+  const units = new Map(c.units.map((u) => [u.id, u])), topics = new Map(c.topics.map((t) => [t.id, t]))
+  for (const t of c.topics) if (t.added && t.classLevel) added.set(t.id, t.classLevel)
+  for (const subject of Object.keys(BUILT_IN_NAMES) as SubjectId[]) {
+    const own = BUILT_IN.filter((u) => u.subject === subject), last = Math.max(...own.map((u) => u.number))
+    const all: Unit[] = [...own, ...c.units.filter((u) => u.added && u.subject === subject).map((u, i): Unit => ({ id: u.id, subject, number: last + i + 1, name: u.name, exams: u.exams, topics: [] }))]
+    for (const base of all) {
+      const edit = units.get(base.id), every = [...base.topics, ...c.topics.filter((t) => t.added && t.unit === base.id).map((t): Topic => ({ id: t.id, name: t.name, plan: '' }))].map((t) => ({ ...t, name: topics.get(t.id)?.name ?? t.name }))
+      const unit: Unit = { ...base, name: edit?.name ?? base.name, exams: edit?.exams ?? base.exams, topics: every.filter((t) => !topics.get(t.id)?.hidden) }
+      unitById.set(unit.id, unit)
+      for (const topic of every) topicById.set(topic.id, { unit, topic })
+      if (!edit?.hidden) UNITS.push(unit)
+    }
+  }
+})
+/** Whether students may open it. */
+export const unitOpen = (id: string) => UNITS.some((u) => u.id === id)
+export const topicOpen = (id: string) => { const at = topicById.get(id); return Boolean(at && unitOpen(at.unit.id) && at.unit.topics.includes(at.topic)) }

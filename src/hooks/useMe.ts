@@ -1,8 +1,11 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import type { Me } from '../../shared/types'
+import type { Me, User } from '../../shared/types'
 import { api } from '../lib/api'
 
 const ME = ['me']
+
+/** For the menu only: the server decides again with every request. */
+export const isAdmin = (user: User) => user.role === 'admin' || user.role === 'super_admin'
 
 /** The signed-in user, or null when signed out. */
 export const useSession = () => useQuery({ queryKey: ME, queryFn: api.session })

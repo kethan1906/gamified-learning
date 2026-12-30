@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import { createApp } from './app'
 import { config } from './config'
+import { loadContent } from './content/edits'
 import { Db } from './db'
 import { createRealtime, type Realtime } from './realtime/server'
 
@@ -9,14 +10,15 @@ if (process.env.RENDER && !process.env.DATABASE_URL && !process.env.DATABASE_PAT
   console.error('DATABASE_URL is not set. Render deletes local files at every restart, so all accounts would be lost. Set it to a PostgreSQL address.')
   process.exit(1)
 }
-if (config.adminToken && config.adminToken.length < 24) console.warn('ADMIN_TOKEN is short enough to guess. Use at least 24 random characters.')
-
 for (const problem of config.settingsProblems) console.warn(problem)
 
 const db = await Db.open(config.databaseUrl)
+await loadContent(db)
 let realtime: Realtime | null = null
 const app = createApp(db, { ...config, online: (id) => realtime?.online(id) ?? false, signOut: (id) => realtime?.signOut(id), live: () => { const s = realtime?.stats(); return { online: s?.online ?? 0, rooms: s?.rooms ?? 0 } } })
-const { auth, quizzes, rewards, people, classrooms, recovery } = app.services
+const { auth, quizzes, rewards, people, classrooms, recovery, roles } = app.services
+const missing = await roles.settleOwner()
+if (missing) console.warn(missing)
 realtime = createRealtime({ db, quizzes, rewards, findUser: auth.findUser, areFriends: people.areFriends, classes: classrooms })
 const server = createServer(app)
 realtime.attach(server)

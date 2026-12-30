@@ -5,7 +5,8 @@ import clsx from 'clsx'
 import { Check, X } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
-import { MORE } from '../../shared/games/catalogue'
+import { gameHidden } from '../../shared/content'
+import { LIVE, MORE } from '../../shared/games/catalogue'
 import { BADGES } from '../../shared/progression'
 import { classOf, SUBJECT_NAMES, topicById } from '../../shared/syllabus'
 import type { TopicDetail } from '../../shared/types'
@@ -51,8 +52,8 @@ export default function TopicPage() {
             <Panel title="Ask a doubt"><Doubts key={id} topic={id} /></Panel>
           </div>
           <div className="grid gap-6">
-            {game ? <section className="panel overflow-hidden !p-0"><img src={cover(game.id)} alt="" width="640" height="360" className="aspect-video w-full object-cover" /><div className="grid gap-3 p-5"><div><h2 className="panel-title">{game.name}</h2><p className="soft">{game.tagline}</p></div>{p.levels > 0 && <div className="flex items-center gap-3"><span className="pips flex-1" aria-hidden>{pips(p.levels, p.solved).map((on, i) => <i key={i} className={on ? 'on' : ''} />)}</span><span className="hint tabular-nums">{p.solved} of {p.levels} levels solved</span></div>}<div className="flex flex-wrap items-center gap-3"><Link to={p.to} className="btn btn-primary">{!p.solved ? 'Play' : p.open ? 'Continue' : 'Play again'}</Link>{p.next && <span className={clsx('badge', HARD[p.next].badge)}>{p.solved ? 'Next' : 'Starts'}: {HARD[p.next].name.toLowerCase()}</span>}</div></div></section> : <Panel title="Game"><p className="soft">There is no game for this topic yet. The idea for it: {t.plan[0].toLowerCase()}{t.plan.slice(1)}.</p></Panel>}
-            {MORE[id]?.filter((g) => !learning.data?.hidden.includes(g.id)).map((g) => <Link key={g.id} to={g.to} className={`tile ${unit.subject}`}><img src={cover(g.id)} alt="" width="640" height="360" /><span className="tile-text"><strong>{g.name}</strong><span>{g.tagline}</span></span></Link>)}
+            {game ? <section className="panel overflow-hidden !p-0"><img src={cover(game.id)} alt="" width="640" height="360" className="aspect-video w-full object-cover" /><div className="grid gap-3 p-5"><div><h2 className="panel-title">{game.name}</h2><p className="soft">{game.tagline}</p></div>{p.levels > 0 && <div className="flex items-center gap-3"><span className="pips flex-1" aria-hidden>{pips(p.levels, p.solved).map((on, i) => <i key={i} className={on ? 'on' : ''} />)}</span><span className="hint tabular-nums">{p.solved} of {p.levels} levels solved</span></div>}<div className="flex flex-wrap items-center gap-3"><Link to={p.to} className="btn btn-primary">{!p.solved ? 'Play' : p.open ? 'Continue' : 'Play again'}</Link>{p.next && <span className={clsx('badge', HARD[p.next].badge)}>{p.solved ? 'Next' : 'Starts'}: {HARD[p.next].name.toLowerCase()}</span>}</div></div></section> : <Panel title="Game"><p className="soft">There is no game for this topic {LIVE[id] ? 'at the moment' : 'yet'}.{!LIVE[id] && t.plan && ` The idea for it: ${t.plan[0].toLowerCase()}${t.plan.slice(1)}.`}</p></Panel>}
+            {MORE[id]?.filter((g) => !gameHidden(g.id)).map((g) => <Link key={g.id} to={g.to} className={`tile ${unit.subject}`}><img src={cover(g.id)} alt="" width="640" height="360" /><span className="tile-text"><strong>{g.name}</strong><span>{g.tagline}</span></span></Link>)}
             <Panel title="After this you can"><ul className="grid gap-2">{d.goals.map((g) => <li key={g} className="flex gap-2.5"><Check size={20} className="mt-0.5 shrink-0 text-[var(--c)]" aria-hidden />{g}</li>)}</ul>{d.done && <p className="mt-4"><span className="badge easy"><Check size={14} aria-hidden />Topic finished</span></p>}</Panel>
             <Panel title="Practise"><p className="soft mb-3">Questions are drawn from the whole chapter.</p><Button variant="primary" busy={start.isPending} onClick={() => start.mutate({ kind: 'practice', unit: unit.id })}>10 questions on {unit.name.toLowerCase()}</Button></Panel>
           </div>

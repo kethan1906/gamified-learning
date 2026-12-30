@@ -3,6 +3,7 @@
  * 134 games are downloaded when somebody plays, not when somebody signs in. `npm run catalogue` writes the data from
  * the games themselves, and a test fails when the two differ.
  */
+import { content, gameHidden, watch } from '../content'
 import { GAMES as DRIVEN } from '../jeeverse'
 import data from './catalogue.json'
 import type { Difficulty } from './types'
@@ -27,4 +28,19 @@ export const LIVE: Record<string, LiveGame> = {
 
 /** Further games of a topic that has one already. */
 export const MORE: Record<string, LiveGame[]> = Object.fromEntries(ACTION_LIST.map((g) => [g.topic, [{ id: g.id, name: g.name, to: `/play/${g.id}`, tagline: g.tagline, topicGame: true }]]))
-export const gamesOf = (topic: string): LiveGame[] => [...(LIVE[topic] ? [LIVE[topic]] : []), ...(MORE[topic] ?? [])]
+/** The games of a topic that students can open. */
+export const gamesOf = (topic: string): LiveGame[] => [...(LIVE[topic] ? [LIVE[topic]] : []), ...(MORE[topic] ?? [])].filter((g) => !gameHidden(g.id))
+
+/** The driving, river and laboratory games are listed by name only; their missions live in src/jeeverse. */
+export const ALL_GAMES: { id: string; name: string; tagline: string; topic: string; levels: GameInfo['levels'] }[] = [...TOPIC_LIST, ...ACTION_LIST, ...DRIVEN.map((d) => { const [topic, g] = Object.entries(LIVE).find(([, x]) => x.id === d.id)!; return { id: d.id as string, name: g.name, tagline: g.tagline, topic, levels: [] } })]
+export const categoryOf = (game: string) => content().games.find((g) => g.id === game)?.category ?? null
+
+/* What admins changed: names, the line below the name, and levels that are switched off. */
+const listed = [...Object.values(LIVE), ...Object.values(MORE).flat(), ...ALL_GAMES], builtIn = listed.map((g) => ({ g, name: g.name, tagline: g.tagline })), levels = [...infoById.values()].map((g) => ({ g, all: g.levels }))
+watch((c) => {
+  const edits = new Map(c.games.map((g) => [g.id, g]))
+  for (const { g, name, tagline } of builtIn) { const e = edits.get(g.id); g.name = e?.name ?? name; g.tagline = e?.tagline ?? tagline }
+  for (const { g, all } of levels) { const off = edits.get(g.id)?.levelsOff; g.levels = off?.length ? all.filter((l) => !off.includes(l.id)) : all }
+})
+/** Games that students can open now. */
+export const openGames = () => [...TOPIC_LIST, ...ACTION_LIST].filter((g) => !gameHidden(g.id))

@@ -11,16 +11,17 @@ import { testOf } from '../shared/tests'
 import type { AdminInsight, ClassDetail, ClassInsight, Dashboard, Paper, PaperSummary } from '../shared/types'
 import { search } from '../src/components/layout/FindAnything'
 import { freshDatabase } from './database'
+import { promote } from './roles'
 
 let db: Db, app: ReturnType<typeof createApp>, clock: Date, sent: { messages: { role: string; content: string }[] }[], reply: () => Response
 beforeEach(async () => {
   clock = new Date('2026-12-29T06:00:00.000Z'); sent = []; reply = () => new Response(JSON.stringify({ choices: [{ message: { content: 'Because the path difference changes.' } }] }))
   db = await Db.open(await freshDatabase())
-  app = createApp(db, { rateLimits: false, adminToken: 'x'.repeat(32), now: () => clock, ai: { key: 'k', url: 'http://ai', model: 'm' }, fetcher: (async (_u: string, o: RequestInit) => { sent.push(JSON.parse(String(o.body))); return reply() }) as typeof fetch })
+  app = createApp(db, { rateLimits: false, now: () => clock, ai: { key: 'k', url: 'http://ai', model: 'm' }, fetcher: (async (_u: string, o: RequestInit) => { sent.push(JSON.parse(String(o.body))); return reply() }) as typeof fetch })
 })
 afterEach(() => db.close())
 const later = (minutes: number) => { clock = new Date(clock.getTime() + minutes * 60_000) }
-const signUp = async (name: string, role = 'student') => { const agent = request.agent(app), res = await agent.post('/api/auth/register').send({ name, email: `${name}@example.com`, password: 'password1', role }); expect(res.status).toBe(201); return Object.assign(agent, { id: res.body.user.id as number }) }
+const signUp = async (name: string, role = 'student') => { const agent = request.agent(app), res = await agent.post('/api/auth/register').send({ name, email: `${name}@example.com`, password: 'password1', role }); expect(res.status).toBe(201); if (role !== 'student') await db.run('UPDATE users SET role = ? WHERE id = ?', role, res.body.user.id); return Object.assign(agent, { id: res.body.user.id as number }) }
 type Agent = Awaited<ReturnType<typeof signUp>>
 const start = async (who: Agent, body: object) => (await who.post('/api/papers').send(body)).body as Paper
 const stored = async (id: number) => JSON.parse((await db.get<{ questions: string }>('SELECT questions FROM papers WHERE id = ?', id))!.questions) as { id: string; answer: number; options: string[] | null }[]
@@ -126,7 +127,7 @@ describe('doubts', () => {
 describe('admin', () => {
   test('numbers are for admins, name nobody, and every content change is logged', async () => {
     const boss = await signUp('Boss'), asha = await signUp('Asha'); expect((await asha.get('/api/admin/insight')).status).toBe(403)
-    await boss.post('/api/admin/claim').send({ token: 'x'.repeat(32) }); await asha.post('/api/doubts').send({ question: 'A private question' })
+    await promote(db, boss); await asha.post('/api/doubts').send({ question: 'A private question' })
     const res = await boss.get('/api/admin/insight'), i = res.body as AdminInsight; expect(i.roles).toEqual({ student: 1, teacher: 0, admin: 1 }); expect(i.doubts).toEqual({ asked: 1, answered: 1 }); expect(i.joined).toHaveLength(30); expect(res.text).not.toMatch(/Asha|private question|example\.com/)
     const q = { unit: 'laws', difficulty: 'easy', prompt: 'Is this a question?', options: ['a', 'b', 'c', 'd'], answer: 0, explanation: 'It is one.' }, { id } = (await boss.post('/api/admin/questions').send(q)).body
     await boss.patch(`/api/admin/questions/${id}`).send({ live: false }); await boss.put('/api/admin/lessons/laws').send({ notes: ['One idea'], formulas: [], video: null }); await boss.delete('/api/admin/lessons/laws')

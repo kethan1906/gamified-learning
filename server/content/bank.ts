@@ -58,7 +58,13 @@ const facts: Maker[] = FACTS.flatMap((table, n) => table.rows.flatMap(([term, fa
   return table.reverse ? [ask(false), ask(true)] : [ask(false)]
 }))
 
-const MAKERS = [...written, ...computed, ...facts]
+const EVERY = [...written.map((m) => ({ ...m, kind: 'written' as const })), ...computed.map((m) => ({ ...m, kind: 'rule' as const })), ...facts.map((m) => ({ ...m, kind: 'fact' as const }))]
+/** The built-in questions that are in use. An admin can switch single ones off. */
+let MAKERS = EVERY
+export const switchOff = (keys: Set<string>) => { MAKERS = keys.size ? EVERY.filter((m) => !keys.has(m.key)) : EVERY }
+/** For the admin pages: every built-in question of a chapter, with one example of those that are worked out. */
+export const builtIn = (unit: string) => EVERY.filter((m) => m.unit === unit).map((m) => ({ key: m.key, kind: m.kind, example: m.make('example', false) }))
+export const builtInKind = (key: string) => EVERY.find((m) => m.key === key)?.kind
 export const BANK_SIZE = { written: written.length, templates: computed.length, facts: facts.length }
 
 interface CustomRow { id: number; unit: string; exam: string | null; difficulty: Difficulty; prompt: string; options: string | null; answer: number; explanation: string; source: string | null; year: number | null }

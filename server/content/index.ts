@@ -61,3 +61,11 @@ export const getQuiz = (id: string): Quiz | undefined =>
   /^daily-\d{4}-\d{2}-\d{2}$/.test(id) ? dailyQuiz(id.slice(6)) : quizById.get(id)
 
 export const subjectName = (id: string) => (id === 'neet' ? 'NEET' : SUBJECTS.find((s) => s.id === id)?.name ?? id)
+
+/** Changes by admins to the written questions. The objects stay the same, so every quiz and set that holds them sees it. */
+export interface QuestionEdit { key: string; difficulty: Difficulty; prompt: string; options: string[]; answer: number; explanation: string }
+const original = QUESTIONS.map((q) => ({ q, was: { ...q } }))
+export const editQuestions = (edits: QuestionEdit[]) => {
+  const by = new Map(edits.map((e) => [e.key, e]))
+  for (const { q, was } of original) { const e = by.get(q.id); Object.assign(q, was, e && { difficulty: e.difficulty, prompt: e.prompt, options: e.options, correctIndex: e.answer, explanation: e.explanation }) }
+}

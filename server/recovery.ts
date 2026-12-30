@@ -6,11 +6,12 @@ import type { SignInOptions } from '../shared/types'
 import { hashPassword, type Auth, type UserRow } from './auth'
 import type { Db } from './db'
 import { HttpError, parse } from './http'
+import type { Roles } from './roles'
 
 /** A small Google Apps Script in the owner's Gmail (docs/gmail-sender.gs). Render's free plan blocks the usual mail ports, but not HTTPS. */
 export interface MailConfig { url: string; secret: string }
 export interface GoogleConfig { id: string; secret: string }
-interface Options { db: Db; auth: Auth; now: () => Date; mail?: MailConfig; google?: GoogleConfig; /** The address of the site. Never taken from a request, which could be forged. */ site: string; secureCookie: boolean; fetcher?: typeof fetch; signOut: (userId: number) => void; limit: (max: number) => RequestHandler; contact?: string; email: z.ZodType<string>; password: z.ZodType<string> }
+interface Options { db: Db; auth: Auth; roles: Pick<Roles, 'settle'>; now: () => Date; mail?: MailConfig; google?: GoogleConfig; /** The address of the site. Never taken from a request, which could be forged. */ site: string; secureCookie: boolean; fetcher?: typeof fetch; signOut: (userId: number) => void; limit: (max: number) => RequestHandler; contact?: string; email: z.ZodType<string>; password: z.ZodType<string> }
 
 const MINUTES = 30, PER_DAY = 5, COOKIE = 'jeeverse_google', WAIT = 10 * 60_000
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex'), random = () => randomBytes(32).toString('base64url')
@@ -27,7 +28,7 @@ const whyRefused = (status: number, url: string, page: string) => {
   return `The mail script did not give an answer that fits.${said}`
 }
 
-export const createRecovery = ({ db, auth, now, mail, google, site, secureCookie, fetcher = fetch, signOut, limit, contact, email, password }: Options) => {
+export const createRecovery = ({ db, auth, roles, now, mail, google, site, secureCookie, fetcher = fetch, signOut, limit, contact, email, password }: Options) => {
   const router = Router(), callback = `${site}/api/auth/google/callback`
   /** Sign-ins that have left for Google. They live a few minutes; after a restart the student just presses the button again. */
   const waiting = new Map<string, { nonce: string; verifier: string; userId: number | null; until: number }>()
@@ -156,6 +157,8 @@ export const createRecovery = ({ db, auth, now, mail, google, site, secureCookie
     if (w.userId) {
       if (owner && owner.id !== w.userId) return '/settings?google=taken'
       await db.run('UPDATE users SET google_sub = ? WHERE id = ?', c.sub, w.userId)
+      // The same address at Google proves the one of the account.
+      if (await db.run('UPDATE users SET email_verified = 1 WHERE id = ? AND email = ? AND email_verified = 0', w.userId, c.email)) await roles.settle(w.userId)
       return '/settings?google=connected'
     }
     let id = owner?.id
@@ -177,6 +180,8 @@ export const createRecovery = ({ db, auth, now, mail, google, site, secureCookie
   return Object.assign(router, {
     /** For the admin page: the address that has to be entered at Google, and a mail that shows whether the settings work. */
     callback, check, checkGoogle,
+    /** For invitations. False when it could not be sent; the invitation itself still counts. */
+    async mail(to: string, subject: string, text: string) { return Boolean(mail) && !(await check()) && send(to, subject, text).then(() => true, (error: Error) => { console.error('An email was not sent:', error.message); return false }) },
     async test(to: string) {
       if (!mail) throw new HttpError(409, 'Set MAIL_SCRIPT_URL and MAIL_SCRIPT_SECRET on the server first.')
       health = null

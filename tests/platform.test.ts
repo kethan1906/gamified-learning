@@ -13,9 +13,10 @@ import { rng } from '../shared/random'
 import { CHAPTER_UNIT, UNITS } from '../shared/syllabus'
 import type { Dashboard, Learning, Paper } from '../shared/types'
 import { freshDatabase } from './database'
+import { promote } from './roles'
 
 let db: Db, clock: Date, app: ReturnType<typeof createApp>
-beforeEach(async () => { db = await Db.open(await freshDatabase()); clock = new Date('2027-01-06T06:00:00Z'); app = createApp(db, { rateLimits: false, now: () => clock, adminToken: 'let-me-in' }) })
+beforeEach(async () => { db = await Db.open(await freshDatabase()); clock = new Date('2027-01-06T06:00:00Z'); app = createApp(db, { rateLimits: false, now: () => clock }) })
 afterEach(() => db.close())
 const signUp = async (name = 'Asha', extra: object = {}) => {
   const agent = request.agent(app)
@@ -164,7 +165,7 @@ describe('papers', () => {
   test('previous-year sets hold only what an admin has entered with its source', async () => {
     const a = await signUp()
     expect((await a.post('/api/papers').send({ kind: 'pyq', unit: 'laws' })).status).toBe(404)
-    await a.post('/api/admin/claim').send({ token: 'let-me-in' })
+    await promote(db, a)
     const q = { unit: 'laws', exam: 'jee', difficulty: 'medium', prompt: 'A test question for the import', options: ['1', '2', '3', '4'], answer: 2, explanation: 'Because it is three.' }
     expect((await a.post('/api/admin/questions').send({ ...q, year: 2024 })).body.error).toMatch(/both its paper and its year/)
     expect((await a.post('/api/admin/questions').send({ ...q, source: 'Sample paper, for this test', year: 2024 })).status).toBe(201)
@@ -225,17 +226,17 @@ describe('people, content and safety', () => {
     expect((await a.get('/api/shop')).body).toEqual({ coins: 10, owned: ['hat:crown'] })
     expect((await a.put('/api/me/avatar').send({ avatar: 'sky:crown' })).status).toBe(200)
   })
-  test('admin pages are closed to students, and the token is checked', async () => {
+  test('admin pages are closed to students, and there is no way to ask for a role', async () => {
     const a = await signUp()
     expect((await a.get('/api/admin/overview')).status).toBe(403)
-    expect((await a.post('/api/admin/claim').send({ token: 'guess' })).status).toBe(403)
-    expect((await a.post('/api/auth/register').send({ name: 'Eve', email: 'eve@example.com', password: 'password1', role: 'admin' })).status).toBe(400)
-    await a.post('/api/admin/claim').send({ token: 'let-me-in' })
-    expect((await a.get('/api/admin/overview')).body).toMatchObject({ users: 1, questions: { written: 96, custom: 0 }, ai: false })
+    expect((await a.post('/api/admin/claim').send({ token: 'let-me-in' })).status).toBe(403)
+    expect((await a.post('/api/auth/register').send({ name: 'Eve', email: 'eve@example.com', password: 'password1', role: 'admin' })).body.user.role).toBe('student')
+    await promote(db, a)
+    expect((await a.get('/api/admin/overview')).body).toMatchObject({ users: 2, questions: { written: 96, custom: 0 }, ai: false })
   })
   test('edited lessons and hidden games reach students', async () => {
     const a = await signUp()
-    await a.post('/api/admin/claim').send({ token: 'let-me-in' })
+    await promote(db, a)
     expect((await a.put('/api/admin/lessons/laws').send({ notes: ['Zebra crossings are safe.'], formulas: [], video: 'http://x.com' })).status).toBe(400)
     await a.put('/api/admin/lessons/laws').send({ notes: ['Zebra crossings are safe.'], formulas: [], video: null })
     expect((await a.get('/api/units/laws')).body.notes).toEqual(['Zebra crossings are safe.'])

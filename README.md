@@ -223,7 +223,7 @@ Every setting is optional in development. Copy `.env.example` to `.env` to chang
 | Variable | On Render | Meaning |
 | --- | --- | --- |
 | `DATABASE_URL` | required | PostgreSQL address. On Render the server refuses to start without it, because local files are deleted at every restart |
-| `ADMIN_TOKEN` | required for admin | At least 24 random characters. Whoever enters it on `/admin` becomes an admin |
+| `SUPER_ADMIN_EMAIL` | required for admin | The address of the one super admin. The account gets the role once the address is proven. Not a secret |
 | `COOKIE_SECURE` | `true` | Sends the session cookie over HTTPS only |
 | `NODE_VERSION` | `22.22.0` | |
 | `TRUST_PROXY` | `1` | Number of reverse proxies. On Render, limits use the visitor address from Cloudflare instead |
@@ -249,7 +249,9 @@ The tables are created and updated by numbered migrations in `server/migrations.
 | `matches`, `match_players`, `friendships` | Multiplayer and friends |
 | `classrooms`, `classroom_members`, `assignments` | Classes and set work |
 | `mission_runs`, `mission_questions`, `game_results` | The original games and the break games |
-| `topic_progress`, `topic_edits`, `lesson_edits`, `custom_questions`, `game_settings`, `reports`, `audit_log` | Finished topics and what admins changed |
+| `topic_progress`, `topic_visits`, `doubts` | Finished and opened topics, and doubts |
+| `subject_edits`, `unit_edits`, `topic_names`, `topic_edits`, `lesson_edits`, `custom_questions`, `builtin_questions`, `game_settings`, `game_categories` | Content that admins changed or added |
+| `admin_invites`, `reports`, `audit_log` | Invitations, reported mistakes, and who changed what |
 
 **Backups.** On Neon a branch is a full copy of the database at that moment. Make one before every risky change: Neon console, Branches, New branch, from `production`. To go back, restore `production` from that branch in the console.
 
@@ -342,8 +344,9 @@ Errors are JSON: `{"error": "message"}`. Except for health, session, register, l
 | `GET`, `PATCH` | `/api/classrooms/:id` | One classroom; its teacher can change it |
 | `GET` | `/api/assignments` | Open work from all your classrooms |
 | `GET`, `POST` | `/api/games` | Game records, or save `{game, value}` |
+| `GET` | `/api/content` | Names, texts and visibility that admins changed |
 
-`/api/admin/*` needs the admin role.
+`/api/admin/*` needs an admin. What each address needs is listed in `server/roles.ts`.
 
 ## Testing
 
@@ -357,6 +360,9 @@ Set `TEST_DATABASE_URL` to an empty PostgreSQL database to run the same tests th
 
 ## More documents
 
+- [Handbook](docs/HANDBOOK.md): start here to change something, with how to add a game
+- [Guide for admins](docs/ADMIN.md), without code
+- [Progress and plan](docs/PROGRESS.md)
 - [How it is built](docs/ARCHITECTURE.md), with its security rules and limits
 - [Running, releasing, backing up and recovering](docs/OPERATIONS.md)
 - [Plan for downloadable apps](docs/APPS.md)
@@ -370,7 +376,7 @@ Set `TEST_DATABASE_URL` to an empty PostgreSQL database to run the same tests th
 - No teacher has reviewed the games, questions and topic texts.
 - No previous-year questions and no videos are included. The admin tools for them are ready.
 - Addresses are not verified at sign-up. A reset link or Google proves them later. Without the mail settings, a forgotten password needs an admin.
-- Anybody can choose "teacher" when signing up. A teacher sees only students who joined with the classroom code.
+- Everybody signs up as a student. An admin makes somebody a teacher, who then sees only students who joined with the classroom code.
 - A guest's topic game scores stay on the device and do not move to a new account. Scores of the four original games do.
 - Rooms live in the memory of the one server, so a restart or the sleep of the free plan ends running matches.
 - Frame rates on real phones have not been measured.

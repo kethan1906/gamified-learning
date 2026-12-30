@@ -9,7 +9,7 @@ import { DAILY_GOALS } from '../../shared/progression'
 import { Button, Confirm, ExamSwitch, PageHeader, Panel, Segments } from '../components/ui'
 import TextField from '../components/ui/TextField'
 import { useInstall } from '../hooks/useInstall'
-import { useMe, useSignedOut } from '../hooks/useMe'
+import { isAdmin, useMe, useSignedOut } from '../hooks/useMe'
 import { clearSave } from '../jeeverse/core/save'
 import { api } from '../lib/api'
 import { useTheme } from '../lib/theme'
@@ -32,7 +32,7 @@ function SwitchRow({ id, label, hint, checked, disabled, onChange }: { id: strin
 function DeleteAccount() {
   const { user } = useMe(), signedOut = useSignedOut(), [open, setOpen] = useState(false), [proof, setProof] = useState('')
   const remove = useMutation({ mutationFn: () => api.deleteAccount(user.hasPassword ? { password: proof } : { email: proof }), onSuccess: () => { clearSave(); toast.success('Your account is deleted'); signedOut() } })
-  if (user.role === 'admin') return null
+  if (isAdmin(user)) return null
   return (
     <Panel title="Delete your account">
       <p className="mb-4">Removes your account and everything in it for good.{user.role === 'teacher' && ' The classrooms you made are deleted for your students too.'} What is stored is on the <Link className="link" to="/privacy">privacy page</Link>.</p>
