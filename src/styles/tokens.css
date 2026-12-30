@@ -26,7 +26,7 @@
   color-scheme: dark;
   --paper: #0b0f20; --surface: #141930; --raised: #1b2140; --sunken: #20274a; --overlay: rgb(4 6 16 / .7);
   --ink: #eef0fc; --ink-soft: #a7aece; --hair: #272e52; --field-line: #6d76a3;
-  --brand: #6f5ff5; --brand-hover: #7f70ff; --brand-ink: #b0a6ff; --brand-tint: #262551; --blue: #6c9bff; --highlight: linear-gradient(115deg, #5a48e6, #2f5fdc);
+  --brand: #6f5ff5; --brand-hover: #6756ee; --brand-ink: #b0a6ff; --brand-tint: #262551; --blue: #6c9bff; --highlight: linear-gradient(115deg, #5a48e6, #2f5fdc);
   --gold-ink: #ffd36b; --gold-tint: #37301b;
   --good: #5fd6a2; --good-tint: #14372f; --warn: #ffcb66; --warn-tint: #392f18; --bad: #ff8f9b; --bad-tint: #40202f; --on-state: #0b0f20;
   --physics-c: #7fa9ff; --physics-tint: #1a2b55; --chemistry-c: #58d1ba; --chemistry-tint: #123a3a; --mathematics-c: #c49bff; --mathematics-tint: #31244f; --biology-c: #ff8fb2; --biology-tint: #44203a;

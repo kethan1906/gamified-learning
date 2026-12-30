@@ -13,7 +13,7 @@ npm run lint && npm run build
 
 ## Settings on Render
 
-The names are explained in `.env.example`. `DATABASE_URL` and `ADMIN_TOKEN` are needed. `AI_API_KEY` turns on the doubt helper, `MAIL_SCRIPT_URL` with `MAIL_SCRIPT_SECRET` the password emails, `GOOGLE_CLIENT_ID` with `GOOGLE_CLIENT_SECRET` Google sign-in. `CONTACT_EMAIL` is shown on the privacy page. The steps are in [MANUAL-CHECKS.md](MANUAL-CHECKS.md). When something looks wrong with these values, the log and Admin, Overview say what. Values belong only in Render, never in this repository. Admin, Overview shows which services are on.
+The names are explained in `.env.example`. `DATABASE_URL` and `SUPER_ADMIN_EMAIL` are needed. `SUPER_ADMIN_EMAIL` is the address of the one super admin; it is not a secret. `ADMIN_TOKEN` is no longer used and can be deleted. `AI_API_KEY` turns on the doubt helper, `MAIL_SCRIPT_URL` with `MAIL_SCRIPT_SECRET` the password emails, `GOOGLE_CLIENT_ID` with `GOOGLE_CLIENT_SECRET` Google sign-in. `CONTACT_EMAIL` is shown on the privacy page. The steps are in [MANUAL-CHECKS.md](MANUAL-CHECKS.md). When something looks wrong with these values, the log and Admin, Overview say what. Values belong only in Render, never in this repository. Admin, Overview shows which services are on.
 
 ## Releasing
 
@@ -52,7 +52,7 @@ What was written after the backup is lost, unless step 2 lets you copy it back.
 
 This way back was rehearsed on 29 December 2026 with a test database: `pg_dump -Fc`, `pg_restore --no-owner` into an empty database, and the app started on the copy. All 34 tables were identical and the old account could sign in. Switching the live site to a backup has not been done, because it would interrupt the site.
 
-**Lost admin access.** Sign in with any account, open `/admin` and enter the value of `ADMIN_TOKEN` from Render.
+**Lost admin access.** The owner of the address in `SUPER_ADMIN_EMAIL` becomes super admin when that address is proven: sign in with Google, or use "Forgot password?" once. To hand the site over, change the setting in Render. The new owner becomes super admin, and the one before an ordinary admin.
 
 ## Checking a backup
 

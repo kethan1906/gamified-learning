@@ -7,6 +7,7 @@ import type { Exam } from '../shared/syllabus'
 import type { Role, User } from '../shared/types'
 import type { Db } from './db'
 import { HttpError } from './http'
+import { permissionsOf, type Roles } from './roles'
 
 const COOKIE = 'jeeverse_session'
 const SESSION_DAYS = 30
@@ -27,10 +28,10 @@ export const verifyPassword = async (password: string, stored: string) => {
 /** Checked when an email is unknown, so that the response takes as long as for a wrong password. */
 const DUMMY_HASH = `${'00'.repeat(16)}:${'00'.repeat(64)}`
 
-export interface UserRow { id: number; name: string; email: string; password_hash: string; on_leaderboard: number; created_at: string; role: Role; exam: Exam; daily_goal: number; avatar: string; rating: number; friend_code: string | null; disabled: number; class_level: 11 | 12 | null; google_sub: string | null; email_verified: number }
+export interface UserRow { id: number; name: string; email: string; password_hash: string; on_leaderboard: number; created_at: string; role: Role; exam: Exam; daily_goal: number; avatar: string; rating: number; friend_code: string | null; disabled: number; class_level: 11 | 12 | null; google_sub: string | null; email_verified: number; permissions: string }
 export const toUser = (row: UserRow): User => ({
   id: row.id, name: row.name, email: row.email, onLeaderboard: row.on_leaderboard === 1, createdAt: row.created_at,
-  role: row.role, exam: row.exam, dailyGoal: row.daily_goal, avatar: row.avatar, rating: row.rating, classLevel: row.class_level, hasPassword: row.password_hash !== '', google: row.google_sub !== null,
+  role: row.role, exam: row.exam, dailyGoal: row.daily_goal, avatar: row.avatar, rating: row.rating, classLevel: row.class_level, hasPassword: row.password_hash !== '', google: row.google_sub !== null, permissions: permissionsOf(row),
 })
 
 /** Short, easy to read aloud: no 0, O, 1, I or L. */
@@ -40,12 +41,13 @@ declare module 'express-serve-static-core' {
   interface Locals { user: UserRow }
 }
 
-export const createAuth = (db: Db, secureCookie: boolean) => {
+export const createAuth = (db: Db, secureCookie: boolean, roles?: Pick<Roles, 'settle'>) => {
   const cookieOptions = { httpOnly: true, sameSite: 'strict', secure: secureCookie, path: '/' } as const
 
   const tokenOf = (req: { headers: IncomingHttpHeaders }) => req.headers.cookie?.split('; ').find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1)
 
   const startSession = async (res: Response, userId: number) => {
+    await roles?.settle(userId)
     const token = randomBytes(32).toString('hex')
     const maxAge = SESSION_DAYS * 86_400_000
     await db.run('DELETE FROM sessions WHERE expires_at < ?', new Date().toISOString())
@@ -64,11 +66,12 @@ export const createAuth = (db: Db, secureCookie: boolean) => {
     startSession,
     findUser,
 
-    async register(name: string, email: string, password: string | null, role: Role = 'student', exam: Exam = 'jee') {
+    /** Everybody starts as a student. Roles come only from roles.ts and the admin pages. */
+    async register(name: string, email: string, password: string | null, exam: Exam = 'jee') {
       const passwordHash = password === null ? '' : await hashPassword(password)
       if (await db.get('SELECT 1 AS n FROM users WHERE email = ?', email)) throw new HttpError(409, 'That email already has an account.')
       try {
-        return await db.insert('INSERT INTO users (name, email, password_hash, role, exam, friend_code, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', name, email, passwordHash, role, exam, friendCode(), new Date().toISOString())
+        return await db.insert('INSERT INTO users (name, email, password_hash, role, exam, friend_code, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', name, email, passwordHash, 'student', exam, friendCode(), new Date().toISOString())
       } catch (error) {
         // Two requests with the same email can both pass the check above; the database lets one in.
         if (await db.get('SELECT 1 AS n FROM users WHERE email = ?', email)) throw new HttpError(409, 'That email already has an account.')

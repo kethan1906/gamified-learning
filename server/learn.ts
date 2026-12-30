@@ -1,8 +1,10 @@
 /** Topic games, mastery, the dashboard, the weekly cup and lessons. */
 import { finalScore, gameById, legalMove, levelXp, LIVE, REVEAL_AFTER, seededLevel, TOPIC_GAMES, type Level, type TopicGame } from '../shared/games'
+import { levelOff } from '../shared/content'
+import { infoById } from '../shared/games/catalogue'
 import { rng } from '../shared/random'
-import { CHAPTER_UNIT, EXAMS, topicById, UNITS, unitById, unitsFor } from '../shared/syllabus'
-import type { Cup, Dashboard, GameProgress, Learning, Mission, MoveResult, PlayState, TopicCheck, TopicDetail, UnitDetail, UnitProgress } from '../shared/types'
+import { CHAPTER_UNIT, EXAMS, topicById, UNITS, topicOpen, unitById, unitOpen, unitsFor } from '../shared/syllabus'
+import type { Cup, Dashboard, GameProgress, Learning, Mission, MoveResult, PlayState, TopicCheck, TopicDetail, TopicText, UnitDetail, UnitProgress } from '../shared/types'
 import { CHAPTERS } from './content'
 import { available } from './content/bank'
 import { LESSONS } from './content/lessons'
@@ -54,9 +56,11 @@ export const createLearning = (db: Db, quizzes: QuizService, rewards: Rewards, n
   }
 
   /** Topic lessons written in the admin pages replace the built-in text. */
-  const topicText = async (id: string) => {
-    const edit = await db.get<{ goals: string; body: string }>('SELECT goals, body FROM topic_edits WHERE topic = ?', id), l = TOPIC_LESSONS.get(id)!
-    return edit ? { goals: JSON.parse(edit.goals) as string[], text: JSON.parse(edit.body) as string[] } : { goals: l.goals, text: l.text }
+  const topicText = async (id: string): Promise<TopicText> => {
+    const edit = await db.get<{ goals: string; body: string; question: string | null; options: string | null; answer: number | null; why: string | null }>('SELECT goals, body, question, options, answer, why FROM topic_edits WHERE topic = ?', id), l = TOPIC_LESSONS.get(id)!
+    if (!edit) return l
+    const own = edit.question !== null && edit.options !== null
+    return { goals: JSON.parse(edit.goals) as string[], text: JSON.parse(edit.body) as string[], question: own ? edit.question! : l.question, options: own ? JSON.parse(edit.options!) as string[] : l.options, answer: own ? edit.answer! : l.answer, why: own ? edit.why! : l.why }
   }
 
   const findPlay = async (userId: number, id: number) => {
@@ -91,23 +95,23 @@ export const createLearning = (db: Db, quizzes: QuizService, rewards: Rewards, n
     async learning(userId: number): Promise<Learning> { return { units: await units(userId), games: await games(userId), hidden: await hidden(), topics: (await db.all<{ topic: string }>('SELECT topic FROM topic_progress WHERE user_id = ? AND right_at IS NOT NULL', userId)).map((t) => t.topic) } },
 
     async unit(userId: number, id: string): Promise<UnitDetail> {
-      if (!unitById.has(id)) throw new HttpError(404, 'That unit is not in the syllabus.')
+      if (!unitOpen(id)) throw new HttpError(404, 'That unit is not in the syllabus.')
       const extra = (await db.get<{ n: number; pyq: number }>('SELECT COUNT(*) AS n, COUNT(source) AS pyq FROM custom_questions WHERE unit = ? AND live = 1', id))!
       return { id, ...(await lesson(id)), questions: available(id) + extra.n, pyqs: extra.pyq, chapter: CHAPTERS.find((c) => CHAPTER_UNIT[c.source.id] === id)?.source.id ?? null, progress: (await units(userId)).find((u) => u.id === id)! }
     },
 
     async topic(userId: number, id: string): Promise<TopicDetail> {
-      const l = TOPIC_LESSONS.get(id), row = await db.get<{ tries: number; right_at: string | null }>('SELECT tries, right_at FROM topic_progress WHERE user_id = ? AND topic = ?', userId, id)
+      const l = topicOpen(id) && TOPIC_LESSONS.has(id) ? await topicText(id) : null, row = await db.get<{ tries: number; right_at: string | null }>('SELECT tries, right_at FROM topic_progress WHERE user_id = ? AND topic = ?', userId, id)
       if (!l) throw new HttpError(404, 'That topic is not in the syllabus.')
       await db.run('INSERT INTO topic_visits (user_id, topic, at) VALUES (?, ?, ?) ON CONFLICT (user_id, topic) DO UPDATE SET at = excluded.at', userId, id, now().toISOString())
-      const edit = await topicText(id), done = Boolean(row?.right_at)
-      return { id, goals: edit.goals, text: edit.text, question: l.question, options: l.options, tries: row?.tries ?? 0, done, answer: done ? l.answer : null, why: done ? l.why : null }
+      const done = Boolean(row?.right_at)
+      return { id, goals: l.goals, text: l.text, question: l.question, options: l.options, tries: row?.tries ?? 0, done, answer: done ? l.answer : null, why: done ? l.why : null }
     },
     /** The check question of a topic. Right the first time is worth most, and it is paid once. */
     checkTopic(userId: number, id: string, choice: number, zone: string): Promise<TopicCheck> {
       return db.transaction(async () => {
         await db.lock(userId)
-        const l = TOPIC_LESSONS.get(id)
+        const l = topicOpen(id) && TOPIC_LESSONS.has(id) ? await topicText(id) : null
         if (!l) throw new HttpError(404, 'That topic is not in the syllabus.')
         const row = await db.get<{ tries: number; right_at: string | null }>('SELECT tries, right_at FROM topic_progress WHERE user_id = ? AND topic = ?', userId, id), tries = (row?.tries ?? 0) + 1, right = choice === l.answer
         if (row?.right_at) return { right, xp: 0, newBadges: [], why: l.why }
@@ -118,15 +122,10 @@ export const createLearning = (db: Db, quizzes: QuizService, rewards: Rewards, n
         return { right, xp, newBadges: right ? await quizzes.awardBadges(userId, await quizzes.streakOf(userId, day)) : [], why: right ? l.why : null }
       })
     },
-    async editTopic(id: string, to: { goals: string[]; text: string[] } | null) {
-      if (!TOPIC_LESSONS.has(id)) throw new HttpError(404, 'That topic is not in the syllabus.')
-      await db.run('DELETE FROM topic_edits WHERE topic = ?', id)
-      if (to) await db.run('INSERT INTO topic_edits (topic, goals, body, edited_at) VALUES (?, ?, ?, ?)', id, JSON.stringify(to.goals), JSON.stringify(to.text), now().toISOString())
-    },
     topicText,
 
     async start(userId: number, gameId: string, levelId: string): Promise<PlayState> {
-      if (!gameById.get(gameId)?.levels.some((l) => l.id === levelId) || (await hidden()).includes(gameId)) throw new HttpError(404, 'That level does not exist.')
+      if (!gameById.get(gameId)?.levels.some((l) => l.id === levelId) || (await hidden()).includes(gameId) || levelOff(gameId, levelId)) throw new HttpError(404, 'That level does not exist.')
       const id = await db.insert('INSERT INTO plays (user_id, game, level, started_at) VALUES (?, ?, ?, ?)', userId, gameId, levelId, now().toISOString())
       return { id, tries: 0, hints: 0, score: 0, solved: false }
     },
@@ -174,8 +173,8 @@ export const createLearning = (db: Db, quizzes: QuizService, rewards: Rewards, n
         else if (after) add({ unit: unit.id, kind: 'read', to: `/topic/${after.id}`, title: after.name, reason: `Next after ${topic.name}` })
       }
       for (const w of weak.slice(0, 2)) add({ unit: w.unit, kind: 'practice', to: `/learn/${w.unit}`, title: unitById.get(w.unit)!.name, reason: `Mastery is ${w.mastery}%. Read the key ideas, then practise.` })
-      const live = Object.entries(LIVE).filter(([topic, g]) => g.topicGame && !off.has(g.id) && topicById.get(topic)!.unit.exams.includes(user.exam)).map(([topic, g]) => ({ unit: topicById.get(topic)!.unit, g }))
-      for (const { unit, g } of live) { const n = solved(g.id); if (n && n < gameById.get(g.id)!.levels.length) add({ unit: unit.id, kind: 'game', to: g.to, title: g.name, reason: `${n} of ${gameById.get(g.id)!.levels.length} levels solved` }) }
+      const live = Object.entries(LIVE).filter(([topic, g]) => g.topicGame && !off.has(g.id) && topicOpen(topic) && topicById.get(topic)!.unit.exams.includes(user.exam)).map(([topic, g]) => ({ unit: topicById.get(topic)!.unit, g }))
+      for (const { unit, g } of live) { const n = solved(g.id); if (n && n < infoById.get(g.id)!.levels.length) add({ unit: unit.id, kind: 'game', to: g.to, title: g.name, reason: `${n} of ${infoById.get(g.id)!.levels.length} levels solved` }) }
       const fresh = live.filter(({ g }) => !solved(g.id))
       for (const { unit, g } of rng(`${user.id}|${day}`).shuffle(fresh)) add({ unit: unit.id, kind: 'game', to: g.to, title: g.name, reason: `New: ${unit.name.toLowerCase()} as a game` })
       const before: string[] = [previousDay(days[0])]

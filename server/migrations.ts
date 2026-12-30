@@ -306,4 +306,56 @@ CREATE TABLE doubts (
 CREATE INDEX doubts_by_user ON doubts(user_id, place, id);
 CREATE INDEX evidence_by_day ON evidence(day)
 `,
+  // 6: what an admin may do, invitations, and content that is managed in the admin pages. It only adds.
+  `
+ALTER TABLE users ADD COLUMN permissions TEXT NOT NULL DEFAULT '[]';   -- JSON list, only read for the role admin
+UPDATE users SET permissions = '["users","games","questions","content","analytics"]' WHERE role = 'admin';
+CREATE TABLE admin_invites (   -- becomes the role once the address is proven
+  email TEXT PRIMARY KEY,
+  permissions TEXT NOT NULL,
+  invited_by INTEGER NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE game_categories (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
+ALTER TABLE game_settings ADD COLUMN name TEXT;        -- these are null as long as the text in the code is used
+ALTER TABLE game_settings ADD COLUMN tagline TEXT;
+ALTER TABLE game_settings ADD COLUMN how TEXT;         -- JSON list
+ALTER TABLE game_settings ADD COLUMN category INTEGER;
+ALTER TABLE game_settings ADD COLUMN levels_off TEXT;  -- JSON list of level ids
+CREATE TABLE subject_edits (subject TEXT PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE unit_edits (      -- chapters that were renamed, hidden or added
+  id TEXT PRIMARY KEY,
+  subject TEXT NOT NULL,
+  name TEXT NOT NULL,
+  exams TEXT NOT NULL,         -- JSON list
+  live INTEGER NOT NULL DEFAULT 1,
+  added INTEGER NOT NULL DEFAULT 0,
+  edited_at TEXT NOT NULL
+);
+CREATE TABLE topic_names (     -- topics that were renamed, hidden or added; their text is in topic_edits
+  id TEXT PRIMARY KEY,
+  unit TEXT NOT NULL,
+  name TEXT NOT NULL,
+  live INTEGER NOT NULL DEFAULT 1,
+  added INTEGER NOT NULL DEFAULT 0,
+  class_level INTEGER,
+  edited_at TEXT NOT NULL
+);
+ALTER TABLE topic_edits ADD COLUMN question TEXT;      -- the check question; null as long as the built-in one is used
+ALTER TABLE topic_edits ADD COLUMN options TEXT;
+ALTER TABLE topic_edits ADD COLUMN answer INTEGER;
+ALTER TABLE topic_edits ADD COLUMN why TEXT;
+CREATE TABLE builtin_questions (   -- built-in questions that were changed or switched off
+  key TEXT PRIMARY KEY,
+  live INTEGER NOT NULL DEFAULT 1,
+  difficulty TEXT,
+  prompt TEXT,
+  options TEXT,
+  answer INTEGER,
+  explanation TEXT,
+  edited_at TEXT NOT NULL
+);
+ALTER TABLE custom_questions ADD COLUMN topic TEXT;
+ALTER TABLE custom_questions ADD COLUMN deleted_at TEXT;  -- deleted questions can be brought back
+`,
 ]

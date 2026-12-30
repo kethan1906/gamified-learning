@@ -1,5 +1,4 @@
 /** The HTTP API, and in production the built client. */
-import { timingSafeEqual } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import express, { type NextFunction, type Request, type Response } from 'express'
@@ -7,6 +6,7 @@ import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
 import helmet from 'helmet'
 import { z } from 'zod'
 import { LOG_MAX } from '../shared/dropzone/sim'
+import { content } from '../shared/content'
 import { MISSION_IDS, type Run, type Save, type Solved } from '../shared/jeeverse'
 import { DAILY_GOALS, levelFor } from '../shared/progression'
 import { topicById, unitById } from '../shared/syllabus'
@@ -14,6 +14,7 @@ import type { GameStats, Leaderboard, Me, Notification } from '../shared/types'
 import { adminRoutes } from './admin'
 import { createAuth, toUser, verifyPassword, type UserRow } from './auth'
 import { createClassrooms } from './classrooms'
+import { contentRoutes } from './contentAdmin'
 import { CHAPTERS, papers as neetPapers, SUBJECTS } from './content'
 import { validTimeZone } from './days'
 import type { Db } from './db'
@@ -25,6 +26,7 @@ import { createPeople } from './people'
 import { createQuizService } from './quizService'
 import { createRecovery, type GoogleConfig, type MailConfig } from './recovery'
 import { createRewards } from './rewards'
+import { createRoles, guard, isAdmin } from './roles'
 
 const LEADERBOARD_SIZE = 20
 
@@ -48,11 +50,11 @@ const missionSave = z.object({
   solved: z.array(z.object({ question: z.string().regex(/^[a-z]+\d-q\d$/), day })).max(80),
 })
 
-interface AppOptions { secureCookie?: boolean; trustProxy?: number; addressHeader?: string; rateLimits?: boolean; clientDir?: string; now?: () => Date; adminToken?: string; ai?: AiConfig; mail?: MailConfig; contact?: string; settingsProblems?: string[]; google?: GoogleConfig; site?: string; fetcher?: typeof fetch; online?: (userId: number) => boolean; signOut?: (userId: number) => void; live?: () => { online: number; rooms: number } }
+interface AppOptions { secureCookie?: boolean; trustProxy?: number; addressHeader?: string; rateLimits?: boolean; clientDir?: string; now?: () => Date; owner?: string; ai?: AiConfig; mail?: MailConfig; contact?: string; settingsProblems?: string[]; google?: GoogleConfig; site?: string; fetcher?: typeof fetch; online?: (userId: number) => boolean; signOut?: (userId: number) => void; live?: () => { online: number; rooms: number } }
 
-export const createApp = (db: Db, { secureCookie = false, trustProxy, addressHeader, rateLimits = true, clientDir, now = () => new Date(), adminToken, ai, mail, contact, settingsProblems = [], google, site = 'http://localhost:8080', fetcher, online = () => false, signOut = () => {}, live = () => ({ online: 0, rooms: 0 }) }: AppOptions = {}) => {
+export const createApp = (db: Db, { secureCookie = false, trustProxy, addressHeader, rateLimits = true, clientDir, now = () => new Date(), owner, ai, mail, contact, settingsProblems = [], google, site = 'http://localhost:8080', fetcher, online = () => false, signOut = () => {}, live = () => ({ online: 0, rooms: 0 }) }: AppOptions = {}) => {
   const app = express()
-  const auth = createAuth(db, secureCookie)
+  const roles = createRoles(db, now, owner?.trim().toLowerCase()), auth = createAuth(db, secureCookie, roles)
   const quizzes = createQuizService(db, now)
   const rewards = createRewards(db, now)
   const learn = createLearning(db, quizzes, rewards, now)
@@ -104,8 +106,8 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, addressHea
   /** Wrong passwords for one email from one address. Right ones are not counted. */
   const guess = rateLimit({ windowMs: 15 * 60_000, limit: 10, skip: () => !rateLimits, skipSuccessfulRequests: true, keyGenerator: (req: Request) => `${address(req)}|${String((req.body as { email?: unknown } | undefined)?.email ?? '').trim().toLowerCase().slice(0, 200)}`, message: { error: 'Too many wrong passwords for this account. Wait 15 minutes, or choose "Forgot password?".' } })
   api.post('/auth/register', limit(150), async (req, res) => {
-    const body = parse(z.object({ name, email, password: newPassword, role: z.enum(['student', 'teacher']).default('student'), exam: exam.default('jee') }), req.body)
-    const id = await auth.register(body.name, body.email, body.password, body.role, body.exam)
+    const body = parse(z.object({ name, email, password: newPassword, exam: exam.default('jee') }), req.body)
+    const id = await auth.register(body.name, body.email, body.password, body.exam)
     await auth.startSession(res, id)
     res.status(201).json(await me(id, req))
   })
@@ -122,7 +124,7 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, addressHea
     res.sendStatus(204)
   })
 
-  const recovery = createRecovery({ db, auth, now, mail, google, site, secureCookie, fetcher, signOut, limit, contact, email, password: newPassword })
+  const recovery = createRecovery({ db, auth, roles, now, mail, google, site, secureCookie, fetcher, signOut, limit, contact, email, password: newPassword })
   api.use(recovery)
 
   /** Who is signed in, or null. Never a 401, so the client can ask before anyone has signed in. */
@@ -130,6 +132,9 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, addressHea
     const user = await auth.findUser(req)
     res.json(user ? await me(user.id, req) : null)
   })
+
+  /** Names, texts and visibility that admins changed. Nothing in it is personal, so guests get it too. */
+  api.get('/content', (_req, res) => void res.json(content()))
 
   // Everything below needs a signed-in user.
   api.use(auth.requireUser)
@@ -149,7 +154,7 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, addressHea
   /** Everything that belongs to the account goes with it. The password, or the email of an account without one, shows that it is meant. */
   api.delete('/me', limit(20), async (req, res) => {
     const { user } = res.locals, body = parse(z.object({ password: anyPassword.optional(), email: z.string().max(200).optional() }), req.body)
-    if (user.role === 'admin') throw new HttpError(409, 'An admin account cannot be deleted here. Give the role to somebody else first.')
+    if (isAdmin(user.role)) throw new HttpError(409, user.role === 'super_admin' ? 'The super admin account cannot be deleted, or nobody could manage the site.' : 'An admin account cannot be deleted. Ask the super admin to take the role away first.')
     if (user.password_hash ? !(await verifyPassword(body.password ?? '', user.password_hash)) : body.email?.trim().toLowerCase() !== user.email) throw new HttpError(400, user.password_hash ? 'That password is wrong.' : 'That is not the email of this account.')
     await db.run('DELETE FROM users WHERE id = ?', user.id)
     signOut(user.id)
@@ -330,14 +335,8 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, addressHea
   api.put('/me/avatar', async (req, res) => { await people.wear(res.locals.user, parse(z.object({ avatar: z.string().max(40) }), req.body).avatar); res.json(await me(res.locals.user.id, req)) })
 
   /* ---------- admin ---------- */
-  api.post('/admin/claim', limit(10), async (req, res) => {
-    const given = Buffer.from(parse(z.object({ token: z.string().max(200) }), req.body).token), wanted = Buffer.from(adminToken ?? '')
-    if (!adminToken) throw new HttpError(404, 'Set ADMIN_TOKEN on the server first.')
-    if (given.length !== wanted.length || !timingSafeEqual(given, wanted)) throw new HttpError(403, 'That token is wrong.')
-    await db.run("UPDATE users SET role = 'admin' WHERE id = ?", res.locals.user.id)
-    res.json(await me(res.locals.user.id, req))
-  })
-  api.use('/admin', adminRoutes(db, { auth, learn, doubts, signOut, live, now, mail: Boolean(mail), google: Boolean(google), recovery, settingsProblems }))
+  // Every address below /admin goes through one guard, which is closed for what it does not know.
+  api.use('/admin', guard, adminRoutes(db, { auth, learn, doubts, signOut, live, now, mail: Boolean(mail), google: Boolean(google), recovery, settingsProblems, owner: owner?.trim().toLowerCase(), site }), contentRoutes(db, { learn, doubts, now }))
 
   api.use(() => { throw new HttpError(404, 'Not found.') })
 
@@ -351,5 +350,5 @@ export const createApp = (db: Db, { secureCookie = false, trustProxy, addressHea
     app.get('/{*path}', (_req, res) => res.sendFile(path.join(clientDir, 'index.html')))
   }
   app.use(errorHandler)
-  return Object.assign(app, { services: { auth, quizzes, rewards, people, classrooms, recovery } })
+  return Object.assign(app, { services: { auth, roles, quizzes, rewards, people, classrooms, recovery } })
 }

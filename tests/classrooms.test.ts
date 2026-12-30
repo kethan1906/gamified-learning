@@ -13,11 +13,12 @@ import type { RoomInfo, ServerMessage } from '../shared/match'
 import { classOf, UNITS } from '../shared/syllabus'
 import type { ClassDetail } from '../shared/types'
 import { freshDatabase } from './database'
+import { promote } from './roles'
 
 let db: Db, server: Server, realtime: Realtime
 beforeEach(async () => {
   db = await Db.open(await freshDatabase())
-  const app = createApp(db, { rateLimits: false, adminToken: 'x'.repeat(32), signOut: (id) => realtime.signOut(id), live: () => realtime.stats() }), { auth, quizzes, rewards, people, classrooms } = app.services
+  const app = createApp(db, { rateLimits: false, signOut: (id) => realtime.signOut(id), live: () => realtime.stats() }), { auth, quizzes, rewards, people, classrooms } = app.services
   realtime = createRealtime({ db, quizzes, rewards, findUser: auth.findUser, areFriends: people.areFriends, classes: classrooms, timing: { countdown: 40, question: 1500, reveal: 40, level: 2500, between: 40, grace: 500 } })
   server = createServer(app); realtime.attach(server)
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok))
@@ -26,7 +27,7 @@ afterEach(async () => { realtime.close(); server.closeAllConnections(); await ne
 
 const signUp = async (name: string, role = 'student') => {
   const agent = request.agent(server), res = await agent.post('/api/auth/register').send({ name, email: `${name}@example.com`, password: 'password1', role })
-  expect(res.status).toBe(201)
+  expect(res.status).toBe(201); if (role !== 'student') await db.run('UPDATE users SET role = ? WHERE id = ?', role, res.body.user.id)
   return Object.assign(agent, { id: res.body.user.id as number, cookie: res.headers['set-cookie'][0].split(';')[0] as string })
 }
 type Agent = Awaited<ReturnType<typeof signUp>>
@@ -172,7 +173,7 @@ describe('topics', () => {
 })
 
 describe('account management', () => {
-  const admins = async () => { const boss = await signUp('Boss'); expect((await boss.post('/api/admin/claim').send({ token: 'x'.repeat(32) })).status).toBe(200); return boss }
+  const admins = async () => { const boss = await signUp('Boss'); await promote(db, boss); return boss }
   test('roles, suspension, passwords and the log', async () => {
     const boss = await admins(), asha = await signUp('Asha')
     expect((await boss.patch(`/api/admin/users/${asha.id}`).send({ role: 'teacher' })).status).toBe(204)
@@ -198,7 +199,7 @@ describe('account management', () => {
   })
   test('edited topics reach students, and the built-in text can come back', async () => {
     const boss = await admins(), asha = await signUp('Asha'), id = 'laws.friction'
-    expect((await boss.put(`/api/admin/topics/${id}`).send({ goals: ['New goal'], text: ['New text.'] })).status).toBe(204)
+    expect((await boss.put(`/api/admin/topics/${id}`).send({ goals: ['New goal'], text: ['New text.'], question: 'Which one?', options: ['a', 'b', 'c', 'd'], answer: 2, why: 'Because.' })).status).toBe(204)
     expect((await asha.get(`/api/topics/${id}`)).body.text).toEqual(['New text.'])
     await boss.delete(`/api/admin/topics/${id}`)
     expect((await asha.get(`/api/topics/${id}`)).body.text).toEqual(TOPIC_LESSONS.get(id)!.text)

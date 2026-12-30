@@ -6,12 +6,18 @@ import type { ClassLevel, Exam, SubjectId } from './syllabus'
 export type QuizKind = 'chapter' | 'paper' | 'daily'
 export type GameId = 'tic-tac-toe' | 'reaction' | 'sudoku'
 
-export type Role = 'student' | 'teacher' | 'admin'
+export type Role = 'student' | 'teacher' | 'admin' | 'super_admin'
+/** What the super admin can allow an admin to do, one by one. Making admins is never among them. */
+export const PERMISSIONS = ['users', 'passwords', 'games', 'questions', 'content', 'analytics'] as const
+export type Permission = (typeof PERMISSIONS)[number]
+export const STANDARD_PERMISSIONS: Permission[] = ['users', 'games', 'questions', 'content', 'analytics']
 export interface User {
   id: number; name: string; email: string; onLeaderboard: boolean; createdAt: string
   role: Role; exam: Exam; dailyGoal: number; avatar: string; rating: number; classLevel: ClassLevel | null
   /** Accounts made with Google start without one. */
   hasPassword: boolean; google: boolean
+  /** For the menu only. The server checks every request itself. */
+  permissions: Permission[]
 }
 /** What this server can do besides email and password. */
 export interface SignInOptions { email: boolean; google: boolean; contact: string | null }
@@ -121,9 +127,18 @@ export interface PlayRecord { id: number; game: string; level: string; score: nu
 
 /* ---------- account management ---------- */
 export interface AdminUser { id: number; name: string; email: string; role: Role; exam: Exam; disabled: boolean; createdAt: string; xp: number; lastSeen: string | null; rating: number }
+export interface AdminUserDetail extends AdminUser {
+  classLevel: ClassLevel | null; permissions: Permission[]; emailProven: boolean; google: boolean; hasPassword: boolean
+  sessions: number; plays: number; solved: number; papers: number; topics: number; matches: number; classrooms: number; teaches: number
+}
+export interface AdminTeam {
+  admins: { id: number; name: string; email: string; role: Role; permissions: Permission[] }[]
+  invites: { email: string; permissions: Permission[]; at: string }[]; days: number
+}
 export interface AdminActivity {
   days: { day: string; students: number; plays: number }[]
-  log: { id: number; admin: string; action: string; about: string; at: string }[]
+  /** Null for admins: only the super admin sees who changed what. */
+  log: { id: number; admin: string | null; action: string; about: string; at: string }[] | null
   classrooms: { id: number; name: string; teacher: string; students: number; assignments: number; matches: number; archived: boolean }[]
   online: number; rooms: number
 }
@@ -142,10 +157,18 @@ export interface AdminInsight {
   units: { unit: string; answers: number; right: number }[]
   papers: { kind: PaperKind; started: number; finished: number; percent: number | null }[]
   games: { game: string; plays: number; players: number; solved: number }[]
-  doubts: { asked: number; answered: number }
-  health: { database: string; databaseMs: number; schema: number; upSince: string; memoryMb: number; version: string; errors: number; lastError: string | null; ai: boolean; mail: boolean; google: boolean; googleCallback: string; problems: string[] }
+  doubts: { asked: number; answered: number }; gamesTotal: number; gamesHidden: number
+  /** The state of the server, for the super admin. */
+  health: null | { database: string; databaseMs: number; schema: number; upSince: string; memoryMb: number; version: string; errors: number; lastError: string | null; ai: boolean; mail: boolean; google: boolean; googleCallback: string; problems: string[] }
 }
 
 /* ---------- content management ---------- */
-export interface CustomQuestion { id: number; unit: string; exam: Exam | null; difficulty: Difficulty; prompt: string; options: string[] | null; answer: number; explanation: string; source: string | null; year: number | null; live: boolean }
+export interface CustomQuestion { id: number; unit: string; exam: Exam | null; difficulty: Difficulty; prompt: string; options: string[] | null; answer: number; explanation: string; source: string | null; year: number | null; topic: string | null; live: boolean; deleted: boolean }
 export interface AdminOverview { users: number; plays: number; papers: number; matches: number; questions: { written: number; templates: number; facts: number; custom: number }; reports: { id: number; name: string; ref: string; message: string; createdAt: string }[]; hidden: string[]; database: string; ai: boolean }
+export interface BuiltInQuestion { key: string; kind: 'written' | 'rule' | 'fact'; live: boolean; edited: boolean; difficulty: Difficulty; prompt: string; options: string[] | null; answer: number; explanation: string }
+export interface AdminGame { id: string; name: string; tagline: string; how: string[]; topic: string; topicName: string; subject: SubjectId; live: boolean; category: number | null; levels: { id: string; title: string; on: boolean }[]; edited: boolean; /** The driving, river and laboratory games: only their name, line and visibility can be changed. */ fixed: boolean }
+export interface AdminGames { games: AdminGame[]; categories: { id: number; name: string; games: number }[] }
+export interface AdminChapter { id: string; subject: SubjectId; name: string; exams: Exam[]; live: boolean; added: boolean; topics: { id: string; name: string; live: boolean; added: boolean; classLevel: ClassLevel }[] }
+export interface AdminSyllabus { subjects: { id: SubjectId; name: string; builtIn: string }[]; chapters: AdminChapter[] }
+/** The text of a topic page with its check question. */
+export interface TopicText { goals: string[]; text: string[]; question: string; options: string[]; answer: number; why: string }

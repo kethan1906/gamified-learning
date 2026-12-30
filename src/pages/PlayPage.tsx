@@ -5,10 +5,12 @@ import { ArrowLeft, BookOpen, Check, Lightbulb } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import '../jeeverse/ui/jeeverse.css'
 import '../topic/topic.css'
+import { gameHidden, levelOff } from '../../shared/content'
 import { finalScore, gameById, HINT_COST, REVEAL_AFTER, type Level, type TopicGame } from '../../shared/games'
 import { BADGES } from '../../shared/progression'
 import { SUBJECT_NAMES, topicById } from '../../shared/syllabus'
 import type { PlayState } from '../../shared/types'
+import { Empty } from '../components/ui'
 import { useSession } from '../hooks/useMe'
 import { play as sound, wakeAudio } from '../jeeverse/core/audio'
 import { useStore } from '../jeeverse/core/store'
@@ -60,12 +62,15 @@ function Play({ game, level, signedIn, onBack, onNext, levels }: { game: TopicGa
 }
 
 export default function PlayPage() {
-  const { id = '' } = useParams(), [params, setParams] = useSearchParams(), navigate = useNavigate(), game = gameById.get(id)
+  const { id = '' } = useParams(), [params, setParams] = useSearchParams(), navigate = useNavigate(), whole = gameById.get(id)
+  // Levels that an admin switched off are left out; the rules of the game stay the same.
+  const game = useMemo(() => (whole && whole.levels.some((l) => levelOff(id, l.id)) ? { ...whole, levels: whole.levels.filter((l) => !levelOff(id, l.id)) } : whole), [whole, id])
   const session = useSession(), signedIn = Boolean(session.data), learning = useQuery({ queryKey: ['learning'], queryFn: api.learning, enabled: signedIn }), local = useStore(guest).best
   const levels = useMemo(() => (signedIn ? learning.data?.games : guestGames(local))?.find((g) => g.game === id)?.levels ?? {}, [signedIn, learning.data, local, id])
   const chosen = game?.levels.find((l) => l.id === params.get('level'))
   useEffect(() => { document.title = `${game?.name ?? DRIVEN.find((g) => g.id === id)?.name ?? 'No such game'} | JEEVERSE` }, [game, id])
   const driven = DRIVEN.find((g) => g.id === id)
+  if (gameHidden(id) && (driven || game)) return <div className="shell grid min-h-dvh place-items-center"><Empty title="This game is switched off for now"><p>It will be back. There are many others to play.</p><Link to="/games" className="btn btn-primary mt-3">All games</Link></Empty></div>
   if (driven) return <Suspense fallback={null}><Driven key={id} game={driven.id} /></Suspense>
   if (!game) return <NotFoundPage />
   const { unit, topic } = topicById.get(game.topic)!

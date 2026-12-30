@@ -9,13 +9,14 @@ import { createApp } from '../server/app'
 import { settingsProblems } from '../server/config'
 import { Db } from '../server/db'
 import { freshDatabase } from './database'
+import { promote } from './roles'
 
 const SECRET = 'a-long-random-text-of-32-letters'
 let db: Db
 beforeEach(async () => { db = await Db.open(await freshDatabase()) })
 afterEach(() => db.close())
-const make = (extra = {}) => createApp(db, { rateLimits: false, site: 'https://jeeverse.test', adminToken: 'x'.repeat(32), ...extra })
-const signUp = async (app: ReturnType<typeof make>, name: string, role = 'student') => { const a = request.agent(app), r = await a.post('/api/auth/register').send({ name, email: `${name}@example.com`, password: 'password1', role }).expect(201); return Object.assign(a, { id: r.body.user.id as number }) }
+const make = (extra = {}) => createApp(db, { rateLimits: false, site: 'https://jeeverse.test', ...extra })
+const signUp = async (app: ReturnType<typeof make>, name: string, role = 'student') => { const a = request.agent(app), r = await a.post('/api/auth/register').send({ name, email: `${name}@example.com`, password: 'password1', role }).expect(201); if (role !== 'student') await db.run('UPDATE users SET role = ? WHERE id = ?', role, r.body.user.id); return Object.assign(a, { id: r.body.user.id as number }) }
 
 /** Runs docs/gmail-sender.gs, the file the owner pastes at Google, behind the same redirect that Apps Script uses. */
 describe('the Gmail script itself', () => {
@@ -49,7 +50,7 @@ describe('the Gmail script itself', () => {
     await request(wrong).post('/api/auth/forgot').send({ email: 'nobody@example.com' }).expect(503); quota = 0; expect(await make({ mail: { url: address, secret: SECRET } }).services.recovery.check()).toContain('no emails left'); log.mockRestore()
   })
   test('refuses strangers, a short secret and an empty quota, and the admin is told why', async () => {
-    const app = make({ mail: { url: address, secret: SECRET } }), boss = await signUp(app, 'boss'), asha = await signUp(app, 'asha'); await boss.post('/api/admin/claim').send({ token: 'x'.repeat(32) }).expect(200)
+    const app = make({ mail: { url: address, secret: SECRET } }), boss = await signUp(app, 'boss'), asha = await signUp(app, 'asha'); await promote(db, boss)
     await asha.post('/api/admin/test-email').expect(403)
     await boss.post('/api/admin/test-email').expect(204); expect(sent).toMatchObject([{ to: 'boss@example.com' }])
     stored = 'another-secret-of-enough-length'; expect((await boss.post('/api/admin/test-email').expect(502)).body.error).toContain('wrong secret')
@@ -80,6 +81,6 @@ describe('deleting an account', () => {
   test('without a password the email is asked for, and an admin has to hand over first', async () => {
     const app = make(), asha = await signUp(app, 'asha'), boss = await signUp(app, 'boss'); await db.run("UPDATE users SET password_hash = '' WHERE id = ?", asha.id)
     await asha.delete('/api/me').send({ password: '' }).expect(400); await asha.delete('/api/me').send({ email: ' Asha@Example.com ' }).expect(204)
-    await boss.post('/api/admin/claim').send({ token: 'x'.repeat(32) }); await boss.delete('/api/me').send({ password: 'password1' }).expect(409)
+    await promote(db, boss); await boss.delete('/api/me').send({ password: 'password1' }).expect(409)
   })
 })

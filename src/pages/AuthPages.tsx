@@ -70,17 +70,17 @@ export function LoginPage() {
 }
 
 export function RegisterPage() {
-  const { state } = useLocation(), { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(registerSchema), defaultValues: { exam: 'jee', role: 'student' } }), signUp = useSignIn(api.register)
+  const { state } = useLocation(), { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(registerSchema), defaultValues: { exam: 'jee' } }), signUp = useSignIn(api.register)
   return (
     <AuthShell title="Create account" intro="It is free. From then on, everything you solve is kept and earns XP." error={signUp.error} footer={<>Already registered? <Link className="link" to="/login" state={state}>Sign in</Link></>}>
       <Or />
-      <form noValidate className="grid gap-4" onSubmit={handleSubmit(({ name, email, password, exam, role }) => signUp.mutate({ name, email, password, exam, role }))}>
+      <form noValidate className="grid gap-4" onSubmit={handleSubmit(({ name, email, password, exam }) => signUp.mutate({ name, email, password, exam }))}>
         <TextField label="Name" autoComplete="nickname" hint="Shown on the leaderboard" field={register('name')} error={errors.name?.message} />
         <TextField label="Email" type="email" autoComplete="email" field={register('email')} error={errors.email?.message} />
         <TextField label="Password" type="password" autoComplete="new-password" hint="At least 8 characters" field={register('password')} error={errors.password?.message} />
         <TextField label="Repeat password" type="password" autoComplete="new-password" field={register('confirm')} error={errors.confirm?.message} />
         <fieldset className="grid grid-cols-2 gap-2.5"><legend className="mb-1.5 text-[15px] font-semibold">Preparing for</legend>{(['jee', 'neet'] as const).map((e) => <label key={e} className="choice"><input type="radio" value={e} {...register('exam')} />{e.toUpperCase()}</label>)}</fieldset>
-        <fieldset className="grid grid-cols-2 gap-2.5"><legend className="mb-1.5 text-[15px] font-semibold">I am a</legend>{(['student', 'teacher'] as const).map((r) => <label key={r} className="choice"><input type="radio" value={r} {...register('role')} />{r === 'student' ? 'Student' : 'Teacher'}</label>)}</fieldset>
+        <p className="hint">Do you teach? Create your account first. Then ask the person who runs JEEVERSE to make it a teacher account.</p>
         <Button type="submit" variant="primary" className="mt-1" busy={signUp.isPending}>Create account</Button>
         <p className="hint">See <Link className="link" to="/privacy">what is stored about you</Link> and how to delete it. If you are under 18, ask a parent or guardian first.</p>
       </form>

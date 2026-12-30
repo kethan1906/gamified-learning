@@ -5,7 +5,7 @@ import clsx from 'clsx'
 import { Flame, LogOut, Menu, Settings, Shield, UserRound, X, Zap } from 'lucide-react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { levelFor } from '../../../shared/progression'
-import { useMe, useSignOut } from '../../hooks/useMe'
+import { isAdmin, useMe, useSignOut } from '../../hooks/useMe'
 import { Loading } from '../ui'
 import Avatar from '../ui/Avatar'
 import Logo from '../ui/Logo'
@@ -19,7 +19,7 @@ const Groups = ({ path }: { path: string }) => NAV.map((g, i) => <div key={i} cl
 
 function Account() {
   const { user, stats } = useMe(), signOut = useSignOut()
-  const links = [{ to: '/profile', icon: UserRound, label: 'Profile' }, { to: '/settings', icon: Settings, label: 'Settings' }, ...(user.role === 'admin' ? [{ to: '/admin', icon: Shield, label: 'Admin' }] : [])]
+  const links = [{ to: '/profile', icon: UserRound, label: 'Profile' }, { to: '/settings', icon: Settings, label: 'Settings' }, ...(isAdmin(user) ? [{ to: '/admin', icon: Shield, label: 'Admin' }] : [])]
   return (
     <Popover.Root>
       <Popover.Trigger className="cursor-pointer rounded-full" aria-label={`Account of ${user.name}`}><Avatar value={user.avatar} size={40} /></Popover.Trigger>

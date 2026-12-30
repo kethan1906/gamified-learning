@@ -1,4 +1,5 @@
 /** The register of topic games. To add one: write its rules in this folder, add it here, and give it a scene in src/topic/scenes. */
+import { watch } from '../content'
 import { rng } from '../random'
 import { cell, gene, heart } from './biology'
 import { leap, molecule } from './chemistry'
@@ -53,3 +54,8 @@ export const HINT_COST = 10
 export const finalScore = (raw: number, tries: number, hints: number) => Math.max(0, Math.round(raw * TRIES[Math.min(tries, TRIES.length) - 1] - hints * HINT_COST))
 export const levelXp = (score: number, difficulty: Difficulty) => Math.round(score * [0.3, 0.45, 0.6][difficulty - 1])
 export const seededLevel = (g: TopicGame, seed: string, difficulty: Difficulty) => ({ ...g.make(rng(seed), difficulty), id: `${g.id}-x` })
+
+/* Texts that admins changed. The rules and levels of a game stay as they are written here. */
+const texts = [...gameById.values()].map((g) => ({ g, name: g.name, tagline: g.tagline, how: g.how }))
+watch((c) => { const edits = new Map(c.games.map((g) => [g.id, g])); for (const { g, name, tagline, how } of texts) { const e = edits.get(g.id); g.name = e?.name ?? name; g.tagline = e?.tagline ?? tagline; g.how = e?.how ?? how } })
+export const builtInText = (id: string) => { const t = texts.find((x) => x.g.id === id); return t && { name: t.name, tagline: t.tagline, how: t.how } }

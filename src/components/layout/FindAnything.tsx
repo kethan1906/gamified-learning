@@ -3,9 +3,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
 import { BookOpen, FileText, Gamepad2, LayoutGrid, Search } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { ACTION_LIST, TOPIC_LIST } from '../../../shared/games/catalogue'
+import { openGames } from '../../../shared/games/catalogue'
 import { SUBJECT_NAMES, topicById, UNITS, type Exam } from '../../../shared/syllabus'
-import { useMe } from '../../hooks/useMe'
+import { isAdmin, useMe } from '../../hooks/useMe'
 import { NAV } from './nav'
 
 interface Hit { to: string; name: string; about: string; icon: typeof Search; words: string; rank: number }
@@ -15,7 +15,7 @@ const build = (exam: Exam, admin: boolean): Hit[] => {
     ...NAV.flatMap((g) => g.places.map((p) => hit(p.to, p.label, 'Page', LayoutGrid, 0))), hit('/profile', 'Profile', 'Page', LayoutGrid, 0, 'badges avatar history'), hit('/settings', 'Settings', 'Page', LayoutGrid, 0, 'password theme dark goal'), hit('/break', 'Take a break', 'Page', LayoutGrid, 0, 'sudoku'), ...(admin ? [hit('/admin', 'Admin', 'Page', LayoutGrid, 0)] : []),
     ...UNITS.map((u) => hit(`/learn/${u.id}`, u.name, `Chapter in ${SUBJECT_NAMES[u.subject].toLowerCase()}`, BookOpen, 1 + mine(u.exams))),
     ...UNITS.flatMap((u) => u.topics.map((t) => hit(`/topic/${t.id}`, t.name, `Topic in ${u.name}`, FileText, 1 + mine(u.exams)))),
-    ...[...TOPIC_LIST, ...ACTION_LIST].map((g) => { const at = topicById.get(g.topic)!; return hit(`/play/${g.id}`, g.name, `Game: ${at.topic.name}`, Gamepad2, 2 + mine(at.unit.exams)) }),
+    ...openGames().map((g) => { const at = topicById.get(g.topic)!; return hit(`/play/${g.id}`, g.name, `Game: ${at.topic.name}`, Gamepad2, 2 + mine(at.unit.exams)) }),
   ]
 }
 export const search = (hits: Hit[], text: string) => {
@@ -26,7 +26,7 @@ export const search = (hits: Hit[], text: string) => {
 }
 
 export default function FindAnything() {
-  const { user } = useMe(), navigate = useNavigate(), box = useRef<HTMLDialogElement>(null), list = useRef<HTMLUListElement>(null), [text, setText] = useState(''), [at, setAt] = useState(0), hits = useMemo(() => build(user.exam, user.role === 'admin'), [user.exam, user.role]), found = useMemo(() => search(hits, text), [hits, text])
+  const { user } = useMe(), admin = isAdmin(user), navigate = useNavigate(), box = useRef<HTMLDialogElement>(null), list = useRef<HTMLUListElement>(null), [text, setText] = useState(''), [at, setAt] = useState(0), hits = useMemo(() => build(user.exam, admin), [user.exam, admin]), found = useMemo(() => search(hits, text), [hits, text])
   const open = () => { setText(''); setAt(0); if (!box.current?.open) box.current?.showModal() }, close = () => box.current?.close(), go = (h?: Hit) => { if (h) { close(); navigate(h.to) } }
   useEffect(() => {
     const f = (e: KeyboardEvent) => { const typing = e.target instanceof HTMLElement && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable); if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing && !document.querySelector('dialog[open]'))) { e.preventDefault(); open() } }
