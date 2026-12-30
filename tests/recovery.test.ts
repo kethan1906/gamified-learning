@@ -6,17 +6,19 @@ import { Db } from '../server/db'
 import { freshDatabase } from './database'
 
 const SITE = 'https://jeeverse.test', mails: { to: string; text: string; secret: string }[] = [], GOOGLE = { id: 'client-1', secret: 'shh' }
-let db: Db, time: number, person: Record<string, unknown>, mailWorks: boolean, blocked: [number, string] | null, asked: URLSearchParams
+let db: Db, time: number, person: Record<string, unknown>, mailWorks: boolean, blocked: [number, string] | null, refused: string | null, authorize: string, asked: URLSearchParams
 const fetcher = (async (url: string, init: RequestInit) => {
   if (url === 'https://mail.test/exec') { const m = JSON.parse(String(init.body)); if (blocked) return new Response(blocked[1], { status: blocked[0] }); if (m.check) return Response.json({ ok: true }); if (!mailWorks) return new Response('<html>Error</html>'); mails.push(m); return Response.json({ ok: true }) }
+  if (String(url).startsWith('https://accounts.google.com/')) { authorize = String(url); return Object.defineProperty(new Response('<html>'), 'url', { value: refused ? `https://accounts.google.com/signin/oauth/error?authError=${Buffer.from(`\n\x15${refused}\x12\xb0You can't sign in`, 'latin1').toString('base64url')}` : 'https://accounts.google.com/v3/signin/identifier' }) }
   asked = new URLSearchParams(String(init.body))
+  if (asked.get('code') === 'check') return Response.json({ error: asked.get('client_secret') === GOOGLE.secret ? 'invalid_grant' : 'invalid_client' }, { status: 400 })
   return Response.json({ id_token: `x.${Buffer.from(JSON.stringify(person)).toString('base64url')}.y` })
 }) as unknown as typeof fetch
 const make = (extra = {}) => createApp(db, { rateLimits: false, site: SITE, fetcher, now: () => new Date(time), mail: { url: 'https://mail.test/exec', secret: 's'.repeat(24) }, google: GOOGLE, ...extra })
 const asha = { name: 'Asha', email: 'asha@example.com', password: 'first-password' }
 const token = () => mails.at(-1)!.text.match(/#(\S+)/)![1]
 
-beforeEach(async () => { db = await Db.open(await freshDatabase()); mails.length = 0; time = Date.now(); mailWorks = true; blocked = null })
+beforeEach(async () => { db = await Db.open(await freshDatabase()); mails.length = 0; time = Date.now(); mailWorks = true; blocked = null; refused = null; authorize = '' })
 afterEach(() => db.close())
 
 describe('forgotten password', () => {
@@ -121,6 +123,27 @@ describe('Google', () => {
     expect((await request(app).get('/api/auth/google/callback?error=access_denied')).headers.location).toBe('/login?google=cancelled')
     expect((await request(app).get('/api/auth/google/callback?error=temporarily_unavailable')).headers.location).toBe('/login?google=failed')
     expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM users'))!.n).toBe(0); log.mockRestore()
+  })
+  test('starts at Google with the callback of this site, the least it needs to know, and proof against forgery', async () => {
+    const out = await request(make()).get('/api/auth/google?role=admin&redirect_uri=https://evil.test').set('Host', 'evil.test').set('X-Forwarded-Host', 'evil.test').set('X-Forwarded-Proto', 'http').expect(302), to = new URL(out.headers.location), q = to.searchParams
+    expect(to.origin + to.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth')
+    expect(q.get('redirect_uri')).toBe('https://jeeverse.test/api/auth/google/callback'); expect(new URL(authorize).searchParams.get('redirect_uri')).toBe(q.get('redirect_uri'))
+    expect(q.get('scope')).toBe('openid email profile'); expect(q.get('client_id')).toBe(GOOGLE.id); expect(q.get('code_challenge_method')).toBe('S256'); expect(q.get('state')!.length).toBeGreaterThan(30); expect(q.get('nonce')!.length).toBeGreaterThan(30)
+    expect(out.headers.location + JSON.stringify(out.headers)).not.toContain(GOOGLE.secret)
+    const safe = await request(make({ secureCookie: true })).get('/api/auth/google'); expect(String(safe.headers['set-cookie'])).toMatch(/HttpOnly/); expect(String(safe.headers['set-cookie'])).toMatch(/Secure/); expect(String(safe.headers['set-cookie'])).toMatch(/SameSite=Lax/)
+  })
+  test('never gives more rights than those of a student', async () => {
+    const app = make(), a = request.agent(app); expect(await visit(a, { role: 'admin' }, '/api/auth/google?role=admin')).toBe('/home')
+    expect((await a.get('/api/session')).body.user.role).toBe('student'); await a.get('/api/admin/overview').expect(403)
+  })
+  test('without its settings it is off, and wrong ones are named instead of showing an error page of Google', async () => {
+    const off = make({ google: undefined }); expect((await request(off).get('/api/auth/google')).headers.location).toBe('/login'); expect((await request(off).get('/api/auth/options')).body.google).toBe(false)
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {}), said = () => String(log.mock.calls.at(-1))
+    refused = 'redirect_uri_mismatch'; expect((await request(make()).get('/api/auth/google')).headers.location).toBe('/login?google=setup'); expect(said()).toContain('Authorized redirect URIs": https://jeeverse.test/api/auth/google/callback')
+    refused = 'invalid_client'; expect((await request(make()).get('/api/auth/google')).headers.location).toBe('/login?google=setup'); expect(said()).toContain('GOOGLE_CLIENT_ID (invalid_client)')
+    refused = null; expect((await request(make({ google: { ...GOOGLE, secret: 'wrong-secret' } })).get('/api/auth/google')).headers.location).toBe('/login?google=setup'); expect(said()).toContain('GOOGLE_CLIENT_SECRET'); expect(JSON.stringify(log.mock.calls)).not.toContain('wrong-secret'); log.mockRestore()
+    // When Google cannot be asked, nobody is kept out.
+    expect((await request(make({ fetcher: async () => { throw new Error('offline') } })).get('/api/auth/google')).headers.location).toContain('https://accounts.google.com/')
   })
   test('a suspended account stays outside', async () => {
     const app = make(); await visit(request.agent(app)); await db.run('UPDATE users SET disabled = 1'); const a = request.agent(app)

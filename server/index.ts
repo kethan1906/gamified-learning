@@ -24,6 +24,7 @@ server.listen(config.port, () => {
   console.log(`JEEVERSE is running on http://localhost:${config.port} with ${db.kind === 'postgres' ? 'PostgreSQL' : 'SQLite'}`)
   // Says at every start whether emails work, instead of waiting for the first student who forgets a password. A problem is logged by the check itself.
   if (config.mail) void recovery.check().then((problem) => { if (!problem) console.log('Emails: the mail script answers.') })
+  if (config.google) void recovery.checkGoogle().then((problem) => { if (!problem) console.log('Google sign-in: no problem found with the settings.') })
 })
 
 const stop = () => {

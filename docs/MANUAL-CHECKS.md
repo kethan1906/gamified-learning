@@ -26,6 +26,7 @@ Follow the five steps at the top of [gmail-sender.gs](gmail-sender.gs). In a pri
 4. Under Audience press Publish app.
 5. Under Clients create a client of type Web application. Authorized redirect URI, exactly: `https://jeeverse-kethan.onrender.com/api/auth/google/callback`
 6. In Render, Environment, add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Save and deploy.
+   At every start the Render log says whether Google accepts the ID, the secret and the redirect address.
 7. Sign in with Google once with a new address, and once connect it in Settings of an account you have.
 
 Google changes these pages now and then, so a name may differ a little.
