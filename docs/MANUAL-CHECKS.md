@@ -35,8 +35,7 @@ Google changes these pages now and then, so a name may differ a little.
 
 1. Sign in with the address that is in `SUPER_ADMIN_EMAIL` on Render. Click your picture at the top right: **Admin** must be there.
 2. Look at Overview and Team. You must be listed as Super admin.
-3. In Render, delete `ADMIN_TOKEN`. It is no longer used.
-4. Invite your partner, see [ADMIN.md](ADMIN.md).
+3. Invite your partner, see [ADMIN.md](ADMIN.md).
 
 ## E. A teacher
 
