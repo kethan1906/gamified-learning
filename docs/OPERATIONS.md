@@ -13,13 +13,15 @@ npm run lint && npm run build
 
 ## Settings on Render
 
-The names are explained in `.env.example`. `DATABASE_URL` and `SUPER_ADMIN_EMAIL` are needed. `SUPER_ADMIN_EMAIL` is the address of the one super admin; it is not a secret. `ADMIN_TOKEN` is no longer used and can be deleted. `AI_API_KEY` turns on the doubt helper, `MAIL_SCRIPT_URL` with `MAIL_SCRIPT_SECRET` the password emails, `GOOGLE_CLIENT_ID` with `GOOGLE_CLIENT_SECRET` Google sign-in. `CONTACT_EMAIL` is shown on the privacy page. The steps are in [MANUAL-CHECKS.md](MANUAL-CHECKS.md). When something looks wrong with these values, the log and Admin, Overview say what. Values belong only in Render, never in this repository. Admin, Overview shows which services are on.
+The names are explained in `.env.example`. `DATABASE_URL` and `SUPER_ADMIN_EMAIL` are needed. `SUPER_ADMIN_EMAIL` is the address of the one super admin; it is not a secret. `AI_API_KEY` turns on the doubt helper, `MAIL_SCRIPT_URL` with `MAIL_SCRIPT_SECRET` the password emails, `GOOGLE_CLIENT_ID` with `GOOGLE_CLIENT_SECRET` Google sign-in. `CONTACT_EMAIL` is shown on the privacy page. The steps are in [MANUAL-CHECKS.md](MANUAL-CHECKS.md). When something looks wrong with these values, the log and Admin, Overview say what. Values belong only in Render, never in this repository. Admin, Overview shows which services are on.
 
 ## Releasing
 
-1. Work on a branch and open a pull request. CI runs lint, the build, and all tests on SQLite and PostgreSQL.
+`main` is the only permanent branch, and Render builds it. Everything else is a short-lived branch, deleted once its pull request is merged.
+
+1. Work on a branch from `main` and open a pull request. CI runs lint, the build, and all tests on SQLite and PostgreSQL.
 2. If the release changes the schema, make a backup first (below).
-3. Merge to `main`, push the same commit to `jeeverse` (the branch Render builds), and start a deploy in Render.
+3. Merge to `main` and delete the branch. If Render does not start a deploy by itself, start one with Manual Deploy.
 4. Check `/api/ready`: it must say `{"database":"postgres","works":true}`. Then open the site and sign in.
 
 Render keeps the old version running until the new one answers `/api/health`.

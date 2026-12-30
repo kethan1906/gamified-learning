@@ -273,16 +273,15 @@ One Render web service from this repository:
 
 | Setting | Value |
 | --- | --- |
-| Branch | `jeeverse` |
+| Branch | `main` |
 | Build command | `npm ci --include=dev && npm run build` |
 | Start command | `npm start` |
 | Health check path | `/api/health` |
 
-1. Merge into `main`. GitHub Actions has to be green.
+1. Merge the pull request into `main` and delete its branch. GitHub Actions has to be green. `main` is the only permanent branch.
 2. Make a Neon branch as a backup if the release has a migration.
-3. Move `jeeverse` to the same commit: `git push origin main:jeeverse`.
-4. In Render choose **Manual Deploy**, then **Deploy latest commit**, if the deploy does not start by itself.
-5. Open `/api/ready`. It must say `{"database":"postgres","works":true}`.
+3. In Render choose **Manual Deploy**, then **Deploy latest commit**, if the deploy does not start by itself.
+4. Open `/api/ready`. It must say `{"database":"postgres","works":true}`.
 
 A version that does not start leaves the previous one running. To go back, open the service in Render, then Events, and choose Rollback. Pages that are open during a release load themselves again when they need a file of the new version. `/api/health` does not touch the database, so that a free database can sleep.
 
