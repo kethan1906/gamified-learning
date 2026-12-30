@@ -7,6 +7,7 @@ One Node process serves the API, the match server and the built client. One Post
 | Client | `src/` | React 18, Vite, TanStack Query. Every page is loaded when it is first opened. |
 | Design | `src/styles/tokens.css`, `src/styles/index.css`, `src/components/ui` | One set of colours, sizes and components for light and dark. |
 | Rules shared by both sides | `shared/` | Syllabus, game rules, progression, tests a teacher can set, API types. |
+| Game modules | `modules/` | New games, one folder for each with rules, scene and cover. `npm run games` writes the lists that load them; tests check every module. |
 | Game catalogue | `shared/games/catalogue.json` | Names and levels without the rules, so that listing games does not download them. Written by `npm run catalogue`; a test fails when it is out of date. |
 | API | `server/app.ts` | Routes, input checks, limits. The work is in `learn`, `papers`, `classrooms`, `doubts`, `people`, `admin`, `recovery`. |
 | Matches | `server/realtime/` | WebSocket rooms. The server holds the clock, the questions and the scores. |

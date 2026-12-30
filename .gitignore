@@ -27,3 +27,17 @@ __pycache__
 .env
 data/
 *.tsbuildinfo
+
+# Secrets, databases and exports never belong in the repository
+.env.*
+!.env.example
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.dump
+*.sql.gz
+*.pem
+*.key
+*.zip
+coverage

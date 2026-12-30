@@ -30,7 +30,7 @@ In Render, open Deploys, choose the last good one and press Rollback. Migrations
 
 ## Backing up
 
-The database is on Neon, project `wispy-lake-48660281`, branch `production`. A Neon branch is a full copy at one moment, and it costs almost no space.
+The database is on Neon, branch `production`. A Neon branch is a full copy at one moment, and it costs almost no space.
 
 - Neon console, Branches, New branch, from `production`, named `backup-` and the date.
 - The free plan allows 10 branches. Delete the oldest backup when there is no room.

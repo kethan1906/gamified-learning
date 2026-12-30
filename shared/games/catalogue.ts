@@ -23,11 +23,12 @@ export interface LiveGame { id: string; name: string; to: string; tagline: strin
 /** Every topic that can be played today. A topic that is not here has a design and no game yet, and the site says so. */
 export const LIVE: Record<string, LiveGame> = {
   ...Object.fromEntries(Object.entries(ORIGINAL).map(([topic, { game, tagline }]) => { const g = DRIVEN.find((x) => x.id === game)!; return [topic, { id: g.id, name: g.name, to: `/play/${g.id}`, tagline, topicGame: false }] })),
-  ...Object.fromEntries(TOPIC_LIST.map((g) => [g.topic, { id: g.id, name: g.name, to: `/play/${g.id}`, tagline: g.tagline, topicGame: true }])),
 }
+const entry = (g: GameInfo): LiveGame => ({ id: g.id, name: g.name, to: `/play/${g.id}`, tagline: g.tagline, topicGame: true })
 
-/** Further games of a topic that has one already. */
-export const MORE: Record<string, LiveGame[]> = Object.fromEntries(ACTION_LIST.map((g) => [g.topic, [{ id: g.id, name: g.name, to: `/play/${g.id}`, tagline: g.tagline, topicGame: true }]]))
+/** Further games of a topic that has one already. The first game of a topic is the one its page shows large. */
+export const MORE: Record<string, LiveGame[]> = {}
+for (const g of [...TOPIC_LIST, ...ACTION_LIST]) if (LIVE[g.topic] || ACTION_LIST.includes(g)) (MORE[g.topic] ??= []).push(entry(g)); else LIVE[g.topic] = entry(g)
 /** The games of a topic that students can open. */
 export const gamesOf = (topic: string): LiveGame[] => [...(LIVE[topic] ? [LIVE[topic]] : []), ...(MORE[topic] ?? [])].filter((g) => !gameHidden(g.id))
 

@@ -35,6 +35,7 @@ Done. Details are in [STAGE-1.md](STAGE-1.md) and [TESTING.md](TESTING.md).
 - [x] Rules, drawing, texts, scoring and progress are separate (see [HANDBOOK.md](HANDBOOK.md))
 - [x] Texts, levels and visibility of games without a release
 - [x] Handbook, admin guide, troubleshooting
+- [x] New games are folders of their own (`modules/`), with a template, `npm run game:new`, `npm run game:test` and a [developer guide](DEVELOPER-GUIDE.md), so that several people can work side by side
 
 ## Waiting for a person
 
