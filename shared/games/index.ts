@@ -1,4 +1,5 @@
 /** The register of topic games. To add one: write its rules in this folder, add it here, and give it a scene in src/topic/scenes. */
+import { MODULE_GAMES } from '../../modules'
 import { watch } from '../content'
 import { rng } from '../random'
 import { cell, gene, heart } from './biology'
@@ -33,7 +34,9 @@ export const TOPIC_GAMES: TopicGame[] = [arc, orbit, field, circuit, lens, molec
   mirror, fibre, scope, slits, polar, ewave, foil, bind, rect, zener, gauge, tube,
   grams, react, formula, orbital, hotel, ladder, mos, boiling, hess, gibbs, vapour, icy, pushpull, steady, trade, ions, rates, hill, titre,
   trends, pblock, dion, rare, seats, split, cleaner, ash, salts, isomers, shelter, twist, depot, traffic, flip, auction, route, dye, life,
-  venn, machine, spin, roots, warp, crossing, podium, pascal, stairs, match, bridge, biggest, unwind, flow, laser, hoop, skybridge, evened, factory]
+  venn, machine, spin, roots, warp, crossing, podium, pascal, stairs, match, bridge, biggest, unwind, flow, laser, hoop, skybridge, evened, factory,
+  // Games that live in a folder of their own. The list is written by `npm run games`.
+  ...MODULE_GAMES]
 /** Played live instead of with set values. They are listed as a further game of their topic. */
 export const ACTION_GAMES: TopicGame[] = [dropzone as unknown as TopicGame]
 export const gameById = new Map([...TOPIC_GAMES, ...ACTION_GAMES].map((g) => [g.id, g]))

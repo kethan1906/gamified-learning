@@ -15,6 +15,10 @@
     "seed": "tsx server/seed.ts",
     "live": "tsx scripts/live.ts",
     "catalogue": "tsx scripts/catalogue.ts",
+    "games": "tsx scripts/moduleLists.ts && npm run --silent catalogue",
+    "game:new": "tsx scripts/game.ts new",
+    "game:test": "tsx scripts/game.ts test",
+    "game:topics": "tsx scripts/game.ts topics",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "build:static": "vite build --config vite.static.config.ts && node -e \"require('fs').renameSync('dist-static/play.html','dist-static/index.html')\""

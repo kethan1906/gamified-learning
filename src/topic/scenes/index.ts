@@ -1,4 +1,5 @@
 /** Each scene is downloaded only when its game is opened. */
+import { MODULE_SCENES } from '../../../modules/scenes'
 import type { SceneMaker } from '../diorama'
 
 const SCENES: Record<string, () => Promise<unknown>> = {
@@ -29,4 +30,4 @@ const SCENES: Record<string, () => Promise<unknown>> = {
   ...Object.fromEntries((['venn', 'machine', 'spin', 'roots', 'warp', 'crossing', 'podium', 'pascal', 'stairs', 'match'] as const).map((id) => [id, () => import('./algebra').then((m) => m[`${id}Scene`])])),
   ...Object.fromEntries((['bridge', 'biggest', 'unwind', 'flow', 'laser', 'hoop', 'skybridge', 'evened', 'factory'] as const).map((id) => [id, () => import('./calculus').then((m) => m[`${id}Scene`])])),
 }
-export const sceneFor = (game: string) => SCENES[game]() as Promise<SceneMaker<unknown>>
+export const sceneFor = (game: string) => (SCENES[game] ?? MODULE_SCENES[game])() as Promise<SceneMaker<unknown>>

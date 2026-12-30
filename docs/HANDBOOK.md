@@ -27,7 +27,8 @@ Open http://localhost:8080. It uses its own small database file, never the live 
 | The admin pages | `src/admin/`, one file for each section |
 | Colours, sizes | `src/styles/tokens.css` |
 | Buttons, panels, dialogs | `src/components/ui/index.tsx` |
-| What a game is and how it is judged | `shared/games/`, one file for each group of games |
+| A game in its own folder | `modules/<id>/` |
+| What an older game is and how it is judged | `shared/games/`, one file for each group of games |
 | How a game looks in 3D | `src/topic/scenes/` |
 | The frame around every topic game: controls, tries, hints, results, restart | `src/topic/Workbench.tsx`, `src/pages/PlayPage.tsx` |
 | DropZone | `shared/dropzone/`, `src/dropzone/` |
@@ -47,8 +48,8 @@ Every topic game has the same parts, so a new one gets points, tries, hints, pro
 
 | Part | Where | Shared by all games |
 | --- | --- | --- |
-| Rules, levels, judging, worked solution | One object in `shared/games/` | No |
-| Drawing | One scene in `src/topic/scenes/` | No |
+| Rules, levels, judging, worked solution | `rules.ts` in its module, or `shared/games/` for older games | No |
+| Drawing | `scene.ts` in its module, or `src/topic/scenes/` | No |
 | Controls, tries, hint, result, play again | `Workbench`, `PlayPage` | Yes |
 | Score after tries and hints, XP | `finalScore`, `levelXp` in `shared/games/index.ts` | Yes |
 | Saving and mastery | `server/learn.ts` | Yes |
@@ -58,16 +59,9 @@ The server judges every move again with the same rules. The browser never sends 
 
 ## Add a new game
 
-The steps with all details are in the [README](../README.md#adding-a-game). In short:
+`npm run game:new` makes a folder in `modules/` with a small working game, and `npm run game:test` checks it on its own. The way is described step by step in the [developer guide](DEVELOPER-GUIDE.md).
 
-1. **Rules.** Copy a small game in `shared/games/` that is close to your idea. Give it a new `id`, its `topic` from the syllabus, texts, and at least five `levels` with a `solution` each.
-2. **List it** at the **end** of `TOPIC_GAMES` in `shared/games/index.ts`. The weekly cup counts through that list.
-3. **Scene.** Draw it in `src/topic/scenes/` and list it in `scenes/index.ts`.
-4. Run `npm run catalogue`, so that lists know its name, and make the cover with `dev/covers.py`.
-5. Run `npm test`. The tests solve every level with your `solution` and make sure that no level is solved before the student does anything.
-6. Play every level yourself, also at the size of a phone.
-
-A new **level** is a new entry in `levels` of that game, then steps 4 to 6. Never change the `id` of a game, a level, a topic or a chapter: results are stored under it.
+A new **level** is a new entry in `levels` of that game, then `npm run games` and `npm test`. Never change the `id` of a game, a level, a topic or a chapter: results are stored under it.
 
 ## Add questions and texts
 

@@ -15,5 +15,5 @@
     "skipLibCheck": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "server", "shared", "tests", "*.config.ts"]
+  "include": ["src", "server", "shared", "modules", "scripts", "dev/game-template", "tests", "*.config.ts"]
 }

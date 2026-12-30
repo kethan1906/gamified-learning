@@ -38,7 +38,7 @@ It started as a hackathon prototype with a frontend only. The server, the databa
 | Multiplayer | Rooms with codes, quick match with ratings, teams, a shared 3D arena, game duels, reconnecting |
 | Classrooms | A teacher makes a classroom and students join with its code. Assignments and tests with due dates, teams, live matches, class insight with a CSV download, and a report per student |
 | Doubts | Search over JEEVERSE's own notes. With an AI key, an answer written from them. Conversations are kept with the account, understand follow-ups, and can be cleared |
-| Admin | Numbers on accounts, subjects, tests, games and server health; accounts, activity, classrooms, questions, import, lessons, topic texts, hiding games, reports and an audit log |
+| Admin | Numbers on accounts, subjects, tests, games and server health; accounts, a team with chosen rights, games, questions, chapters and topics, lessons, reports and an audit log |
 | Design | One design system, light and dark (follows the device, or chosen in Settings), with layouts for phone, tablet and desktop |
 | Guests | Can play every game without an account. Scores stay on the device |
 | App | Installable (PWA), with an offline page. This is not a native app |
@@ -176,15 +176,19 @@ server/
 ├── db.ts, migrations.ts    one interface for both databases; numbered migrations
 ├── learn.ts                games, mastery, dashboard, weekly cup, lessons
 ├── papers.ts, quizService.ts, rewards.ts    tests, quizzes, XP, badges
-├── people.ts, classrooms.ts, admin.ts, doubts.ts
+├── people.ts, classrooms.ts, doubts.ts
+├── roles.ts                who is admin, and what each admin address needs
+├── admin.ts, contentAdmin.ts    accounts, numbers, games, questions, syllabus
 ├── realtime/               rooms, arena, duels, matchmaking
 └── content/                questions, lessons and topic texts
+modules/                    new games, one folder for each
 shared/
 ├── syllabus.ts             64 units, 166 topics
 ├── games/                  the rules of every topic game
 └── dropzone/               the island and its physics
 src/
 ├── pages/, components/, hooks/, lib/
+├── admin/                  the admin pages
 ├── topic/                  topic game screen and 3D scenes
 ├── jeeverse/               the four original games
 ├── match/, dropzone/       multiplayer screens, DropZone
@@ -205,7 +209,7 @@ You need Node.js 22.13 or newer. No database server is needed for development.
 ```bash
 git clone https://github.com/kethan1906/jeeverse.git
 cd jeeverse
-npm install
+npm install                  # no settings are needed
 npm run dev                  # http://localhost:8080, API on port 3001
 ```
 
@@ -296,22 +300,18 @@ The key stays on the server. The question and the matching notes are sent to the
 
 ## Adding a game
 
-A game is two files' worth of work: rules and a scene.
+A new game is one folder, and nothing else has to be edited:
 
-1. **Rules** in `shared/games/`. No drawing here, because the server runs this code too. A move is a list of numbers, one per control. `kit.ts` has three kits:
+```bash
+npm run game:topics                                      # where a game is missing
+npm run game:new -- crate "Crate Push" laws.friction     # a small working game in modules/crate
+npm run dev                                              # play it at http://localhost:8080/play/crate
+npm run game:test -- crate                               # every check, for this game alone
+```
 
-   | Kit | For | Example |
-   | --- | --- | --- |
-   | `lab` | Set a value and compare what comes out with what is wanted | Mirror Theatre, Over the Hill |
-   | `exact` | Whole numbers that must all be right | Electron Trade, Grid Bender |
-   | `chooser` | Decisions, each with its own reaction in the scene | Flip or Leave, Clean Split |
+`rules.ts` holds the texts, levels and judging, `scene.ts` the 3D drawing. Points, XP, progress, hints, matches and the page around the game come from the site. The whole way, from the ZIP to sending a finished game, is in the **[developer guide](docs/DEVELOPER-GUIDE.md)**. The rules for contributions are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-   Give it at least five levels, and `make` for random levels in matches and the cup.
-2. **Register it** at the end of `TOPIC_GAMES` in `shared/games/index.ts`. The weekly cup counts through this list, so never insert in the middle. Add a later week to `POOLS` in `server/learn.ts`.
-3. **Scene** in `src/topic/scenes/`, listed in `scenes/index.ts`. It is loaded only when the game is opened. `preview(move)` follows the controls and `run(move, verdict)` plays the result. `rig.ts` has common parts, and `atoms.ts` builds molecules, glassware and stands.
-4. **Catalogue:** run `npm run catalogue`, so that pages can list the game.
-5. **Cover:** `python3 dev/covers.py <id>` while `npm run dev` runs (needs Python Playwright and Pillow).
-6. `npm test` checks every level of every game: it can be solved, it is not solved at the start, and 150 random levels per difficulty are solvable.
+The first 133 games are older and share files: rules in `shared/games/`, scenes in `src/topic/scenes/`, covers in `src/topic/covers/` (made by `dev/covers.py`). The weekly cup counts through `TOPIC_GAMES`, so its order never changes. To let new games into the cup, add a later week to `POOLS` in `server/learn.ts`.
 
 ## API
 
@@ -360,7 +360,8 @@ Set `TEST_DATABASE_URL` to an empty PostgreSQL database to run the same tests th
 
 ## More documents
 
-- [Handbook](docs/HANDBOOK.md): start here to change something, with how to add a game
+- [Developer guide](docs/DEVELOPER-GUIDE.md): make a game, test it and send it
+- [Handbook](docs/HANDBOOK.md): how to change anything else
 - [Guide for admins](docs/ADMIN.md), without code
 - [Progress and plan](docs/PROGRESS.md)
 - [How it is built](docs/ARCHITECTURE.md), with its security rules and limits

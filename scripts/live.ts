@@ -20,3 +20,4 @@ await check('admin is closed', async () => [401, 403].includes(await status('/ap
 await check('the live line reaches the match server, which asks for an account', async () => (await upgrade('/ws')) === 401)
 await check('another site cannot open the live line', async () => (await upgrade('/ws', 'https://example.com')) === 403)
 if (failed.length) process.exit(1)
+export {}
